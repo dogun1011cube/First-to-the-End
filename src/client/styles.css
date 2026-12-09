@@ -68,6 +68,16 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 0.05
 .hud-env .weather, .hud-env .temp, .hud-env .compass { color: var(--muted); margin-top: 2px; }
 .crosshair { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255,255,255,0.8); box-shadow: 0 0 0 1.5px rgba(0,0,0,0.5); }
 .crosshair.active { width: 12px; height: 12px; margin: -6px 0 0 -6px; background: transparent; border: 2px solid var(--accent); }
+.hitmarker { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; opacity: 0; pointer-events: none;
+  background: linear-gradient(45deg, transparent 45%, #fff 45%, #fff 55%, transparent 55%), linear-gradient(-45deg, transparent 45%, #fff 45%, #fff 55%, transparent 55%);
+  -webkit-mask: radial-gradient(circle, transparent 4px, #000 5px); mask: radial-gradient(circle, transparent 4px, #000 5px); }
+.hitmarker.crit { filter: drop-shadow(0 0 3px #ffb020) sepia(1) saturate(6) hue-rotate(-10deg); width: 28px; height: 28px; margin: -14px 0 0 -14px; }
+.hud-cooldown { position: absolute; left: 50%; top: calc(50% + 12px); width: 34px; height: 3px; margin-left: -17px; background: rgba(0,0,0,0.55); border-radius: 2px; overflow: hidden; }
+.hud-cooldown .fill { height: 100%; background: #f5f5f5; }
+.hud-hurt { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 55%, rgba(190,20,20,0.75) 100%); transition: opacity 0.08s linear; }
+.hud-combat { position: absolute; left: calc(50% + 40px); top: calc(50% + 4px); font-size: 0.8em; color: #e5e7eb; text-shadow: 0 1px 2px #000; white-space: nowrap; }
+.hud-target .tbar { width: 160px; height: 6px; margin: 3px auto 2px; background: rgba(0,0,0,0.55); border: 1px solid rgba(255,255,255,0.2); border-radius: 3px; overflow: hidden; }
+.hud-target .tbar .fill { height: 100%; }
 .hud-target { position: absolute; left: 50%; top: calc(50% + 22px); transform: translateX(-50%); text-align: center; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
 .hud-target .name { font-weight: 700; font-size: 1.05em; }
 .hud-target .info { font-size: 0.82em; color: #d1d5db; }

@@ -119,6 +119,17 @@ export class ActorRenderer {
       } else {
         h.tool.visible = Boolean(p.equipment.mainhand);
       }
+      // Combat poses: attack swing (from the server's swing timer) and held guard.
+      const swingAge = this.ctx.now - (this.ctx.transient.timers[`swing:${p.id}`] ?? -99);
+      if (swingAge >= 0 && swingAge < 0.35) {
+        const k = swingAge / 0.35;
+        h.armR.rotation.x = -2.4 + k * 2.6;
+        h.body.rotation.y = Math.sin(k * Math.PI) * 0.35;
+      } else h.body.rotation.y = 0;
+      if (this.ctx.transient.inputs[p.id]?.block) {
+        h.armL.rotation.x = -1.3;
+        h.armR.rotation.x = -1.1;
+      }
       if (mode === 'fly') { h.legL.rotation.x = 0.2; h.legR.rotation.x = 0.1; }
     }
     for (const [id, h] of this.humans) if (!seen.has(id)) { this.group.remove(h.root); this.humans.delete(id); }

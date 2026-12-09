@@ -20,6 +20,7 @@ import { updateWeather, resetDailyWeather, seasonOf } from './world/weather';
 import { updatePassiveResearch, updateDiscoveries, registerResearchListeners } from './research/research';
 import { settlementDay } from './society/settlement';
 import { createPlayer, registerPlayerListeners, type CreatePlayerInput } from './actor/player';
+import { installPacks } from './packs';
 
 export const FRAME_DT = 0.05;
 const MAX_STEPS_PER_CALL = 40;
@@ -45,6 +46,7 @@ export class Simulation {
     registerResearchListeners(this.ctx);
     registerPlayerListeners(this.ctx);
     this.registerCore();
+    installPacks(this);
     for (const m of MODULES) m(this);
     this.scheduler.build();
   }

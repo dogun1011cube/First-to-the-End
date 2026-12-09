@@ -42,7 +42,9 @@ describe('client i18n', () => {
       for (const m of s.matchAll(/return '([a-z_]+)'/g)) codes.add(m[1]!);
     }
     // Internal-only results that never reach the UI as errors.
-    const internal = new Set(['done', 'repeat', 'none', 'completed', 'ocean', 'fresh', 'desert', 'forest', 'grassland', 'jungle', 'savanna', 'snow', 'swamp', 'taiga', 'tundra', 'volcanic', 'hidden', 'bad_command', 'unknown_command', 'no_player', 'no_faction', 'unknown_background', 'invalid_attribute', 'unknown_action', 'unknown_building', 'unknown_skill', 'unknown_tech', 'unknown_verb', 'bad_position', 'bad_count', 'bad_slot', 'no_node', 'not_a_door']);
+    const internal = new Set(['done', 'repeat', 'none', 'completed', 'ocean', 'fresh', 'desert', 'forest', 'grassland', 'jungle', 'savanna', 'snow', 'swamp', 'taiga', 'tundra', 'volcanic', 'hidden', 'bad_command', 'unknown_command', 'no_player', 'no_faction', 'unknown_background', 'invalid_attribute', 'unknown_action', 'unknown_building', 'unknown_skill', 'unknown_tech', 'unknown_verb', 'bad_position', 'bad_count', 'bad_slot', 'no_node', 'not_a_door',
+      // spawn-rule reasons and movement media (fauna)
+      'air', 'biome', 'bounds', 'land', 'light', 'medium', 'player', 'settlement', 'structure', 'water']);
     const missing = [...codes].filter((c) => !internal.has(c) && !ko.includes(`err.${c}`));
     expect(missing.sort()).toEqual([]);
   });

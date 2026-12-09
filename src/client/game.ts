@@ -29,11 +29,15 @@ import { getInventory, countItem } from '../sim/actor/inventory';
 import { serializeGame } from '../sim/persistence';
 import { CROPS } from '../sim/build/buildings';
 import { PLAYER_HEIGHT } from '../sim/actor/movement';
+import { CreatureRenderer } from './render/creatures';
+import { weaponOf, cooldownRemaining } from '../sim/combat/combat';
+import type { CreatureState } from '../sim/state';
 
 export type Target =
   | { kind: 'node'; id: string; def: NodeDef; x: number; y: number; z: number; dist: number }
   | { kind: 'structure'; id: string; s: StructureState; def: BuildingDef; x: number; y: number; z: number; dist: number }
   | { kind: 'item'; id: string; gi: GroundItem; x: number; y: number; z: number; dist: number }
+  | { kind: 'creature'; id: string; c: CreatureState; x: number; y: number; z: number; dist: number }
   | { kind: 'water'; fresh: boolean; x: number; y: number; z: number; dist: number }
   | { kind: 'ground'; x: number; y: number; z: number; dist: number };
 
@@ -58,6 +62,7 @@ export class Game {
   readonly nodes: NodeRenderer;
   readonly structures: StructureRenderer;
   readonly actors: ActorRenderer;
+  readonly creatures: CreatureRenderer;
   readonly input: Input;
   readonly hud: Hud;
   readonly panels: Panels;
@@ -82,6 +87,12 @@ export class Game {
   private siteId: string;
   private unsub: Array<() => void> = [];
   private lastHealth = 100;
+  /** Last attack time (performance.now) — keeps the body facing the aim briefly. */
+  private attackAt = 0;
+  private blocking = false;
+  /** Seconds since the local player last took damage (HUD vignette). */
+  hurtAge = 99;
+  hitMarker = { age: 99, crit: false };
 
   constructor(readonly container: HTMLElement, readonly authority: Authority, readonly opts: GameOptions) {
     const s = opts.settings;
@@ -93,7 +104,8 @@ export class Game {
     this.nodes = new NodeRenderer(ctx, s.quality);
     this.structures = new StructureRenderer(ctx, s.quality);
     this.actors = new ActorRenderer(ctx);
-    this.world.scene.add(this.terrain.group, this.nodes.group, this.structures.group, this.actors.group);
+    this.creatures = new CreatureRenderer(ctx);
+    this.world.scene.add(this.terrain.group, this.nodes.group, this.structures.group, this.actors.group, this.creatures.group);
     this.input = new Input(this.world.renderer.domElement);
     this.hud = new Hud(container, this);
     this.panels = new Panels(container, this);
@@ -136,6 +148,19 @@ export class Game {
     on('trade.completed', (e) => { if (e.buyer === me || e.seller === me) a.play('coin'); });
     on('player.levelUp', (e) => { if (e.playerId === me) a.play('levelup'); });
     on('item.consumed', (e) => { if (e.playerId === me) a.play('eat'); });
+    on('combat.hit', (e) => {
+      if (e.attacker === me) {
+        this.creatures.flash(e.target);
+        this.hitMarker = { age: 0, crit: e.crit };
+        a.play(e.crit ? 'crit' : 'hit');
+      } else if (e.target === me) {
+        if (e.damage <= 0 && e.blocked <= 0) this.hud.notice({ key: 'msg.dodged', kind: 'good' });
+        else if (e.blocked > 0) a.play('block');
+        this.hurtAge = e.damage > 0 ? 0 : this.hurtAge;
+        this.creatures.flash(e.attacker);
+      }
+    });
+    on('entity.died', (e) => { if (e.kind === 'creature' && e.killer === me) a.play('kill'); });
   }
 
   start(): void {
@@ -184,6 +209,8 @@ export class Game {
     const t1 = performance.now();
     for (const n of this.authority.takeNotices()) this.hud.notice(n);
     const p = this.player;
+    this.hurtAge += dt;
+    this.hitMarker.age += dt;
     if (p.vitals.health < this.lastHealth - 0.5) this.opts.audio.play('hurt');
     this.lastHealth = p.vitals.health;
     if (p.location.siteId !== this.siteId) {
@@ -192,6 +219,7 @@ export class Game {
       this.nodes.invalidate();
     }
     this.updateRenderPositions();
+    this.watchThreats();
     this.updateTarget();
     this.updateBuildMode();
     this.updateInteraction();
@@ -211,6 +239,21 @@ export class Game {
       this.frameStats.fps = this.fpsAcc.n / this.fpsAcc.t;
       this.fpsAcc = { n: 0, t: 0 };
     }
+  }
+
+  private aiSeen = new Map<string, string>();
+  /** Growl when an animal near the player starts charging. */
+  private watchThreats(): void {
+    const site = this.ctx.state.sites[this.siteId];
+    if (!site) return;
+    const l = this.player.location;
+    const next = new Map<string, string>();
+    for (const c of Object.values(site.creatures)) {
+      next.set(c.id, c.ai.state);
+      const before = this.aiSeen.get(c.id);
+      if (c.ai.state === 'chase' && before && before !== 'chase' && before !== 'windup' && before !== 'recover' && c.ai.target === this.authority.playerId && Math.hypot(c.x - l.x, c.z - l.z) < 40) this.opts.audio.play('growl');
+    }
+    this.aiSeen = next;
   }
 
   isSleeping(): boolean {
@@ -242,6 +285,27 @@ export class Game {
       if (this.ctx.transient.actions[this.authority.playerId]) this.send({ type: 'cancel' });
     }
     for (let n = 1; n <= 8; n++) if (i.hit(`Digit${n}`)) this.useHotbar(n - 1);
+    if (i.hit('KeyX') && !this.build) {
+      const d = this.moveDir();
+      this.send({ type: 'dodge', dx: round3(d.x), dz: round3(d.z) });
+    }
+  }
+
+  /** World-space movement direction from WASD (zero when idle). */
+  private moveDir(): { x: number; z: number } {
+    const i = this.input;
+    let fx = 0, fz = 0;
+    if (i.key('KeyW') || i.key('ArrowUp')) fz += 1;
+    if (i.key('KeyS') || i.key('ArrowDown')) fz -= 1;
+    if (i.key('KeyD') || i.key('ArrowRight')) fx += 1;
+    if (i.key('KeyA') || i.key('ArrowLeft')) fx -= 1;
+    const sy = Math.sin(this.camYaw), cy = Math.cos(this.camYaw);
+    // forward = (sin, cos); right = (-cos, sin)
+    let dx = sy * fz - cy * fx;
+    let dz = cy * fz + sy * fx;
+    const len = Math.hypot(dx, dz);
+    if (len > 0) { dx /= len; dz /= len; }
+    return { x: dx, z: dz };
   }
 
   private handleCamera(dt: number): void {
@@ -258,21 +322,16 @@ export class Game {
 
   private sendMovement(now: number): void {
     const i = this.input;
-    let fx = 0, fz = 0;
-    if (i.key('KeyW') || i.key('ArrowUp')) fz += 1;
-    if (i.key('KeyS') || i.key('ArrowDown')) fz -= 1;
-    if (i.key('KeyD') || i.key('ArrowRight')) fx += 1;
-    if (i.key('KeyA') || i.key('ArrowLeft')) fx -= 1;
-    const sy = Math.sin(this.camYaw), cy = Math.cos(this.camYaw);
-    // forward = (sin, cos); right = (-cos, sin)
-    let dx = sy * fz - cy * fx;
-    let dz = cy * fz + sy * fx;
+    const { x: dx, z: dz } = this.moveDir();
     const len = Math.hypot(dx, dz);
-    if (len > 0) { dx /= len; dz /= len; }
     if (len > 0) this.moveYaw = Math.atan2(dx, dz);
     const action = this.ctx.transient.actions[this.authority.playerId];
+    // Guard with the right mouse button (not in build mode, where it cancels placement).
+    this.blocking = i.enabled && !this.build && i.mouse(2);
     let yaw = this.firstPerson ? this.camYaw : this.moveYaw;
     if (action && this.target && len === 0) yaw = Math.atan2(this.target.x - this.player.location.x, this.target.z - this.player.location.z);
+    // Fighting: face where the crosshair points.
+    if (this.blocking || now - this.attackAt < 600) yaw = this.aimYaw();
     const cmd = {
       type: 'input',
       dx: round3(dx), dz: round3(dz),
@@ -280,6 +339,7 @@ export class Game {
       run: i.key('ShiftLeft') || i.key('ShiftRight'),
       jump: i.key('Space'),
       crouch: i.key('ControlLeft') || i.key('KeyC'),
+      block: this.blocking,
       yaw: round3(yaw),
     };
     const key = JSON.stringify(cmd);
@@ -373,6 +433,7 @@ export class Game {
     this.nodes.update(this.siteId, rp.x, rp.z, Math.min(140, viewR * 0.75));
     this.structures.update(this.siteId, rp.x, rp.z, viewR, dt);
     this.actors.update(this.siteId, dt, this.renderPos, this.firstPerson ? p.id : null);
+    this.creatures.update(this.siteId, dt, this.world.camera, Math.min(160, viewR), rp);
     const w = siteWeather(this.ctx, this.siteId);
     const wd = WEATHER[w.kind];
     const now = this.ctx.now;
@@ -414,10 +475,14 @@ export class Game {
     }
     this.raycaster.set(origin, dir);
     this.raycaster.far = hit ? hit.dist : far;
-    const objs = [...this.nodes.pickables(), ...this.structures.pickables(), ...this.actors.pickables()];
+    const objs = [...this.nodes.pickables(), ...this.structures.pickables(), ...this.actors.pickables(), ...this.creatures.pickables()];
     const hits = this.raycaster.intersectObjects(objs, true);
     for (const h of hits) {
       const o = h.object;
+      if (o.userData.creatureId) {
+        const c = getSite(this.ctx, this.siteId).creatures[o.userData.creatureId as string];
+        if (c) { hit = { kind: 'creature', id: c.id, c, x: c.x, y: c.y, z: c.z, dist: h.distance }; break; }
+      }
       if (o.userData.groundItemId) {
         const gi = getSite(this.ctx, this.siteId).groundItems[o.userData.groundItemId as string];
         if (gi) { hit = { kind: 'item', id: gi.id, gi, x: gi.x, y: gi.y, z: gi.z, dist: h.distance }; break; }
@@ -432,7 +497,68 @@ export class Game {
         if (n) { hit = { kind: 'node', id: n.id, def: this.ctx.content.node(n.def), x: n.x, y: h.point.y, z: n.z, dist: h.distance }; break; }
       }
     }
+    // Animals further out (bow range) are still identified when nothing nearer is under the crosshair.
+    if (!hit || hit.kind === 'ground' || hit.kind === 'water') {
+      this.raycaster.far = hit ? hit.dist : 70;
+      const far2 = this.raycaster.intersectObjects(this.creatures.pickables(), true)[0];
+      const id = far2?.object.userData.creatureId as string | undefined;
+      const c = id ? getSite(this.ctx, this.siteId).creatures[id] : undefined;
+      if (c && far2) hit = { kind: 'creature', id: c.id, c, x: c.x, y: c.y, z: c.z, dist: far2.distance };
+    }
     this.target = hit;
+    this.creatures.highlight = hit?.kind === 'creature' ? hit.id : null;
+  }
+
+  /** Point under the crosshair (target hit or 40 m along the camera ray). */
+  aimPoint(): THREE.Vector3 {
+    const cam = this.world.camera;
+    const dir = new THREE.Vector3();
+    cam.getWorldDirection(dir);
+    if (this.target && this.target.kind === 'creature') {
+      const c = this.target.c;
+      return new THREE.Vector3(c.x, c.y + 0.5, c.z);
+    }
+    if (this.target && this.target.dist > 0.5) return cam.position.clone().addScaledVector(dir, this.target.dist);
+    return cam.position.clone().addScaledVector(dir, 40);
+  }
+
+  private aimYaw(): number {
+    const a = this.aimPoint();
+    const l = this.player.location;
+    const d = Math.hypot(a.x - l.x, a.z - l.z);
+    return d < 0.3 ? this.camYaw : Math.atan2(a.x - l.x, a.z - l.z);
+  }
+
+  /** Attack toward the crosshair (melee swing or ranged shot); the server validates everything. */
+  attack(): boolean {
+    const p = this.player;
+    if (cooldownRemaining(this.ctx, p.id) > 0.03) return false;
+    const a = this.aimPoint();
+    const l = p.location;
+    const eyeY = l.y + 1.5;
+    const yaw = this.aimYaw();
+    const pitch = Math.atan2(a.y - eyeY, Math.max(0.5, Math.hypot(a.x - l.x, a.z - l.z)));
+    const w = weaponOf(this.ctx, p);
+    const ranged = w.def.kind === 'ranged' || w.def.kind === 'energy';
+    // Compensate arrow drop for distant targets.
+    const dist = Math.hypot(a.x - l.x, a.z - l.z);
+    const drop = ranged && w.def.kind === 'ranged' ? 0.5 * 4.9 * (dist / (w.def.projectileSpeed ?? 40)) ** 2 : 0;
+    const finalPitch = ranged ? Math.atan2(a.y - eyeY + drop, Math.max(0.5, dist)) : pitch;
+    const target = this.target?.kind === 'creature' ? `creature:${this.target.id}` : undefined;
+    this.attackAt = performance.now();
+    this.moveYaw = yaw;
+    const ok = this.send({ type: 'attack', yaw: round3(yaw), pitch: round3(finalPitch), ...(target ? { target } : {}) });
+    if (ok) this.opts.audio.play(ranged ? 'shoot' : 'swing');
+    return ok;
+  }
+
+  /** True when the primary button should attack rather than interact. */
+  private wantsAttack(): boolean {
+    const tg = this.target;
+    if (tg?.kind === 'creature') return true;
+    const w = weaponOf(this.ctx, this.player);
+    if (w.def.kind === 'ranged' || w.def.kind === 'energy') return !(tg && (tg.kind === 'item' || tg.kind === 'structure') && this.reachTo(tg) < INTERACT_RANGE);
+    return !this.options.some((o) => o.key === 'LMB');
   }
 
   /** Horizontal distance from the player to the target's interaction point. */
@@ -448,6 +574,12 @@ export class Game {
     this.options = this.build ? [] : this.computeOptions();
     if (!this.input.enabled || this.build) return;
     const i = this.input;
+    if (this.input.locked && this.wantsAttack()) {
+      // Click to attack; holding keeps attacking whenever the weapon is ready.
+      if (i.click(0) || (i.mouse(0) && cooldownRemaining(this.ctx, this.authority.playerId) <= 0.03)) this.attack();
+      for (const o of this.options) if (o.key !== 'LMB' && i.hit(`Key${o.key}`)) { o.run(); break; }
+      return;
+    }
     for (const o of this.options) {
       const pressed = o.key === 'LMB' ? i.click(0) : i.hit(`Key${o.key}`);
       if (pressed) { o.run(); break; }
@@ -466,17 +598,17 @@ export class Game {
     if (!tg || !p.status.alive) return [];
     const out: InteractOption[] = [];
     const reach = this.reachTo(tg);
-    if (reach > INTERACT_RANGE + 0.6) return [];
+    if (reach > INTERACT_RANGE + 0.6 && tg.kind !== 'creature') return [];
     const act = (kind: string, target: string, data?: Record<string, string | number>) => () => this.send({ type: 'action', kind, target, ...(data ? { data } : {}) });
     const interact = (verb: string, target: string, arg?: string) => () => this.send({ type: 'interact', verb, target, ...(arg ? { arg } : {}) });
     switch (tg.kind) {
       case 'node':
-        out.push({ key: 'LMB', label: `${t('act.gather')} ${L(tg.def.name)}`, run: act('gather', `node:${tg.id}`) });
-        out.push({ key: 'E', label: `${t('act.gather')} ${L(tg.def.name)}`, run: act('gather', `node:${tg.id}`) });
+        out.push({ key: 'LMB', label: t('act.gatherX', { name: L(tg.def.name) }), run: act('gather', `node:${tg.id}`) });
+        out.push({ key: 'E', label: t('act.gatherX', { name: L(tg.def.name) }), run: act('gather', `node:${tg.id}`) });
         break;
       case 'item': {
         const def = this.ctx.content.maps.items.get(tg.gi.stack.item);
-        out.push({ key: 'E', label: `${t('act.pickup')} ${def ? L(def.name) : tg.gi.stack.item} ×${tg.gi.stack.count}`, run: interact('pickup', `ground:${tg.id}`) });
+        out.push({ key: 'E', label: t('act.pickupX', { name: `${def ? L(def.name) : tg.gi.stack.item} ×${tg.gi.stack.count}` }), run: interact('pickup', `ground:${tg.id}`) });
         break;
       }
       case 'water':
@@ -488,7 +620,7 @@ export class Game {
         const mine = canModify(this.ctx, p, s);
         const name = L(def.name);
         if (s.built < 1) {
-          if (mine) out.push({ key: 'E', label: `${t('act.build')} ${name} (${Math.floor(s.built * 100)}%)`, run: act('build', target) });
+          if (mine) out.push({ key: 'E', label: t('act.buildX', { name: `${name} (${Math.floor(s.built * 100)}%)` }), run: act('build', target) });
         } else {
           if (def.piece === 'door') out.push({ key: 'E', label: t('act.door'), run: interact('door', target) });
           const farm = c.fn(s.def, 'farm');
@@ -505,7 +637,7 @@ export class Game {
             const market = Object.values(this.ctx.state.markets).find((m) => m.structureId === s.id) ?? Object.values(this.ctx.state.markets).find((m) => m.siteId === s.siteId);
             if (market) out.push({ key: 'E', label: t('act.trade'), run: () => this.panels.open('market', market.id) });
           }
-          if (c.fn(s.def, 'storage') && s.inventoryId && !c.fn(s.def, 'market')) out.push({ key: 'E', label: `${t('act.open')} ${name}`, run: () => this.panels.open('container', s.id) });
+          if (c.fn(s.def, 'storage') && s.inventoryId && !c.fn(s.def, 'market')) out.push({ key: 'E', label: t('act.openX', { name }), run: () => this.panels.open('container', s.id) });
           const ws = c.fn(s.def, 'workstation');
           if (ws) out.push({ key: out.some((o) => o.key === 'E') ? 'F' : 'E', label: `${t('act.craft')} (${name})`, run: () => this.panels.open('crafting', ws.tags[0]) });
           if (c.fn(s.def, 'research')) {
@@ -524,6 +656,13 @@ export class Game {
         // Only the first option per key is reachable.
         const seen = new Set<string>();
         return out.filter((o) => (seen.has(o.key) ? false : (seen.add(o.key), true)));
+      }
+      case 'creature': {
+        const w = weaponOf(this.ctx, p);
+        const ranged = w.def.kind === 'ranged' || w.def.kind === 'energy';
+        const sp = this.ctx.content.maps.species.get(tg.c.species);
+        out.push({ key: 'LMB', label: t(ranged ? 'combat.shootX' : 'combat.attackX', { name: sp ? L(sp.name) : '' }), run: () => void this.attack() });
+        break;
       }
       case 'ground':
         break;

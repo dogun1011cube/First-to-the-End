@@ -177,6 +177,38 @@ Object.assign(en, {
   'field.medicine': 'Medicine', 'field.agriculture': 'Agriculture', 'field.astronomy': 'Astronomy', 'field.space': 'Space', 'field.civilization': 'Civilization', 'field.speculative': 'Speculative',
 });
 
+// ── M4: combat, creatures, weapons ──
+Object.assign(ko, {
+  'msg.killed': '{species}을(를) 쓰러뜨렸습니다.', 'msg.guardBroken': '방어가 무너졌습니다!', 'msg.dodged': '회피!',
+  'hist.alphaKilled': '{name}이(가) 우두머리 {species}을(를) 쓰러뜨렸습니다',
+  'err.cooldown': '아직 준비되지 않았습니다.', 'err.no_ammo': '탄약이 없습니다.', 'err.no_site': '현재 위치를 알 수 없습니다.', 'err.no_stamina': '기력이 부족합니다.',
+  'err.not_grounded': '땅 위에서만 가능합니다.', 'err.not_weapon': '무기로 쓸 수 없는 도구입니다.', 'err.stunned': '기절 상태입니다.',
+  'combat.hostile': '적대적', 'combat.alpha': '우두머리', 'combat.neutral': '중립', 'combat.prey': '온순', 'combat.attack': '공격', 'combat.shoot': '사격',
+  'combat.sneak': '기습 가능', 'combat.ammo': '탄약 {count}', 'combat.blocking': '방어 중', 'combat.fists': '맨손',
+  'ai.idle': '쉬는 중', 'ai.graze': '풀을 뜯는 중', 'ai.wander': '돌아다니는 중', 'ai.alert': '경계 중', 'ai.flee': '도망치는 중', 'ai.chase': '추격 중', 'ai.windup': '공격 준비!',
+  'ai.recover': '숨 고르는 중', 'ai.return': '영역으로 복귀 중', 'ai.hunt': '사냥 중', 'ai.eat': '먹는 중',
+  'help.combat': '전투: 무기를 들고 좌클릭으로 공격합니다. 우클릭을 누르고 있으면 방어(정면 피해 감소, 기력 소모), X로 회피(짧은 무적). 웅크리면(C) 동물에게 덜 들키고, 눈치채지 못한 대상을 공격하면 기습 피해가 2배입니다. 활은 화살이 필요하며 빗나간 화살은 회수할 수 있습니다. 밤에는 포식자가 더 많이 돌아다니지만, 불이 켜진 모닥불·횃불 근처에는 다가오지 않습니다.',
+  'act.gatherX': '{name} 채집', 'act.pickupX': '{name} 줍기', 'act.buildX': '{name} 건설', 'act.openX': '{name} 열기', 'combat.attackX': '{name} 공격', 'combat.shootX': '{name} 사격',
+  'help.combatTitle': '전투와 사냥', 'key.attack': '공격 / 사격', 'key.block': '방어 (누르고 있기)', 'key.dodge': '회피',
+  'cause.creature': '야생동물의 공격', 'diag.creatures': '생물', 'diag.projectiles': '투사체', 'diag.drawn': '표시',
+  'map.hostile': '적대 동물', 'map.animal': '동물', 'history.fauna': '야생 생물', 'history.faunaHint': '지역별 개체 수(사냥·서식지·오염·포식에 따라 변화)',
+});
+Object.assign(en, {
+  'msg.killed': 'You brought down a {species}.', 'msg.guardBroken': 'Your guard was broken!', 'msg.dodged': 'Dodged!',
+  'hist.alphaKilled': '{name} slew an alpha {species}',
+  'err.cooldown': 'Not ready yet.', 'err.no_ammo': 'No ammunition.', 'err.no_site': 'Unknown location.', 'err.no_stamina': 'Not enough stamina.',
+  'err.not_grounded': 'You need solid ground.', 'err.not_weapon': 'That tool cannot be used as a weapon.', 'err.stunned': 'You are stunned.',
+  'combat.hostile': 'Hostile', 'combat.alpha': 'Alpha', 'combat.neutral': 'Neutral', 'combat.prey': 'Docile', 'combat.attack': 'Attack', 'combat.shoot': 'Shoot',
+  'combat.sneak': 'Sneak attack', 'combat.ammo': 'Ammo {count}', 'combat.blocking': 'Blocking', 'combat.fists': 'Fists',
+  'ai.idle': 'Resting', 'ai.graze': 'Grazing', 'ai.wander': 'Wandering', 'ai.alert': 'Alert', 'ai.flee': 'Fleeing', 'ai.chase': 'Chasing', 'ai.windup': 'About to strike!',
+  'ai.recover': 'Recovering', 'ai.return': 'Returning to territory', 'ai.hunt': 'Hunting', 'ai.eat': 'Feeding',
+  'help.combat': 'Combat: hold a weapon and left-click to attack. Hold right mouse to guard (reduces frontal damage, costs stamina) and press X to dodge (brief invulnerability). Crouching (C) makes animals notice you later, and hitting an unaware target deals double sneak damage. Bows need arrows; missed arrows can often be recovered. Predators roam more at night but avoid lit campfires and torches.',
+  'act.gatherX': 'Gather {name}', 'act.pickupX': 'Pick up {name}', 'act.buildX': 'Build {name}', 'act.openX': 'Open {name}', 'combat.attackX': 'Attack {name}', 'combat.shootX': 'Shoot {name}',
+  'help.combatTitle': 'Combat & hunting', 'key.attack': 'Attack / shoot', 'key.block': 'Guard (hold)', 'key.dodge': 'Dodge',
+  'cause.creature': 'wild animal attack', 'diag.creatures': 'Creatures', 'diag.projectiles': 'Projectiles', 'diag.drawn': 'drawn',
+  'map.hostile': 'Hostile animal', 'map.animal': 'Animal', 'history.fauna': 'Wildlife', 'history.faunaHint': 'Population by species (changes with hunting, habitat, pollution and predation)',
+});
+
 const DICTS: Record<Lang, Dict> = { ko, en };
 let lang: Lang = 'ko';
 const listeners: Array<() => void> = [];

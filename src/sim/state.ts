@@ -163,7 +163,23 @@ export interface CreatureState {
   hp: number;
   maxHp: number;
   regionIndex: number;
-  ai: { state: string; target?: string; since: number; homeX: number; homeZ: number; alert: number };
+  ai: {
+    state: string;
+    target?: string;
+    since: number;
+    homeX: number;
+    homeZ: number;
+    alert: number;
+    /** Time the creature was last damaged by an attacker. */
+    hurtAt?: number;
+    /** State-specific timer (idle/wander/flee/attack phases). */
+    until?: number;
+    /** Current movement goal. */
+    gx?: number;
+    gz?: number;
+    /** Earliest time of the next attack. */
+    nextAttack?: number;
+  };
   effects: EffectInstance[];
   traits?: Record<string, number>;
   boss?: boolean;
@@ -303,6 +319,8 @@ export interface WorldSettings {
   creativeAllowed: boolean;
   /** FTL communication enabled as a world rule (SYSTEM 76). */
   ftlComms: boolean;
+  /** Player-versus-player damage (multiplayer servers). */
+  pvp?: boolean;
 }
 
 export interface UniverseState {

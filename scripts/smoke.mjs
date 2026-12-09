@@ -33,7 +33,7 @@ const step = async (name, fn) => { const t0 = Date.now(); await fn(); console.lo
 
 try {
   await step('title screen', async () => {
-    await page.goto(url);
+    await page.goto(`${url}?debug=1`);
     await page.waitForSelector('.title-card h1');
     await page.screenshot({ path: `${OUT}/01-title.png` });
   });
@@ -111,6 +111,41 @@ try {
     await page.mouse.click(640, 380);
     await page.waitForTimeout(300);
     await page.keyboard.press('Escape');
+  });
+  await step('combat: equip, aim, strike, creature reacts', async () => {
+    await page.evaluate(() => { const g = window.__game; g.ctx.state.players[g.authority.playerId].status.mode = 'survival'; g.exitBuild(); });
+    const ok = await page.evaluate(() => window.__debug.give('iron_sword', 1));
+    if (!ok) throw new Error('debug give failed');
+    await page.evaluate(() => {
+      const g = window.__game;
+      const inv = g.ctx.state.inventories[g.player.inventoryId];
+      g.send({ type: 'equip', slot: inv.slots.findIndex((s) => s?.item === 'iron_sword') });
+    });
+    const ids = await page.evaluate(() => ({
+      deer: window.__debug.spawn('deer', 2.2, { frozen: true }),
+      wolf: window.__debug.spawn('wolf', 9),
+      rabbit: window.__debug.spawn('rabbit', 5, { frozen: true }),
+    }));
+    if (!ids.deer) throw new Error('could not spawn');
+    await page.waitForTimeout(400);
+    await page.evaluate((id) => { const g = window.__game; const c = g.ctx.state.sites[g.player.location.siteId].creatures[id]; g.lookAt(c.x, c.y + 0.7, c.z); }, ids.deer);
+    await page.waitForTimeout(250);
+    const tgt = await page.evaluate(() => window.__game.target?.kind);
+    console.log(`   target under crosshair: ${tgt}`);
+    const hp0 = await page.evaluate((id) => { const g = window.__game; return g.ctx.state.sites[g.player.location.siteId].creatures[id]?.hp ?? 0; }, ids.deer);
+    await page.screenshot({ path: `${OUT}/07-combat-target.png` });
+    for (let k = 0; k < 3; k++) {
+      await page.mouse.down();
+      await page.waitForTimeout(80);
+      await page.mouse.up();
+      await page.waitForTimeout(900);
+    }
+    const hp1 = await page.evaluate((id) => { const g = window.__game; return g.ctx.state.sites[g.player.location.siteId].creatures[id]?.hp ?? 0; }, ids.deer);
+    console.log(`   deer hp ${hp0.toFixed(1)} -> ${hp1.toFixed(1)}`);
+    if (!(hp1 < hp0)) throw new Error('attack did not damage the creature');
+    const wolfState = await page.evaluate((id) => { const g = window.__game; return g.ctx.state.sites[g.player.location.siteId].creatures[id]?.ai.state; }, ids.wolf);
+    console.log(`   wolf state: ${wolfState}`);
+    await page.screenshot({ path: `${OUT}/08-combat-after.png` });
   });
   await step('save', async () => {
     const ok = await page.evaluate(() => window.__game.save('smoke-slot'));

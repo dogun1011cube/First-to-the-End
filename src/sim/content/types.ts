@@ -308,6 +308,15 @@ export interface SpeciesArchetypeDef {
   hp: number;
   damage?: DamageMap;
   color: string;
+  /** Combat/behaviour tuning (optional; derived from mass and role when absent). */
+  reach?: number;
+  attackCooldown?: number;
+  perception?: number;
+  nocturnal?: boolean;
+  /** Typical group size when encountered [min, max]. */
+  group?: [number, number];
+  armor?: DamageMap;
+  onHit?: Array<{ effect: string; chance: number; duration?: number }>;
 }
 
 export interface EquipmentSetDef {

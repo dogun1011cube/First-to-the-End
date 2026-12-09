@@ -47,6 +47,9 @@ export function validateGameState(state: GameState, content?: ContentDB): string
       if (content && !content.maps.buildings.has(s.def)) errs.push(`structure ${s.id} unknown def ${s.def}`);
       if (s.inventoryId && !state.inventories[s.inventoryId]) errs.push(`structure ${s.id} inventory missing`);
     }
+    for (const c of Object.values(site.creatures ?? {})) {
+      if (![c.x, c.y, c.z, c.hp, c.maxHp].every(Number.isFinite) || !c.ai) errs.push(`creature ${c.id} invalid`);
+    }
   }
   for (const m of Object.values(state.markets)) if (!Number.isFinite(m.treasury) || m.treasury < -0.01) errs.push(`market ${m.id} treasury invalid`);
   return errs;

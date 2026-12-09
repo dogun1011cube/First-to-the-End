@@ -2,7 +2,8 @@
  * Procedural WebAudio: short synthesized effects and a weather-driven ambient bed (wind, rain).
  * No external assets; volume follows settings.
  */
-export type Sfx = 'wood' | 'stone' | 'plant' | 'craft' | 'build' | 'ui' | 'error' | 'levelup' | 'eat' | 'coin' | 'collapse' | 'hurt' | 'step';
+export type Sfx = 'wood' | 'stone' | 'plant' | 'craft' | 'build' | 'ui' | 'error' | 'levelup' | 'eat' | 'coin' | 'collapse' | 'hurt' | 'step'
+  | 'swing' | 'shoot' | 'hit' | 'crit' | 'block' | 'kill' | 'growl';
 
 export class AudioEngine {
   private ctx: AudioContext | null = null;
@@ -107,6 +108,13 @@ export class AudioEngine {
       case 'collapse': this.burst(120, 0.8, 0.7, 0.7); break;
       case 'hurt': this.tone(220, 0.15, 'sawtooth', 0.12, 0, -100); break;
       case 'step': this.burst(700, 0.05, 0.06, 1); break;
+      case 'swing': this.burst(1800, 0.12, 0.18, 0.8); break;
+      case 'shoot': this.tone(320, 0.09, 'triangle', 0.12, 0, 220); this.burst(3000, 0.06, 0.12, 2); break;
+      case 'hit': this.burst(600, 0.08, 0.45, 2); this.tone(140, 0.08, 'square', 0.08, 0, -50); break;
+      case 'crit': this.burst(900, 0.1, 0.55, 2); this.tone(260, 0.14, 'square', 0.12, 0, -120); break;
+      case 'block': this.tone(1400, 0.12, 'square', 0.07); this.burst(2600, 0.06, 0.25, 6); break;
+      case 'kill': this.tone(392, 0.12, 'triangle', 0.12); this.tone(523, 0.18, 'triangle', 0.1, 0.08); break;
+      case 'growl': this.tone(85, 0.5, 'sawtooth', 0.12, 0, -25); this.burst(200, 0.45, 0.2, 1.5); break;
     }
   }
 }

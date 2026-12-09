@@ -72,6 +72,7 @@ export const helpPanel: PanelDef = {
     const keys: Array<[string, string]> = [
       ['W A S D', t('key.move')], ['Shift', t('key.run')], ['Space', t('key.jump')], ['C / Ctrl', t('key.crouch')],
       ['🖱 / E', t('key.interact')], ['F', t('key.secondary')], ['R', t('key.repairRotate')], ['G', t('key.dismantle')], ['Q', t('key.cancel')],
+      ['🖱 L', t('key.attack')], ['🖱 R', t('key.block')], ['X', t('key.dodge')],
       ['1–8', t('key.hotbar')], ['I / Tab', t('panel.inventory')], ['J', t('panel.crafting')], ['B', t('panel.build')], ['K', t('panel.character')],
       ['T', t('panel.research')], ['M', t('panel.map')], ['L', t('panel.history')], ['H', t('panel.help')], ['V', t('key.camera')], ['F3', t('panel.diagnostics')], ['F1', t('key.hideHud')], ['Esc', t('panel.menu')],
     ];
@@ -81,6 +82,7 @@ export const helpPanel: PanelDef = {
         h('div', { class: 'guide' },
           h('h4', null, t('help.startTitle')), h('p', null, t('help.start')),
           h('h4', null, t('help.loopTitle')), h('p', null, t('help.loop')),
+          h('h4', null, t('help.combatTitle')), h('p', null, t('help.combat')),
           h('h4', null, t('help.connectTitle')), h('p', null, t('help.connect')))));
   },
 };

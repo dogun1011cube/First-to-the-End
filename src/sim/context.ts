@@ -18,6 +18,8 @@ export interface MoveInput {
   /** Up/down intent for swimming, climbing and flying. */
   dy: number;
   yaw: number;
+  /** Holding a guard (blocks frontal hits, slows movement). */
+  block?: boolean;
 }
 
 export interface MotionState {
@@ -31,6 +33,8 @@ export interface MotionState {
   pz: number;
   airTime: number;
   lastSafe?: { x: number; y: number; z: number };
+  /** Active dodge dash velocity. */
+  dash?: { vx: number; vz: number; until: number };
 }
 
 export interface ActionState {
@@ -56,6 +60,8 @@ export interface Transient {
   rngTick: number;
   /** Combat cooldowns, attack timers and other short-lived timers. */
   timers: Record<string, number>;
+  /** In-flight projectiles (short-lived; never persisted). */
+  projectiles: import('./combat/combat').Projectile[];
 }
 
 export interface SimContext {
@@ -71,7 +77,7 @@ export interface SimContext {
 }
 
 export function createTransient(): Transient {
-  return { actions: {}, inputs: {}, motion: {}, caches: new Map(), notices: [], statVersion: 0, rngCounter: 0, rngTick: -1, timers: {} };
+  return { actions: {}, inputs: {}, motion: {}, caches: new Map(), notices: [], statVersion: 0, rngCounter: 0, rngTick: -1, timers: {}, projectiles: [] };
 }
 
 export function createContext(state: GameState, content: ContentDB, opts: { authority?: boolean } = {}): SimContext {

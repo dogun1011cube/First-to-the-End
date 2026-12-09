@@ -81,10 +81,10 @@ const int = S.int();
 const str = S.str();
 
 registerCommand('input', {
-  schema: S.obj({ type: str, dx: num, dz: num, dy: S.opt(num), run: S.bool(), jump: S.bool(), crouch: S.bool(), yaw: num, pos: S.opt(S.obj({ x: num, y: num, z: num })), dt: S.opt(num) }),
+  schema: S.obj({ type: str, dx: num, dz: num, dy: S.opt(num), run: S.bool(), jump: S.bool(), crouch: S.bool(), block: S.opt(S.bool()), yaw: num, pos: S.opt(S.obj({ x: num, y: num, z: num })), dt: S.opt(num) }),
   run(ctx, p, c) {
     const len = Math.hypot(c.dx, c.dz);
-    const input: MoveInput = { dx: len > 1 ? c.dx / len : c.dx, dz: len > 1 ? c.dz / len : c.dz, dy: clamp(c.dy ?? 0, -1, 1), run: c.run, jump: c.jump, crouch: c.crouch, yaw: Number.isFinite(c.yaw) ? c.yaw : 0 };
+    const input: MoveInput = { dx: len > 1 ? c.dx / len : c.dx, dz: len > 1 ? c.dz / len : c.dz, dy: clamp(c.dy ?? 0, -1, 1), run: c.run, jump: c.jump, crouch: c.crouch, block: !!c.block, yaw: Number.isFinite(c.yaw) ? c.yaw : 0 };
     ctx.transient.inputs[p.id] = input;
     // Optional client-predicted position: accepted only within the physically possible envelope.
     if (c.pos && c.dt) {

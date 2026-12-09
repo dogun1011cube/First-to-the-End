@@ -50,7 +50,8 @@ export function canFly(ctx: SimContext, p: PlayerState): boolean {
 /** Effective horizontal ground speed for the current input (m/s). */
 export function groundSpeed(ctx: SimContext, p: PlayerState, input: MoveInput, surface = 1): number {
   let s = stat(ctx, p, 'move_speed') * surface;
-  if (input.crouch) s *= CROUCH_MULT;
+  if (input.block) s *= 0.5;
+  else if (input.crouch) s *= CROUCH_MULT;
   else if (input.run && p.vitals.stamina > 1) s *= RUN_MULT;
   return s;
 }
@@ -158,7 +159,11 @@ export function stepMovement(ctx: SimContext, p: PlayerState, input: MoveInput, 
     const accel = (m.grounded ? 14 : 2.5) * surface.friction;
     m.vx += (dirx * sp - m.vx) * Math.min(1, dt * accel);
     m.vz += (dirz * sp - m.vz) * Math.min(1, dt * accel);
-    m.mode = m.grounded ? (input.crouch ? 'crouch' : input.run && len > 0.01 && p.vitals.stamina > 1 ? 'run' : 'walk') : 'fall';
+    if (m.dash) {
+      if (m.dash.until > ctx.now) { m.vx = m.dash.vx; m.vz = m.dash.vz; }
+      else delete m.dash;
+    }
+    m.mode = m.grounded ? (input.crouch ? 'crouch' : input.run && !input.block && len > 0.01 && p.vitals.stamina > 1 ? 'run' : 'walk') : 'fall';
     if (m.mode === 'run') drain(RUN_STAMINA * dt);
     if (input.jump && m.grounded && p.vitals.stamina >= JUMP_STAMINA * 0.5) {
       m.vy = stat(ctx, p, 'jump_power') * Math.sqrt(9.81 / Math.max(0.5, g));

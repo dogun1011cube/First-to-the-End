@@ -16,6 +16,7 @@ import { getInventory, countItem, inventoryWeight } from '../../sim/actor/invent
 import { nodeAmount, getSite, findNode } from '../../sim/world/site';
 import { structuralStore } from '../../sim/build/structural';
 import { DAY } from '../../sim/state';
+import { weaponOf, cooldownRemaining, attackCooldown, isUnaware } from '../../sim/combat/combat';
 
 const VITALS: Array<{ id: 'health' | 'stamina' | 'hunger' | 'thirst' | 'fatigue' | 'oxygen'; color: string; invert?: boolean }> = [
   { id: 'health', color: '#ef4444' },
@@ -72,6 +73,13 @@ export class Hud {
   private hidden = false;
   private bodyTemp: { fill: HTMLElement; text: Text };
   private crosshair: HTMLElement;
+  private hitMarker: HTMLElement;
+  private cooldown: HTMLElement;
+  private cooldownFill: HTMLElement;
+  private hurt: HTMLElement;
+  private combat: Text;
+  private targetBar: HTMLElement;
+  private targetBarFill: HTMLElement;
 
   constructor(container: HTMLElement, private game: Game) {
     this.root = h('div', { class: 'hud' });
@@ -110,12 +118,19 @@ export class Hud {
     this.root.appendChild(env);
     // Crosshair + target + prompt
     this.crosshair = h('div', { class: 'crosshair' });
-    this.root.appendChild(this.crosshair);
+    this.hitMarker = h('div', { class: 'hitmarker' });
+    this.cooldownFill = h('div', { class: 'fill' });
+    this.cooldown = h('div', { class: 'hud-cooldown' }, this.cooldownFill);
+    this.hurt = h('div', { class: 'hud-hurt' });
+    this.combat = new Text(h('div', { class: 'hud-combat' }));
+    this.root.append(this.hurt, this.crosshair, this.hitMarker, this.cooldown, this.combat.el);
     const tgt = h('div', { class: 'hud-target' });
     this.targetName = new Text(h('div', { class: 'name' }));
     this.targetInfo = new Text(h('div', { class: 'info' }));
     this.prompt = h('div', { class: 'prompt' });
-    tgt.append(this.targetName.el, this.targetInfo.el, this.prompt);
+    this.targetBarFill = h('div', { class: 'fill' });
+    this.targetBar = h('div', { class: 'tbar' }, this.targetBarFill);
+    tgt.append(this.targetName.el, this.targetBar, this.targetInfo.el, this.prompt);
     this.root.appendChild(tgt);
     // Progress
     this.progressFill = h('div', { class: 'fill' });
@@ -281,13 +296,42 @@ export class Hud {
     this.sleep.style.display = sleeping ? '' : 'none';
     if (sleeping) this.sleepText.set(`${t('hud.fatigue')} ${Math.round(p.vitals.fatigue)}`);
     this.crosshair.classList.toggle('active', g.options.length > 0);
+    this.updateCombat(dt);
+  }
+
+  private updateCombat(dt: number): void {
+    const g = this.game, ctx = g.ctx, p = g.player;
+    void dt;
+    // Hit marker (my hits) and hurt vignette (damage taken / low health pulse).
+    const hm = g.hitMarker;
+    this.hitMarker.style.opacity = hm.age < 0.25 ? String(1 - hm.age / 0.25) : '0';
+    this.hitMarker.classList.toggle('crit', hm.crit);
+    const max = stat(ctx, p, 'max_health');
+    const low = p.status.alive && p.vitals.health < max * 0.3 ? 0.25 + 0.15 * Math.sin(performance.now() / 180) : 0;
+    const flash = g.hurtAge < 0.6 ? 0.7 * (1 - g.hurtAge / 0.6) : 0;
+    this.hurt.style.opacity = String(Math.max(low, flash));
+    // Attack readiness.
+    const w = weaponOf(ctx, p);
+    const rem = cooldownRemaining(ctx, p.id);
+    const total = attackCooldown(ctx, p, w);
+    this.cooldown.style.display = rem > 0.03 && !g.build ? '' : 'none';
+    this.cooldownFill.style.width = `${Math.round((1 - rem / Math.max(0.05, total)) * 100)}%`;
+    // Weapon / ammo / guard line.
+    const parts: string[] = [];
+    if (w.equipped && (w.def.kind === 'ranged' || w.def.kind === 'energy') && w.def.ammo) {
+      const n = countItem(getInventory(ctx, p.inventoryId), w.def.ammo);
+      parts.push(`${L(ctx.content.maps.items.get(w.def.ammo)?.name)} ${n}`);
+    }
+    if (ctx.transient.inputs[p.id]?.block) parts.push(`🛡 ${t('combat.blocking')}`);
+    this.combat.set(parts.join(' · '));
   }
 
   private updateTarget(): void {
     const g = this.game, ctx = g.ctx, tg = g.target;
     let name = '', info = '';
+    let bar: { frac: number; color: string } | null = null;
     if (tg && !g.build) {
-      const far = g.reachTo(tg) > 3.8;
+      const far = g.reachTo(tg) > 3.8 && tg.kind !== 'creature';
       switch (tg.kind) {
         case 'node': {
           const n = findNode(ctx, g.player.location.siteId, tg.id);
@@ -317,6 +361,15 @@ export class Hud {
         case 'water':
           name = tg.fresh ? t('hud.freshWater') : t('hud.saltWater');
           break;
+        case 'creature': {
+          const c = tg.c;
+          const sp = ctx.content.maps.species.get(c.species);
+          name = `${sp ? L(sp.name) : c.species}${c.boss ? ` · ${t('combat.alpha')}` : ''}`;
+          const tag = sp?.hostile ? t('combat.hostile') : sp && (sp.role === 'carnivore' || sp.role === 'omnivore') && sp.mass[1] >= 30 ? t('combat.neutral') : t('combat.prey');
+          info = `HP ${Math.ceil(c.hp)}/${c.maxHp} · ${tag} · ${hasKey(`ai.${c.ai.state}`) ? t(`ai.${c.ai.state}`) : c.ai.state}${isUnaware(c) ? ` · ${t('combat.sneak')}` : ''}`;
+          bar = { frac: c.hp / c.maxHp, color: c.boss ? '#ff8c1a' : sp?.hostile ? '#e04848' : '#7ad06a' };
+          break;
+        }
         case 'ground':
           break;
       }
@@ -324,6 +377,11 @@ export class Hud {
     }
     this.targetName.set(name);
     this.targetInfo.set(info);
+    this.targetBar.style.display = bar ? '' : 'none';
+    if (bar) {
+      this.targetBarFill.style.width = `${Math.max(0, Math.min(100, bar.frac * 100))}%`;
+      this.targetBarFill.style.background = bar.color;
+    }
     const opts = g.options;
     const key = opts.map((o) => `${o.key}:${o.label}`).join('|');
     if (key !== this.promptKey) {
@@ -344,6 +402,7 @@ export class Hud {
       `${t('diag.tick', { n: ctx.state.meta.tick })} · t=${ctx.now.toFixed(1)}s · day ${(ctx.now / DAY).toFixed(2)}`,
       `${t('diag.draw', { n: r.render.calls })} · tris ${fmt(r.render.triangles)} · geo ${r.memory.geometries}`,
       `${t('diag.chunks', { n: g.terrain.count })} · nodes ${g.nodes.visibleCount()} · structures ${g.structures.count()}`,
+      `${t('diag.creatures')} ${Object.keys(ctx.state.sites[g.player.location.siteId]?.creatures ?? {}).length} (${t('diag.drawn')} ${g.creatures.count()}) · ${t('diag.projectiles')} ${ctx.transient.projectiles.length}`,
       `${t('diag.systems')}:`,
       ...g.authority.stats().sort((a, b) => b.avgMs - a.avgMs).slice(0, 10).map((s) => `  ${s.id.padEnd(18)} ${s.avgMs.toFixed(3)}ms (max ${s.maxMs.toFixed(2)}) ×${s.runs}${s.errors ? ` ERR ${s.errors}` : ''}`),
     ];

@@ -234,7 +234,11 @@ function crossValidate(db: ContentDB): string[] {
     for (const sk of bg.skills ?? []) if (!db.maps.skills.has(sk)) e.push(`background ${bg.id}: unknown skill ${sk}`);
   }
   for (const it of db.maps.items.values()) if (it.equip?.set && !db.maps.sets.has(it.equip.set)) e.push(`item ${it.id}: unknown set ${it.equip.set}`);
-  for (const sp of db.maps.species.values()) for (const d of sp.drops ?? []) if (!hasItem(d.item)) e.push(`species ${sp.id}: unknown drop ${d.item}`);
+  for (const sp of db.maps.species.values()) {
+    for (const d of sp.drops ?? []) if (!hasItem(d.item)) e.push(`species ${sp.id}: unknown drop ${d.item}`);
+    for (const h of sp.onHit ?? []) if (!db.maps.effects.has(h.effect)) e.push(`species ${sp.id}: unknown effect ${h.effect}`);
+    for (const b of sp.biomes) if (!db.maps.biomes.has(b)) e.push(`species ${sp.id}: unknown biome ${b}`);
+  }
   const sc = findCycle(db.list('skills'));
   if (sc) e.push(`skill prerequisite cycle: ${sc.join(' -> ')}`);
   const tc = findCycle(db.list('techs').map((t) => ({ id: t.id, prerequisites: [...t.prerequisites, ...(t.anyOf ?? [])] })));

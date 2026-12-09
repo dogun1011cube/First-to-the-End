@@ -37,4 +37,5 @@ function showTitle(): void {
 }
 
 window.addEventListener('error', (e) => console.error('[uncaught]', e.message));
+if (new URLSearchParams(location.search).has('debug')) void import('./debug').then((m) => m.installDebug(() => game));
 showTitle();

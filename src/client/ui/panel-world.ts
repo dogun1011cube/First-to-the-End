@@ -6,6 +6,7 @@ import { getSite, terrainOf, isExplored, exploredFraction, EXPLORE_CELL } from '
 import { SEA_LEVEL } from '../../sim/world/terrain';
 import { moneySupply } from '../../sim/economy/market';
 import { DAY } from '../../sim/state';
+import { stat } from '../../sim/actor/stats';
 
 const RES = 256;
 interface MapCache { siteId: string; img: ImageData; row: number; done: boolean }
@@ -127,6 +128,15 @@ function drawMap(pc: PanelContext): void {
     c2.fillStyle = '#60a5fa';
     c2.fillRect(sx - 3, sy - 3, 6, 6);
   }
+  // Animals the player can currently perceive (no map-hacking: only within perception range).
+  const sense = stat(ctx, p, 'perception_range') * 1.5;
+  for (const c of Object.values(site.creatures)) {
+    if (Math.hypot(c.x - p.location.x, c.z - p.location.z) > sense) continue;
+    const sp = ctx.content.maps.species.get(c.species);
+    const [sx, sy] = toScreen(c.x, c.z);
+    c2.fillStyle = c.boss ? '#ff8c1a' : sp?.hostile ? '#ef4444' : '#d6c08a';
+    c2.beginPath(); c2.arc(sx, sy, c.boss ? 4 : 2.5, 0, Math.PI * 2); c2.fill();
+  }
   // Other players.
   for (const o of Object.values(ctx.state.players)) {
     if (o.id === p.id || o.location.siteId !== site.id || o.online === false) continue;
@@ -187,6 +197,8 @@ export const mapPanel: PanelDef = {
       h('div', null, h('span', { class: 'dot', style: { background: '#fb923c' } }), ` ${t('map.others')}`),
       h('div', null, h('span', { class: 'dot', style: { background: '#60a5fa' } }), ` ${t('map.respawn')}`),
       h('div', null, h('span', { class: 'dot', style: { background: '#c084fc' } }), ` ${t('map.deathPack')}`),
+      h('div', null, h('span', { class: 'dot', style: { background: '#ef4444' } }), ` ${t('map.hostile')}`),
+      h('div', null, h('span', { class: 'dot', style: { background: '#d6c08a' } }), ` ${t('map.animal')}`),
       h('button', { class: 'mini', onclick: () => { delete pc.state.cx; delete pc.state.cz; } }, t('map.center')),
       h('div', { class: 'muted small' }, t('map.legend')));
     body.appendChild(h('div', { class: 'map-layout' }, canvas, legend));
@@ -222,12 +234,21 @@ export const historyPanel: PanelDef = {
         st.history.length > 1 ? popChart(st.history.map((x) => x.pop)) : null));
     }
     const econ = h('div', { class: 'muted small' }, `${t('econ.moneySupply')} ${money(moneySupply(ctx))}`);
+    // Wildlife: site-wide population per species (the statistical layer hunting draws from).
+    const site = ctx.state.sites[pc.game.player.location.siteId];
+    const totals = new Map<string, number>();
+    for (const r of site?.regions ?? []) for (const [id, n] of Object.entries(r.pop)) totals.set(id, (totals.get(id) ?? 0) + n);
+    const fauna = h('div', { class: 'fauna' }, h('h4', null, t('history.fauna')), h('div', { class: 'muted small' }, t('history.faunaHint')),
+      h('table', { class: 'ent' }, ...[...totals.entries()].filter(([, n]) => n >= 0.5).sort((a, b) => b[1] - a[1]).map(([id, n]) => {
+        const sp = ctx.content.maps.species.get(id);
+        return h('tr', null, h('td', null, sp ? L(sp.name) : id), h('td', { class: sp?.hostile ? 'bad' : '' }, sp?.hostile ? t('combat.hostile') : ''), h('td', null, fmt(n, 0)));
+      })));
     const hist = h('div', { class: 'chronicle scroll' });
     for (const e of [...ctx.state.history].reverse().slice(0, 200)) {
       hist.appendChild(h('div', { class: `entry imp${Math.round(e.importance * 3)}` }, h('span', { class: 'day' }, `${t('hud.dayShort', { d: Math.floor(e.t / DAY) + 1 })}`), ` ${hasKey(e.text) ? t(e.text, localizeParams(ctx, (e.data ?? {}) as Record<string, string | number>)) : e.text}`));
     }
     if (!ctx.state.history.length) hist.appendChild(h('div', { class: 'muted' }, t('common.none')));
-    body.appendChild(h('div', { class: 'history-layout' }, h('div', null, setts, econ), hist));
+    body.appendChild(h('div', { class: 'history-layout' }, h('div', null, setts, econ, fauna), hist));
   },
 };
 

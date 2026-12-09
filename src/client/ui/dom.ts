@@ -130,6 +130,8 @@ const c = ctx.content;
     else if (k === 'skill' && c.skill(v)) out[k] = L(c.skill(v)!.name);
     else if (k === 'attr' && hasKey(`attr.${v}`)) out[k] = t(`attr.${v}`);
     else if (k === 'cause' && hasKey(`cause.${v}`)) out[k] = t(`cause.${v}`);
+    else if (k === 'cause' && v.startsWith('creature:') && c.maps.species.has(v.slice(9))) out[k] = L(c.maps.species.get(v.slice(9))!.name);
+    else if (k === 'species' && c.maps.species.has(v)) out[k] = L(c.maps.species.get(v)!.name);
     else if (k === 'id' && hasKey(`ach.${v}`)) out[k] = t(`ach.${v}`);
     else if (k === 'key') {
       const [kind, id] = v.split(':');
