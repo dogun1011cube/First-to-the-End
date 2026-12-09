@@ -1,0 +1,33 @@
+{
+  "name": "first-to-the-end",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FIRST TO THE END — a systemic universe simulation game (TypeScript, three.js, authoritative Node server).",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 4173",
+    "server": "tsx src/server/main.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "smoke": "node scripts/smoke.mjs",
+    "sim:bench": "tsx scripts/bench.ts",
+    "content:validate": "tsx scripts/validate-content.ts"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "three": "^0.187.0",
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/three": "^0.187.0",
+    "@types/ws": "^8.18.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

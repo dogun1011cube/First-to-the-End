@@ -1,0 +1,2416 @@
+[
+{
+"id": "rope",
+"category": "basic",
+"inputs": [
+{
+"item": "fiber",
+"count": 3
+}
+],
+"outputs": [
+{
+"item": "rope",
+"count": 1
+}
+],
+"time": 2,
+"xp": 1
+},
+{
+"id": "sticks",
+"category": "basic",
+"inputs": [
+{
+"item": "log",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "stick",
+"count": 3
+}
+],
+"time": 2,
+"xp": 1
+},
+{
+"id": "stone_axe",
+"category": "tools",
+"inputs": [
+{
+"item": "stone",
+"count": 3
+},
+{
+"item": "stick",
+"count": 2
+},
+{
+"item": "rope",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "stone_axe",
+"count": 1
+}
+],
+"time": 5,
+"xp": 4
+},
+{
+"id": "stone_pickaxe",
+"category": "tools",
+"inputs": [
+{
+"item": "stone",
+"count": 3
+},
+{
+"item": "stick",
+"count": 2
+},
+{
+"item": "rope",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "stone_pickaxe",
+"count": 1
+}
+],
+"time": 5,
+"xp": 4
+},
+{
+"id": "stone_hammer",
+"category": "tools",
+"inputs": [
+{
+"item": "stone",
+"count": 2
+},
+{
+"item": "stick",
+"count": 1
+},
+{
+"item": "rope",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "stone_hammer",
+"count": 1
+}
+],
+"time": 4,
+"xp": 3
+},
+{
+"id": "flint_knife",
+"category": "tools",
+"inputs": [
+{
+"item": "flint",
+"count": 2
+},
+{
+"item": "stick",
+"count": 1
+},
+{
+"item": "rope",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "flint_knife",
+"count": 1
+}
+],
+"time": 4,
+"xp": 3
+},
+{
+"id": "wooden_club",
+"category": "weapons",
+"inputs": [
+{
+"item": "log",
+"count": 1
+},
+{
+"item": "rope",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "wooden_club",
+"count": 1
+}
+],
+"time": 4,
+"xp": 2
+},
+{
+"id": "stone_spear",
+"category": "weapons",
+"inputs": [
+{
+"item": "stick",
+"count": 2
+},
+{
+"item": "flint",
+"count": 1
+},
+{
+"item": "rope",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "stone_spear",
+"count": 1
+}
+],
+"time": 5,
+"xp": 3
+},
+{
+"id": "torch",
+"category": "basic",
+"inputs": [
+{
+"item": "stick",
+"count": 1
+},
+{
+"item": "fiber",
+"count": 2
+}
+],
+"outputs": [
+{
+"item": "torch_item",
+"count": 1
+}
+],
+"time": 2,
+"xp": 1
+},
+{
+"id": "straw_hat",
+"category": "armor",
+"inputs": [
+{
+"item": "fiber",
+"count": 8
+}
+],
+"outputs": [
+{
+"item": "straw_hat",
+"count": 1
+}
+],
+"time": 6,
+"xp": 2
+},
+{
+"id": "fiber_bandage",
+"category": "medical",
+"inputs": [
+{
+"item": "fiber",
+"count": 5
+},
+{
+"item": "herb",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "bandage",
+"count": 1
+}
+],
+"time": 4,
+"xp": 2
+},
+{
+"id": "planks",
+"category": "wood",
+"inputs": [
+{
+"item": "log",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "plank",
+"count": 4
+}
+],
+"time": 3,
+"station": "workbench",
+"xp": 1
+},
+{
+"id": "planks_hardwood",
+"category": "wood",
+"inputs": [
+{
+"item": "hardwood_log",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "plank",
+"count": 6
+}
+],
+"time": 4,
+"station": "workbench",
+"xp": 1
+},
+{
+"id": "arrows",
+"category": "weapons",
+"inputs": [
+{
+"item": "stick",
+"count": 2
+},
+{
+"item": "flint",
+"count": 1
+},
+{
+"item": "fiber",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "arrow",
+"count": 6
+}
+],
+"time": 4,
+"station": "workbench",
+"xp": 2
+},
+{
+"id": "bow",
+"category": "weapons",
+"inputs": [
+{
+"item": "stick",
+"count": 3
+},
+{
+"item": "rope",
+"count": 2
+},
+{
+"item": "plank",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "bow",
+"count": 1
+}
+],
+"time": 8,
+"station": "workbench",
+"xp": 5
+},
+{
+"id": "wooden_shield",
+"category": "armor",
+"inputs": [
+{
+"item": "plank",
+"count": 6
+},
+{
+"item": "rope",
+"count": 2
+}
+],
+"outputs": [
+{
+"item": "wooden_shield",
+"count": 1
+}
+],
+"time": 8,
+"station": "workbench",
+"xp": 4
+},
+{
+"id": "backpack",
+"category": "armor",
+"inputs": [
+{
+"item": "leather",
+"count": 6
+},
+{
+"item": "rope",
+"count": 2
+}
+],
+"outputs": [
+{
+"item": "backpack",
+"count": 1
+}
+],
+"time": 12,
+"station": "workbench",
+"xp": 6
+},
+{
+"id": "fur_hood",
+"category": "armor",
+"inputs": [
+{
+"item": "hide",
+"count": 3
+},
+{
+"item": "rope",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "fur_hood",
+"count": 1
+}
+],
+"time": 8,
+"station": "workbench",
+"xp": 3
+},
+{
+"id": "fur_coat",
+"category": "armor",
+"inputs": [
+{
+"item": "hide",
+"count": 8
+},
+{
+"item": "rope",
+"count": 3
+}
+],
+"outputs": [
+{
+"item": "fur_coat",
+"count": 1
+}
+],
+"time": 14,
+"station": "workbench",
+"xp": 6
+},
+{
+"id": "leather_cap",
+"category": "armor",
+"inputs": [
+{
+"item": "leather",
+"count": 3
+},
+{
+"item": "rope",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "leather_cap",
+"count": 1
+}
+],
+"time": 8,
+"station": "workbench",
+"xp": 3
+},
+{
+"id": "leather_vest",
+"category": "armor",
+"inputs": [
+{
+"item": "leather",
+"count": 7
+},
+{
+"item": "rope",
+"count": 2
+}
+],
+"outputs": [
+{
+"item": "leather_vest",
+"count": 1
+}
+],
+"time": 12,
+"station": "workbench",
+"xp": 5
+},
+{
+"id": "leather_pants",
+"category": "armor",
+"inputs": [
+{
+"item": "leather",
+"count": 5
+},
+{
+"item": "rope",
+"count": 2
+}
+],
+"outputs": [
+{
+"item": "leather_pants",
+"count": 1
+}
+],
+"time": 10,
+"station": "workbench",
+"xp": 4
+},
+{
+"id": "leather_boots",
+"category": "armor",
+"inputs": [
+{
+"item": "leather",
+"count": 3
+},
+{
+"item": "rope",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "leather_boots",
+"count": 1
+}
+],
+"time": 8,
+"station": "workbench",
+"xp": 3
+},
+{
+"id": "leather_gloves",
+"category": "armor",
+"inputs": [
+{
+"item": "leather",
+"count": 2
+},
+{
+"item": "rope",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "leather_gloves",
+"count": 1
+}
+],
+"time": 6,
+"station": "workbench",
+"xp": 3
+},
+{
+"id": "cloth_bandage",
+"category": "medical",
+"inputs": [
+{
+"item": "cloth",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "bandage",
+"count": 2
+}
+],
+"time": 3,
+"station": "workbench",
+"xp": 1
+},
+{
+"id": "survey_scanner",
+"category": "tools",
+"inputs": [
+{
+"item": "copper_ingot",
+"count": 4
+},
+{
+"item": "glass",
+"count": 2
+},
+{
+"item": "quartz",
+"count": 2
+}
+],
+"outputs": [
+{
+"item": "survey_scanner",
+"count": 1
+}
+],
+"time": 20,
+"station": "workbench",
+"xp": 12,
+"requires": {
+"techs": [
+"geology"
+]
+}
+},
+{
+"id": "sapling",
+"category": "ecology",
+"inputs": [
+{
+"item": "log",
+"count": 1
+},
+{
+"item": "fiber",
+"count": 2
+}
+],
+"outputs": [
+{
+"item": "sapling",
+"count": 2
+}
+],
+"time": 5,
+"station": "workbench",
+"xp": 2
+},
+{
+"id": "fill_flask",
+"category": "basic",
+"inputs": [],
+"outputs": [
+{
+"item": "water_flask",
+"count": 1
+}
+],
+"time": 3,
+"station": "water",
+"xp": 0
+},
+{
+"id": "cooked_meat",
+"category": "food",
+"inputs": [
+{
+"item": "raw_meat",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "cooked_meat",
+"count": 1
+}
+],
+"time": 6,
+"station": "cooking",
+"xp": 1
+},
+{
+"id": "cooked_fish",
+"category": "food",
+"inputs": [
+{
+"item": "raw_fish",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "cooked_fish",
+"count": 1
+}
+],
+"time": 5,
+"station": "cooking",
+"xp": 1
+},
+{
+"id": "charcoal",
+"category": "fuel",
+"inputs": [
+{
+"item": "log",
+"count": 2
+}
+],
+"outputs": [
+{
+"item": "charcoal",
+"count": 1
+}
+],
+"time": 10,
+"station": "cooking",
+"xp": 1
+},
+{
+"id": "herbal_tea",
+"category": "food",
+"inputs": [
+{
+"item": "herb",
+"count": 2
+},
+{
+"item": "water_flask",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "herbal_tea",
+"count": 1
+}
+],
+"time": 5,
+"station": "cooking",
+"xp": 2
+},
+{
+"id": "stew",
+"category": "food",
+"inputs": [
+{
+"item": "cooked_meat",
+"count": 1
+},
+{
+"item": "potato",
+"count": 2
+},
+{
+"item": "water_flask",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "stew",
+"count": 2
+}
+],
+"time": 12,
+"station": "cooking",
+"xp": 4
+},
+{
+"id": "bread",
+"category": "food",
+"inputs": [
+{
+"item": "grain",
+"count": 4
+}
+],
+"outputs": [
+{
+"item": "bread",
+"count": 1
+}
+],
+"time": 10,
+"station": "baking",
+"xp": 2,
+"requires": {
+"techs": [
+"agriculture"
+]
+}
+},
+{
+"id": "iron_ingot",
+"category": "smelting",
+"inputs": [
+{
+"item": "iron_ore",
+"count": 2
+},
+{
+"item": "coal",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "iron_ingot",
+"count": 1
+}
+],
+"time": 8,
+"station": "furnace",
+"xp": 3,
+"requires": {
+"techs": [
+"iron_working"
+]
+}
+},
+{
+"id": "iron_ingot_charcoal",
+"category": "smelting",
+"inputs": [
+{
+"item": "iron_ore",
+"count": 2
+},
+{
+"item": "charcoal",
+"count": 2
+}
+],
+"outputs": [
+{
+"item": "iron_ingot",
+"count": 1
+}
+],
+"time": 10,
+"station": "furnace",
+"xp": 3,
+"requires": {
+"techs": [
+"iron_working"
+]
+}
+},
+{
+"id": "copper_ingot",
+"category": "smelting",
+"inputs": [
+{
+"item": "copper_ore",
+"count": 2
+},
+{
+"item": "coal",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "copper_ingot",
+"count": 1
+}
+],
+"time": 6,
+"station": "furnace",
+"xp": 2
+},
+{
+"id": "copper_ingot_charcoal",
+"category": "smelting",
+"inputs": [
+{
+"item": "copper_ore",
+"count": 2
+},
+{
+"item": "charcoal",
+"count": 2
+}
+],
+"outputs": [
+{
+"item": "copper_ingot",
+"count": 1
+}
+],
+"time": 8,
+"station": "furnace",
+"xp": 2
+},
+{
+"id": "tin_ingot",
+"category": "smelting",
+"inputs": [
+{
+"item": "tin_ore",
+"count": 2
+},
+{
+"item": "coal",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "tin_ingot",
+"count": 1
+}
+],
+"time": 6,
+"station": "furnace",
+"xp": 2
+},
+{
+"id": "tin_ingot_charcoal",
+"category": "smelting",
+"inputs": [
+{
+"item": "tin_ore",
+"count": 2
+},
+{
+"item": "charcoal",
+"count": 2
+}
+],
+"outputs": [
+{
+"item": "tin_ingot",
+"count": 1
+}
+],
+"time": 8,
+"station": "furnace",
+"xp": 2
+},
+{
+"id": "bronze_ingot",
+"category": "smelting",
+"inputs": [
+{
+"item": "copper_ingot",
+"count": 3
+},
+{
+"item": "tin_ingot",
+"count": 1
+},
+{
+"item": "charcoal",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "bronze_ingot",
+"count": 4
+}
+],
+"time": 10,
+"station": "furnace",
+"xp": 5,
+"requires": {
+"techs": [
+"bronze_working"
+]
+}
+},
+{
+"id": "steel_ingot",
+"category": "smelting",
+"inputs": [
+{
+"item": "iron_ingot",
+"count": 2
+},
+{
+"item": "coal",
+"count": 2
+}
+],
+"outputs": [
+{
+"item": "steel_ingot",
+"count": 1
+}
+],
+"time": 14,
+"station": "furnace",
+"xp": 6,
+"requires": {
+"techs": [
+"steelmaking"
+]
+},
+"byproducts": [
+{
+"item": "scrap_metal",
+"count": 1
+}
+]
+},
+{
+"id": "gold_ingot",
+"category": "smelting",
+"inputs": [
+{
+"item": "gold_ore",
+"count": 2
+},
+{
+"item": "coal",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "gold_ingot",
+"count": 1
+}
+],
+"time": 8,
+"station": "furnace",
+"xp": 4
+},
+{
+"id": "glass",
+"category": "smelting",
+"inputs": [
+{
+"item": "sand",
+"count": 4
+},
+{
+"item": "coal",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "glass",
+"count": 2
+}
+],
+"time": 8,
+"station": "furnace",
+"xp": 2
+},
+{
+"id": "brick",
+"category": "smelting",
+"inputs": [
+{
+"item": "clay",
+"count": 3
+},
+{
+"item": "log",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "brick",
+"count": 4
+}
+],
+"time": 10,
+"station": "furnace",
+"xp": 2,
+"requires": {
+"techs": [
+"masonry"
+]
+}
+},
+{
+"id": "concrete",
+"category": "smelting",
+"inputs": [
+{
+"item": "stone",
+"count": 3
+},
+{
+"item": "sand",
+"count": 2
+},
+{
+"item": "clay",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "concrete",
+"count": 3
+}
+],
+"time": 12,
+"station": "furnace",
+"xp": 3,
+"requires": {
+"techs": [
+"concrete"
+]
+}
+},
+{
+"id": "recycle_scrap",
+"category": "recycling",
+"inputs": [
+{
+"item": "scrap_metal",
+"count": 3
+},
+{
+"item": "coal",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "iron_ingot",
+"count": 1
+}
+],
+"time": 10,
+"station": "furnace",
+"xp": 2
+},
+{
+"id": "titanium_ingot",
+"category": "smelting",
+"inputs": [
+{
+"item": "titanium_ore",
+"count": 3
+},
+{
+"item": "coal",
+"count": 3
+}
+],
+"outputs": [
+{
+"item": "titanium_ingot",
+"count": 1
+}
+],
+"time": 20,
+"station": "arc_furnace",
+"xp": 10,
+"energy": 900,
+"requires": {
+"techs": [
+"titanium_metallurgy"
+]
+}
+},
+{
+"id": "silicon",
+"category": "smelting",
+"inputs": [
+{
+"item": "quartz",
+"count": 2
+},
+{
+"item": "coal",
+"count": 2
+}
+],
+"outputs": [
+{
+"item": "silicon",
+"count": 1
+}
+],
+"time": 16,
+"station": "arc_furnace",
+"xp": 8,
+"energy": 600,
+"requires": {
+"techs": [
+"electronics"
+]
+}
+},
+{
+"id": "cloth",
+"category": "textiles",
+"inputs": [
+{
+"item": "fiber",
+"count": 6
+}
+],
+"outputs": [
+{
+"item": "cloth",
+"count": 1
+}
+],
+"time": 6,
+"station": "loom",
+"xp": 1
+},
+{
+"id": "leather",
+"category": "textiles",
+"inputs": [
+{
+"item": "hide",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "leather",
+"count": 1
+}
+],
+"time": 15,
+"station": "tanning",
+"xp": 2
+},
+{
+"id": "bronze_axe",
+"category": "tools",
+"inputs": [
+{
+"item": "bronze_ingot",
+"count": 3
+},
+{
+"item": "stick",
+"count": 2
+}
+],
+"outputs": [
+{
+"item": "bronze_axe",
+"count": 1
+}
+],
+"time": 12,
+"station": "anvil",
+"xp": 8,
+"requires": {
+"techs": [
+"bronze_working"
+]
+}
+},
+{
+"id": "bronze_pickaxe",
+"category": "tools",
+"inputs": [
+{
+"item": "bronze_ingot",
+"count": 3
+},
+{
+"item": "stick",
+"count": 2
+}
+],
+"outputs": [
+{
+"item": "bronze_pickaxe",
+"count": 1
+}
+],
+"time": 12,
+"station": "anvil",
+"xp": 8,
+"requires": {
+"techs": [
+"bronze_working"
+]
+}
+},
+{
+"id": "bronze_sword",
+"category": "weapons",
+"inputs": [
+{
+"item": "bronze_ingot",
+"count": 4
+},
+{
+"item": "leather",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "bronze_sword",
+"count": 1
+}
+],
+"time": 14,
+"station": "anvil",
+"xp": 9,
+"requires": {
+"techs": [
+"bronze_working"
+]
+}
+},
+{
+"id": "sickle",
+"category": "tools",
+"inputs": [
+{
+"item": "bronze_ingot",
+"count": 2
+},
+{
+"item": "stick",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "sickle",
+"count": 1
+}
+],
+"time": 8,
+"station": "anvil",
+"xp": 5,
+"requires": {
+"techs": [
+"bronze_working"
+]
+}
+},
+{
+"id": "iron_axe",
+"category": "tools",
+"inputs": [
+{
+"item": "iron_ingot",
+"count": 3
+},
+{
+"item": "plank",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "iron_axe",
+"count": 1
+}
+],
+"time": 12,
+"station": "anvil",
+"xp": 8,
+"requires": {
+"techs": [
+"iron_working"
+]
+}
+},
+{
+"id": "iron_pickaxe",
+"category": "tools",
+"inputs": [
+{
+"item": "iron_ingot",
+"count": 3
+},
+{
+"item": "plank",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "iron_pickaxe",
+"count": 1
+}
+],
+"time": 12,
+"station": "anvil",
+"xp": 8,
+"requires": {
+"techs": [
+"iron_working"
+]
+}
+},
+{
+"id": "iron_sword",
+"category": "weapons",
+"inputs": [
+{
+"item": "iron_ingot",
+"count": 4
+},
+{
+"item": "leather",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "iron_sword",
+"count": 1
+}
+],
+"time": 14,
+"station": "anvil",
+"xp": 9,
+"requires": {
+"techs": [
+"iron_working"
+]
+}
+},
+{
+"id": "hammer",
+"category": "tools",
+"inputs": [
+{
+"item": "iron_ingot",
+"count": 2
+},
+{
+"item": "stick",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "hammer",
+"count": 1
+}
+],
+"time": 8,
+"station": "anvil",
+"xp": 4,
+"requires": {
+"techs": [
+"iron_working"
+]
+}
+},
+{
+"id": "shovel",
+"category": "tools",
+"inputs": [
+{
+"item": "iron_ingot",
+"count": 2
+},
+{
+"item": "plank",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "shovel",
+"count": 1
+}
+],
+"time": 8,
+"station": "anvil",
+"xp": 4,
+"requires": {
+"techs": [
+"iron_working"
+]
+}
+},
+{
+"id": "nails",
+"category": "components",
+"inputs": [
+{
+"item": "iron_ingot",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "nails",
+"count": 20
+}
+],
+"time": 4,
+"station": "anvil",
+"xp": 1,
+"requires": {
+"techs": [
+"iron_working"
+]
+}
+},
+{
+"id": "gear",
+"category": "components",
+"inputs": [
+{
+"item": "iron_ingot",
+"count": 2
+}
+],
+"outputs": [
+{
+"item": "gear",
+"count": 1
+}
+],
+"time": 8,
+"station": "anvil",
+"xp": 3,
+"requires": {
+"techs": [
+"mechanics"
+]
+}
+},
+{
+"id": "pipe",
+"category": "components",
+"inputs": [
+{
+"item": "iron_ingot",
+"count": 3
+}
+],
+"outputs": [
+{
+"item": "pipe",
+"count": 1
+}
+],
+"time": 8,
+"station": "anvil",
+"xp": 3,
+"requires": {
+"techs": [
+"mechanics"
+]
+}
+},
+{
+"id": "wire",
+"category": "components",
+"inputs": [
+{
+"item": "copper_ingot",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "wire",
+"count": 4
+}
+],
+"time": 4,
+"station": "anvil",
+"xp": 2,
+"requires": {
+"techs": [
+"electricity"
+]
+}
+},
+{
+"id": "crossbow",
+"category": "weapons",
+"inputs": [
+{
+"item": "iron_ingot",
+"count": 3
+},
+{
+"item": "plank",
+"count": 2
+},
+{
+"item": "rope",
+"count": 2
+},
+{
+"item": "gear",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "crossbow",
+"count": 1
+}
+],
+"time": 18,
+"station": "anvil",
+"xp": 10,
+"requires": {
+"techs": [
+"mechanics"
+]
+}
+},
+{
+"id": "bolts",
+"category": "weapons",
+"inputs": [
+{
+"item": "iron_ingot",
+"count": 1
+},
+{
+"item": "stick",
+"count": 2
+}
+],
+"outputs": [
+{
+"item": "bolt",
+"count": 10
+}
+],
+"time": 5,
+"station": "anvil",
+"xp": 2,
+"requires": {
+"techs": [
+"mechanics"
+]
+}
+},
+{
+"id": "iron_helmet",
+"category": "armor",
+"inputs": [
+{
+"item": "iron_ingot",
+"count": 4
+},
+{
+"item": "leather",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "iron_helmet",
+"count": 1
+}
+],
+"time": 14,
+"station": "anvil",
+"xp": 7,
+"requires": {
+"techs": [
+"iron_working"
+]
+}
+},
+{
+"id": "iron_chestplate",
+"category": "armor",
+"inputs": [
+{
+"item": "iron_ingot",
+"count": 10
+},
+{
+"item": "leather",
+"count": 3
+}
+],
+"outputs": [
+{
+"item": "iron_chestplate",
+"count": 1
+}
+],
+"time": 24,
+"station": "anvil",
+"xp": 12,
+"requires": {
+"techs": [
+"iron_working"
+]
+}
+},
+{
+"id": "iron_greaves",
+"category": "armor",
+"inputs": [
+{
+"item": "iron_ingot",
+"count": 6
+},
+{
+"item": "leather",
+"count": 2
+}
+],
+"outputs": [
+{
+"item": "iron_greaves",
+"count": 1
+}
+],
+"time": 18,
+"station": "anvil",
+"xp": 9,
+"requires": {
+"techs": [
+"iron_working"
+]
+}
+},
+{
+"id": "steel_axe",
+"category": "tools",
+"inputs": [
+{
+"item": "steel_ingot",
+"count": 3
+},
+{
+"item": "plank",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "steel_axe",
+"count": 1
+}
+],
+"time": 16,
+"station": "anvil",
+"xp": 12,
+"requires": {
+"techs": [
+"steelmaking"
+]
+}
+},
+{
+"id": "steel_pickaxe",
+"category": "tools",
+"inputs": [
+{
+"item": "steel_ingot",
+"count": 3
+},
+{
+"item": "plank",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "steel_pickaxe",
+"count": 1
+}
+],
+"time": 16,
+"station": "anvil",
+"xp": 12,
+"requires": {
+"techs": [
+"steelmaking"
+]
+}
+},
+{
+"id": "steel_sword",
+"category": "weapons",
+"inputs": [
+{
+"item": "steel_ingot",
+"count": 4
+},
+{
+"item": "leather",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "steel_sword",
+"count": 1
+}
+],
+"time": 18,
+"station": "anvil",
+"xp": 14,
+"requires": {
+"techs": [
+"steelmaking"
+]
+}
+},
+{
+"id": "explorer_charm",
+"category": "armor",
+"inputs": [
+{
+"item": "gold_ingot",
+"count": 2
+},
+{
+"item": "glass",
+"count": 1
+},
+{
+"item": "iron_ingot",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "explorer_charm",
+"count": 1
+}
+],
+"time": 16,
+"station": "anvil",
+"xp": 10
+},
+{
+"id": "thinkers_ring",
+"category": "armor",
+"inputs": [
+{
+"item": "gold_ingot",
+"count": 2
+},
+{
+"item": "quartz",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "thinkers_ring",
+"count": 1
+}
+],
+"time": 14,
+"station": "anvil",
+"xp": 10
+},
+{
+"id": "steel_frame",
+"category": "components",
+"inputs": [
+{
+"item": "steel_ingot",
+"count": 4
+},
+{
+"item": "nails",
+"count": 10
+}
+],
+"outputs": [
+{
+"item": "steel_frame",
+"count": 1
+}
+],
+"time": 20,
+"station": "assembler",
+"xp": 8,
+"energy": 200,
+"requires": {
+"techs": [
+"industrialization"
+]
+}
+},
+{
+"id": "motor",
+"category": "components",
+"inputs": [
+{
+"item": "wire",
+"count": 6
+},
+{
+"item": "iron_ingot",
+"count": 2
+},
+{
+"item": "gear",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "motor",
+"count": 1
+}
+],
+"time": 20,
+"station": "assembler",
+"xp": 10,
+"energy": 300,
+"requires": {
+"techs": [
+"electricity"
+]
+}
+},
+{
+"id": "plastic",
+"category": "chemistry",
+"inputs": [
+{
+"item": "crude_oil",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "plastic",
+"count": 4
+}
+],
+"time": 15,
+"station": "refinery",
+"xp": 6,
+"energy": 400,
+"requires": {
+"techs": [
+"petrochemistry"
+]
+}
+},
+{
+"id": "fuel_cell",
+"category": "chemistry",
+"inputs": [
+{
+"item": "crude_oil",
+"count": 2
+},
+{
+"item": "plastic",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "fuel_cell",
+"count": 1
+}
+],
+"time": 20,
+"station": "refinery",
+"xp": 8,
+"energy": 500,
+"requires": {
+"techs": [
+"petrochemistry"
+]
+}
+},
+{
+"id": "battery_cell",
+"category": "chemistry",
+"inputs": [
+{
+"item": "copper_ingot",
+"count": 1
+},
+{
+"item": "sulfur",
+"count": 2
+},
+{
+"item": "plastic",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "battery_cell",
+"count": 1
+}
+],
+"time": 15,
+"station": "chemistry",
+"xp": 8,
+"energy": 200,
+"requires": {
+"techs": [
+"electricity"
+]
+}
+},
+{
+"id": "circuit",
+"category": "electronics",
+"inputs": [
+{
+"item": "wire",
+"count": 3
+},
+{
+"item": "silicon",
+"count": 1
+},
+{
+"item": "plastic",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "circuit",
+"count": 1
+}
+],
+"time": 18,
+"station": "electronics",
+"xp": 10,
+"energy": 300,
+"requires": {
+"techs": [
+"electronics"
+]
+}
+},
+{
+"id": "solar_cell",
+"category": "electronics",
+"inputs": [
+{
+"item": "silicon",
+"count": 2
+},
+{
+"item": "glass",
+"count": 1
+},
+{
+"item": "wire",
+"count": 2
+}
+],
+"outputs": [
+{
+"item": "solar_cell",
+"count": 1
+}
+],
+"time": 18,
+"station": "electronics",
+"xp": 10,
+"energy": 300,
+"requires": {
+"techs": [
+"photovoltaics"
+]
+}
+},
+{
+"id": "processor",
+"category": "electronics",
+"inputs": [
+{
+"item": "circuit",
+"count": 2
+},
+{
+"item": "gold_ingot",
+"count": 1
+},
+{
+"item": "silicon",
+"count": 2
+}
+],
+"outputs": [
+{
+"item": "processor",
+"count": 1
+}
+],
+"time": 30,
+"station": "electronics",
+"xp": 16,
+"energy": 800,
+"requires": {
+"techs": [
+"computing"
+]
+}
+},
+{
+"id": "energy_cell",
+"category": "electronics",
+"inputs": [
+{
+"item": "battery_cell",
+"count": 1
+},
+{
+"item": "copper_ingot",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "energy_cell",
+"count": 4
+}
+],
+"time": 10,
+"station": "electronics",
+"xp": 4,
+"energy": 200,
+"requires": {
+"techs": [
+"electronics"
+]
+}
+},
+{
+"id": "arc_pistol",
+"category": "weapons",
+"inputs": [
+{
+"item": "circuit",
+"count": 2
+},
+{
+"item": "battery_cell",
+"count": 2
+},
+{
+"item": "steel_ingot",
+"count": 2
+}
+],
+"outputs": [
+{
+"item": "arc_pistol",
+"count": 1
+}
+],
+"time": 30,
+"station": "electronics",
+"xp": 20,
+"energy": 600,
+"requires": {
+"techs": [
+"electronics"
+]
+}
+},
+{
+"id": "power_drill",
+"category": "tools",
+"inputs": [
+{
+"item": "motor",
+"count": 1
+},
+{
+"item": "steel_ingot",
+"count": 3
+},
+{
+"item": "battery_cell",
+"count": 2
+}
+],
+"outputs": [
+{
+"item": "power_drill",
+"count": 1
+}
+],
+"time": 30,
+"station": "assembler",
+"xp": 18,
+"energy": 600,
+"requires": {
+"techs": [
+"industrialization"
+]
+}
+},
+{
+"id": "medkit",
+"category": "medical",
+"inputs": [
+{
+"item": "bandage",
+"count": 2
+},
+{
+"item": "herb",
+"count": 4
+},
+{
+"item": "plastic",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "medkit",
+"count": 1
+}
+],
+"time": 15,
+"station": "chemistry",
+"xp": 8,
+"requires": {
+"techs": [
+"medicine"
+]
+}
+},
+{
+"id": "uranium_rod",
+"category": "chemistry",
+"inputs": [
+{
+"item": "uranium_ore",
+"count": 5
+},
+{
+"item": "steel_ingot",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "uranium_rod",
+"count": 1
+}
+],
+"time": 40,
+"station": "chemistry",
+"xp": 20,
+"energy": 2000,
+"requires": {
+"techs": [
+"nuclear_fission"
+]
+}
+},
+{
+"id": "hull_plate",
+"category": "space",
+"inputs": [
+{
+"item": "titanium_ingot",
+"count": 3
+},
+{
+"item": "steel_ingot",
+"count": 2
+}
+],
+"outputs": [
+{
+"item": "hull_plate",
+"count": 1
+}
+],
+"time": 30,
+"station": "assembler",
+"xp": 16,
+"energy": 900,
+"requires": {
+"techs": [
+"rocketry"
+]
+}
+},
+{
+"id": "thruster_core",
+"category": "space",
+"inputs": [
+{
+"item": "steel_ingot",
+"count": 10
+},
+{
+"item": "titanium_ingot",
+"count": 4
+},
+{
+"item": "motor",
+"count": 2
+},
+{
+"item": "processor",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "thruster_core",
+"count": 1
+}
+],
+"time": 60,
+"station": "assembler",
+"xp": 40,
+"energy": 3000,
+"requires": {
+"techs": [
+"rocketry"
+]
+}
+},
+{
+"id": "life_support_unit",
+"category": "space",
+"inputs": [
+{
+"item": "plastic",
+"count": 6
+},
+{
+"item": "circuit",
+"count": 2
+},
+{
+"item": "motor",
+"count": 1
+},
+{
+"item": "glass",
+"count": 4
+}
+],
+"outputs": [
+{
+"item": "life_support_unit",
+"count": 1
+}
+],
+"time": 45,
+"station": "assembler",
+"xp": 30,
+"energy": 1500,
+"requires": {
+"techs": [
+"life_support"
+]
+}
+},
+{
+"id": "environment_suit",
+"category": "armor",
+"inputs": [
+{
+"item": "cloth",
+"count": 8
+},
+{
+"item": "plastic",
+"count": 6
+},
+{
+"item": "glass",
+"count": 2
+},
+{
+"item": "life_support_unit",
+"count": 1
+}
+],
+"outputs": [
+{
+"item": "environment_suit",
+"count": 1
+}
+],
+"time": 40,
+"station": "assembler",
+"xp": 30,
+"energy": 800,
+"requires": {
+"techs": [
+"life_support"
+]
+}
+},
+{
+"id": "exotic_matrix",
+"category": "speculative",
+"inputs": [
+{
+"item": "exotic_crystal",
+"count": 4
+},
+{
+"item": "processor",
+"count": 2
+},
+{
+"item": "gold_ingot",
+"count": 2
+}
+],
+"outputs": [
+{
+"item": "exotic_matrix",
+"count": 1
+}
+],
+"time": 90,
+"station": "quantum_lab",
+"xp": 80,
+"energy": 20000,
+"requires": {
+"techs": [
+"exotic_matter"
+]
+}
+}
+]

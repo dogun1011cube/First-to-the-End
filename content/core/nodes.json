@@ -1,0 +1,941 @@
+[
+{
+"id": "oak",
+"name": {
+"en": "Oak Tree",
+"ko": "참나무"
+},
+"kind": "tree",
+"minTier": 0,
+"hardness": 2,
+"amount": 8,
+"yields": [
+{
+"item": "log",
+"count": 1
+},
+{
+"item": "stick",
+"count": 1,
+"chance": 0.4
+},
+{
+"item": "sapling",
+"count": 1,
+"chance": 0.08
+}
+],
+"regenPerDay": 1.5,
+"xp": 2,
+"model": {
+"shape": "broadleaf",
+"color": "#3f7a35",
+"scale": 1.0,
+"color2": "#6b4a2b"
+},
+"tool": "axe",
+"habitat": 1.0
+},
+{
+"id": "birch",
+"name": {
+"en": "Birch Tree",
+"ko": "자작나무"
+},
+"kind": "tree",
+"minTier": 0,
+"hardness": 2,
+"amount": 6,
+"yields": [
+{
+"item": "log",
+"count": 1
+},
+{
+"item": "fiber",
+"count": 1,
+"chance": 0.3
+}
+],
+"regenPerDay": 1.5,
+"xp": 2,
+"model": {
+"shape": "broadleaf",
+"color": "#7fae4a",
+"scale": 0.85,
+"color2": "#e8e2d0"
+},
+"tool": "axe",
+"habitat": 0.8
+},
+{
+"id": "pine",
+"name": {
+"en": "Pine Tree",
+"ko": "소나무"
+},
+"kind": "tree",
+"minTier": 0,
+"hardness": 2,
+"amount": 8,
+"yields": [
+{
+"item": "log",
+"count": 1
+},
+{
+"item": "stick",
+"count": 1,
+"chance": 0.3
+}
+],
+"regenPerDay": 1.2,
+"xp": 2,
+"model": {
+"shape": "conifer",
+"color": "#2f5b3a",
+"scale": 1.1,
+"color2": "#5a3b20"
+},
+"tool": "axe",
+"habitat": 1.0
+},
+{
+"id": "snow_pine",
+"name": {
+"en": "Snowy Pine",
+"ko": "눈 덮인 소나무"
+},
+"kind": "tree",
+"minTier": 0,
+"hardness": 2,
+"amount": 7,
+"yields": [
+{
+"item": "log",
+"count": 1
+}
+],
+"regenPerDay": 0.8,
+"xp": 2,
+"model": {
+"shape": "conifer",
+"color": "#e8f0f2",
+"scale": 1.0,
+"color2": "#4a3420"
+},
+"tool": "axe",
+"habitat": 0.8
+},
+{
+"id": "jungle_tree",
+"name": {
+"en": "Jungle Tree",
+"ko": "정글 나무"
+},
+"kind": "tree",
+"minTier": 1,
+"hardness": 3,
+"amount": 12,
+"yields": [
+{
+"item": "hardwood_log",
+"count": 1
+},
+{
+"item": "fiber",
+"count": 1,
+"chance": 0.5
+},
+{
+"item": "herb",
+"count": 1,
+"chance": 0.1
+}
+],
+"regenPerDay": 1.0,
+"xp": 4,
+"model": {
+"shape": "broadleaf",
+"color": "#1f6b2a",
+"scale": 1.5,
+"color2": "#4a3018"
+},
+"tool": "axe",
+"habitat": 1.5
+},
+{
+"id": "palm",
+"name": {
+"en": "Palm Tree",
+"ko": "야자수"
+},
+"kind": "tree",
+"minTier": 0,
+"hardness": 2,
+"amount": 5,
+"yields": [
+{
+"item": "log",
+"count": 1
+},
+{
+"item": "fiber",
+"count": 2,
+"chance": 0.6
+}
+],
+"regenPerDay": 1.2,
+"xp": 2,
+"model": {
+"shape": "palm",
+"color": "#4f9a3a",
+"scale": 1.0,
+"color2": "#8a6a40"
+},
+"tool": "axe",
+"habitat": 0.6
+},
+{
+"id": "acacia",
+"name": {
+"en": "Acacia",
+"ko": "아카시아"
+},
+"kind": "tree",
+"minTier": 0,
+"hardness": 2,
+"amount": 6,
+"yields": [
+{
+"item": "hardwood_log",
+"count": 1,
+"chance": 0.5
+},
+{
+"item": "log",
+"count": 1,
+"chance": 0.8
+}
+],
+"regenPerDay": 1.0,
+"xp": 2,
+"model": {
+"shape": "broadleaf",
+"color": "#6f8a3a",
+"scale": 0.9,
+"color2": "#5a4028"
+},
+"tool": "axe",
+"habitat": 0.7
+},
+{
+"id": "dead_tree",
+"name": {
+"en": "Dead Tree",
+"ko": "고사목"
+},
+"kind": "tree",
+"minTier": 0,
+"hardness": 1.5,
+"amount": 4,
+"yields": [
+{
+"item": "log",
+"count": 1
+},
+{
+"item": "stick",
+"count": 2,
+"chance": 0.6
+}
+],
+"regenPerDay": 0.2,
+"xp": 1,
+"model": {
+"shape": "deadtree",
+"color": "#6d5a48",
+"scale": 0.9
+},
+"tool": "axe",
+"habitat": 0.1
+},
+{
+"id": "cactus",
+"name": {
+"en": "Cactus",
+"ko": "선인장"
+},
+"kind": "plant",
+"minTier": 0,
+"hardness": 1,
+"amount": 4,
+"yields": [
+{
+"item": "fiber",
+"count": 1
+},
+{
+"item": "water_flask",
+"count": 1,
+"chance": 0.15
+}
+],
+"regenPerDay": 1.0,
+"xp": 1,
+"model": {
+"shape": "cactus",
+"color": "#4c8a3f",
+"scale": 1.0
+},
+"tool": "knife",
+"habitat": 0.4
+},
+{
+"id": "berry_bush",
+"name": {
+"en": "Berry Bush",
+"ko": "산딸기 덤불"
+},
+"kind": "bush",
+"minTier": 0,
+"hardness": 0.3,
+"amount": 6,
+"yields": [
+{
+"item": "berries",
+"count": 2
+},
+{
+"item": "stick",
+"count": 1,
+"chance": 0.2
+}
+],
+"regenPerDay": 4,
+"xp": 1,
+"model": {
+"shape": "bush",
+"color": "#2f6b35",
+"scale": 0.7,
+"color2": "#b03060"
+},
+"habitat": 0.5
+},
+{
+"id": "fiber_grass",
+"name": {
+"en": "Tall Grass",
+"ko": "키 큰 풀"
+},
+"kind": "plant",
+"minTier": 0,
+"hardness": 0.2,
+"amount": 4,
+"yields": [
+{
+"item": "fiber",
+"count": 2
+},
+{
+"item": "grain_seeds",
+"count": 1,
+"chance": 0.1
+}
+],
+"regenPerDay": 6,
+"xp": 1,
+"model": {
+"shape": "grass",
+"color": "#8fae4a",
+"scale": 0.6
+},
+"habitat": 0.3
+},
+{
+"id": "herb_patch",
+"name": {
+"en": "Herb Patch",
+"ko": "약초 군락"
+},
+"kind": "plant",
+"minTier": 0,
+"hardness": 0.2,
+"amount": 3,
+"yields": [
+{
+"item": "herb",
+"count": 1
+},
+{
+"item": "fiber",
+"count": 1,
+"chance": 0.4
+}
+],
+"regenPerDay": 3,
+"xp": 1,
+"model": {
+"shape": "grass",
+"color": "#4f9a5a",
+"scale": 0.5,
+"color2": "#c9e06a"
+},
+"habitat": 0.3
+},
+{
+"id": "wild_potato",
+"name": {
+"en": "Wild Potato",
+"ko": "야생 감자"
+},
+"kind": "plant",
+"minTier": 0,
+"hardness": 0.3,
+"amount": 4,
+"yields": [
+{
+"item": "potato",
+"count": 2
+},
+{
+"item": "potato_seeds",
+"count": 1,
+"chance": 0.3
+}
+],
+"regenPerDay": 2,
+"xp": 1,
+"model": {
+"shape": "bush",
+"color": "#6a8a3a",
+"scale": 0.45,
+"color2": "#c2a060"
+},
+"tool": "shovel",
+"habitat": 0.2
+},
+{
+"id": "mushroom_ring",
+"name": {
+"en": "Mushrooms",
+"ko": "버섯 무리"
+},
+"kind": "plant",
+"minTier": 0,
+"hardness": 0.1,
+"amount": 3,
+"yields": [
+{
+"item": "mushroom",
+"count": 2
+}
+],
+"regenPerDay": 3,
+"xp": 1,
+"model": {
+"shape": "mushroom",
+"color": "#c9a27a",
+"scale": 0.5,
+"color2": "#e8dcc8"
+},
+"habitat": 0.2
+},
+{
+"id": "boulder",
+"name": {
+"en": "Boulder",
+"ko": "바위"
+},
+"kind": "rock",
+"minTier": 0,
+"hardness": 4,
+"amount": 10,
+"yields": [
+{
+"item": "stone",
+"count": 2
+},
+{
+"item": "flint",
+"count": 1,
+"chance": 0.25
+}
+],
+"regenPerDay": 0,
+"xp": 2,
+"model": {
+"shape": "rock",
+"color": "#8a8a86",
+"scale": 1.0
+},
+"tool": "pickaxe"
+},
+{
+"id": "flint_rock",
+"name": {
+"en": "Flint Outcrop",
+"ko": "부싯돌 노두"
+},
+"kind": "rock",
+"minTier": 0,
+"hardness": 4,
+"amount": 6,
+"yields": [
+{
+"item": "flint",
+"count": 1
+},
+{
+"item": "stone",
+"count": 1,
+"chance": 0.5
+}
+],
+"regenPerDay": 0,
+"xp": 2,
+"model": {
+"shape": "rock",
+"color": "#4a4a52",
+"scale": 0.7
+},
+"tool": "pickaxe"
+},
+{
+"id": "sandstone",
+"name": {
+"en": "Sandstone",
+"ko": "사암"
+},
+"kind": "rock",
+"minTier": 0,
+"hardness": 3,
+"amount": 8,
+"yields": [
+{
+"item": "stone",
+"count": 1
+},
+{
+"item": "sand",
+"count": 2,
+"chance": 0.8
+}
+],
+"regenPerDay": 0,
+"xp": 2,
+"model": {
+"shape": "rock",
+"color": "#d6b98a",
+"scale": 0.9
+},
+"tool": "pickaxe"
+},
+{
+"id": "clay_deposit",
+"name": {
+"en": "Clay Bank",
+"ko": "점토층"
+},
+"kind": "deposit",
+"minTier": 0,
+"hardness": 1,
+"amount": 8,
+"yields": [
+{
+"item": "clay",
+"count": 2
+}
+],
+"regenPerDay": 0.5,
+"xp": 1,
+"model": {
+"shape": "rock",
+"color": "#b36b48",
+"scale": 0.6
+},
+"tool": "shovel"
+},
+{
+"id": "sand_pile",
+"name": {
+"en": "Sand Dune",
+"ko": "모래 언덕"
+},
+"kind": "deposit",
+"minTier": 0,
+"hardness": 0.5,
+"amount": 10,
+"yields": [
+{
+"item": "sand",
+"count": 2
+}
+],
+"regenPerDay": 2,
+"xp": 1,
+"model": {
+"shape": "rock",
+"color": "#e3d39a",
+"scale": 0.7
+}
+},
+{
+"id": "coal_seam",
+"name": {
+"en": "Coal Seam",
+"ko": "석탄층"
+},
+"kind": "ore",
+"minTier": 1,
+"hardness": 4,
+"amount": 12,
+"yields": [
+{
+"item": "coal",
+"count": 1
+},
+{
+"item": "stone",
+"count": 1,
+"chance": 0.3
+}
+],
+"regenPerDay": 0,
+"xp": 3,
+"model": {
+"shape": "ore",
+"color": "#3a3a3a",
+"scale": 0.9,
+"color2": "#1a1a1a"
+},
+"tool": "pickaxe"
+},
+{
+"id": "copper_vein",
+"name": {
+"en": "Copper Vein",
+"ko": "구리 광맥"
+},
+"kind": "ore",
+"minTier": 1,
+"hardness": 4,
+"amount": 10,
+"yields": [
+{
+"item": "copper_ore",
+"count": 1
+},
+{
+"item": "stone",
+"count": 1,
+"chance": 0.3
+}
+],
+"regenPerDay": 0,
+"xp": 3,
+"model": {
+"shape": "ore",
+"color": "#6a6a66",
+"scale": 0.9,
+"color2": "#3f9a7f"
+},
+"tool": "pickaxe"
+},
+{
+"id": "tin_vein",
+"name": {
+"en": "Tin Vein",
+"ko": "주석 광맥"
+},
+"kind": "ore",
+"minTier": 1,
+"hardness": 5,
+"amount": 8,
+"yields": [
+{
+"item": "tin_ore",
+"count": 1
+},
+{
+"item": "stone",
+"count": 1,
+"chance": 0.3
+}
+],
+"regenPerDay": 0,
+"xp": 3,
+"model": {
+"shape": "ore",
+"color": "#6a6a66",
+"scale": 0.9,
+"color2": "#c0c0c8"
+},
+"tool": "pickaxe"
+},
+{
+"id": "iron_vein",
+"name": {
+"en": "Iron Vein",
+"ko": "철 광맥"
+},
+"kind": "ore",
+"minTier": 2,
+"hardness": 5,
+"amount": 12,
+"yields": [
+{
+"item": "iron_ore",
+"count": 1
+},
+{
+"item": "stone",
+"count": 1,
+"chance": 0.3
+}
+],
+"regenPerDay": 0,
+"xp": 4,
+"model": {
+"shape": "ore",
+"color": "#6a6a66",
+"scale": 1.0,
+"color2": "#b0603a"
+},
+"tool": "pickaxe"
+},
+{
+"id": "gold_vein",
+"name": {
+"en": "Gold Vein",
+"ko": "금 광맥"
+},
+"kind": "ore",
+"minTier": 2,
+"hardness": 5,
+"amount": 6,
+"yields": [
+{
+"item": "gold_ore",
+"count": 1
+},
+{
+"item": "quartz",
+"count": 1,
+"chance": 0.2
+}
+],
+"regenPerDay": 0,
+"xp": 8,
+"model": {
+"shape": "ore",
+"color": "#6a6a66",
+"scale": 0.8,
+"color2": "#ffcf40"
+},
+"tool": "pickaxe"
+},
+{
+"id": "quartz_cluster",
+"name": {
+"en": "Quartz Cluster",
+"ko": "석영 군집"
+},
+"kind": "crystal",
+"minTier": 2,
+"hardness": 6,
+"amount": 6,
+"yields": [
+{
+"item": "quartz",
+"count": 1
+}
+],
+"regenPerDay": 0,
+"xp": 5,
+"model": {
+"shape": "crystal",
+"color": "#e8e4f0",
+"scale": 0.8
+},
+"tool": "pickaxe"
+},
+{
+"id": "sulfur_vent",
+"name": {
+"en": "Sulfur Vent",
+"ko": "유황 분기공"
+},
+"kind": "deposit",
+"minTier": 1,
+"hardness": 3,
+"amount": 8,
+"yields": [
+{
+"item": "sulfur",
+"count": 1
+}
+],
+"regenPerDay": 0.5,
+"xp": 4,
+"model": {
+"shape": "rock",
+"color": "#c9b42a",
+"scale": 0.8,
+"color2": "#e6d42e"
+},
+"tool": "pickaxe"
+},
+{
+"id": "titanium_vein",
+"name": {
+"en": "Titanium Vein",
+"ko": "티타늄 광맥"
+},
+"kind": "ore",
+"minTier": 4,
+"hardness": 7,
+"amount": 10,
+"yields": [
+{
+"item": "titanium_ore",
+"count": 1
+}
+],
+"regenPerDay": 0,
+"xp": 10,
+"model": {
+"shape": "ore",
+"color": "#5a5a60",
+"scale": 1.0,
+"color2": "#9aa8c0"
+},
+"tool": "pickaxe"
+},
+{
+"id": "uranium_vein",
+"name": {
+"en": "Uranium Vein",
+"ko": "우라늄 광맥"
+},
+"kind": "ore",
+"minTier": 4,
+"hardness": 6,
+"amount": 6,
+"yields": [
+{
+"item": "uranium_ore",
+"count": 1
+}
+],
+"regenPerDay": 0,
+"xp": 12,
+"model": {
+"shape": "ore",
+"color": "#4a4a40",
+"scale": 0.9,
+"color2": "#7ad14b"
+},
+"tool": "pickaxe"
+},
+{
+"id": "resonant_crystal",
+"name": {
+"en": "Resonant Crystal Spire",
+"ko": "공명 결정 첨탑"
+},
+"kind": "crystal",
+"minTier": 5,
+"hardness": 8,
+"amount": 4,
+"yields": [
+{
+"item": "exotic_crystal",
+"count": 1
+}
+],
+"regenPerDay": 0,
+"xp": 30,
+"model": {
+"shape": "crystal",
+"color": "#9b6cff",
+"scale": 1.4
+},
+"tool": "drill"
+},
+{
+"id": "ancient_ruin",
+"name": {
+"en": "Ancient Ruin",
+"ko": "고대 유적"
+},
+"kind": "ruin",
+"minTier": 0,
+"hardness": 3,
+"amount": 5,
+"yields": [
+{
+"item": "stone",
+"count": 3
+},
+{
+"item": "scrap_metal",
+"count": 2,
+"chance": 0.6
+},
+{
+"item": "data_sample",
+"count": 3,
+"chance": 0.8
+},
+{
+"item": "ancient_relic",
+"count": 1,
+"chance": 0.15
+}
+],
+"regenPerDay": 0,
+"xp": 15,
+"model": {
+"shape": "ruin",
+"color": "#9a9488",
+"scale": 1.0
+},
+"tool": "hammer"
+},
+{
+"id": "scrap_heap",
+"name": {
+"en": "Scrap Heap",
+"ko": "고철 더미"
+},
+"kind": "deposit",
+"minTier": 0,
+"hardness": 2,
+"amount": 8,
+"yields": [
+{
+"item": "scrap_metal",
+"count": 2
+},
+{
+"item": "wire",
+"count": 1,
+"chance": 0.15
+},
+{
+"item": "gear",
+"count": 1,
+"chance": 0.08
+}
+],
+"regenPerDay": 0,
+"xp": 3,
+"model": {
+"shape": "rock",
+"color": "#6d6a64",
+"scale": 0.8
+},
+"tool": "hammer"
+}
+]

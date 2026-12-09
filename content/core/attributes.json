@@ -1,0 +1,12 @@
+[
+  {"id":"strength","name":{"en":"Strength","ko":"근력"},"desc":{"en":"Carry weight, melee damage, gathering power.","ko":"운반 무게, 근접 피해, 채집 힘."},"base":5,"min":1,"max":50},
+  {"id":"dexterity","name":{"en":"Dexterity","ko":"민첩"},"desc":{"en":"Move speed, ranged accuracy, crafting speed.","ko":"이동 속도, 원거리 정확도, 제작 속도."},"base":5,"min":1,"max":50},
+  {"id":"intelligence","name":{"en":"Intelligence","ko":"지능"},"desc":{"en":"Research speed and experimental discoveries.","ko":"연구 속도와 실험적 발견."},"base":5,"min":1,"max":50},
+  {"id":"constitution","name":{"en":"Constitution","ko":"체질"},"desc":{"en":"Maximum health, disease and poison resistance.","ko":"최대 체력, 질병·독 저항."},"base":5,"min":1,"max":50},
+  {"id":"perception","name":{"en":"Perception","ko":"감지"},"desc":{"en":"Detection range, survey precision, critical hits.","ko":"탐지 거리, 측량 정밀도, 치명타."},"base":5,"min":1,"max":50},
+  {"id":"endurance","name":{"en":"Endurance","ko":"지구력"},"desc":{"en":"Stamina pool and regeneration, fatigue.","ko":"기력 총량과 회복, 피로."},"base":5,"min":1,"max":50},
+  {"id":"creativity","name":{"en":"Creativity","ko":"창의성"},"desc":{"en":"Craft quality, blueprint design, discoveries.","ko":"제작 품질, 설계, 발견."},"base":5,"min":1,"max":50},
+  {"id":"engineering","name":{"en":"Engineering","ko":"공학"},"desc":{"en":"Construction speed, machine efficiency, repairs.","ko":"건설 속도, 기계 효율, 수리."},"base":5,"min":1,"max":50},
+  {"id":"social","name":{"en":"Social","ko":"사교성"},"desc":{"en":"Trade prices, negotiation, leadership.","ko":"거래 가격, 협상, 지도력."},"base":5,"min":1,"max":50},
+  {"id":"adaptability","name":{"en":"Adaptability","ko":"적응력"},"desc":{"en":"Environmental resistance and learning speed.","ko":"환경 저항과 학습 속도."},"base":5,"min":1,"max":50}
+]

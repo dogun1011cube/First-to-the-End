@@ -1,0 +1,8 @@
+[
+  {"id":"physical","name":{"en":"Physical","ko":"물리"},"color":"#d8d2c4"},
+  {"id":"thermal","name":{"en":"Thermal","ko":"열"},"color":"#ff7a33"},
+  {"id":"electrical","name":{"en":"Electrical","ko":"전기"},"color":"#7fd4ff"},
+  {"id":"chemical","name":{"en":"Chemical","ko":"화학"},"color":"#9be35a"},
+  {"id":"energy","name":{"en":"Energy","ko":"에너지"},"color":"#f6e05e"},
+  {"id":"void","name":{"en":"Void (exotic)","ko":"공허(특이)"},"color":"#b28cff"}
+]

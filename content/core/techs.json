@@ -1,0 +1,869 @@
+[
+{
+"id": "agriculture",
+"name": {
+"en": "Agriculture",
+"ko": "농업"
+},
+"field": "agriculture",
+"era": 1,
+"cost": 25,
+"prerequisites": [],
+"unlocks": {
+"capabilities": [
+"farming"
+]
+},
+"items": [
+{
+"item": "grain_seeds",
+"count": 2
+}
+]
+},
+{
+"id": "masonry",
+"name": {
+"en": "Masonry",
+"ko": "석조 건축"
+},
+"field": "construction",
+"era": 1,
+"cost": 30,
+"prerequisites": [],
+"unlocks": {},
+"items": [
+{
+"item": "stone",
+"count": 10
+}
+]
+},
+{
+"id": "alchemy",
+"name": {
+"en": "Proto-Chemistry",
+"ko": "원시 화학"
+},
+"field": "chemistry",
+"era": 1,
+"cost": 30,
+"prerequisites": [],
+"unlocks": {
+"modifiers": [
+{
+"stat": "discovery_chance",
+"op": "mul",
+"value": 0.1
+}
+]
+},
+"items": [
+{
+"item": "sulfur",
+"count": 1
+}
+]
+},
+{
+"id": "bronze_working",
+"name": {
+"en": "Bronze Working",
+"ko": "청동 가공"
+},
+"field": "materials",
+"era": 1,
+"cost": 40,
+"prerequisites": [],
+"unlocks": {},
+"items": [
+{
+"item": "copper_ingot",
+"count": 2
+},
+{
+"item": "tin_ingot",
+"count": 1
+}
+]
+},
+{
+"id": "geology",
+"name": {
+"en": "Geology",
+"ko": "지질학"
+},
+"field": "physics",
+"era": 1,
+"cost": 35,
+"prerequisites": [],
+"unlocks": {
+"capabilities": [
+"survey"
+]
+},
+"items": [
+{
+"item": "quartz",
+"count": 1
+}
+]
+},
+{
+"id": "writing",
+"name": {
+"en": "Writing",
+"ko": "문자"
+},
+"field": "civilization",
+"era": 1,
+"cost": 40,
+"prerequisites": [],
+"unlocks": {
+"modifiers": [
+{
+"stat": "research_speed",
+"op": "mul",
+"value": 0.1
+}
+]
+}
+},
+{
+"id": "animal_husbandry",
+"name": {
+"en": "Animal Husbandry",
+"ko": "목축"
+},
+"field": "agriculture",
+"era": 1,
+"cost": 40,
+"prerequisites": [
+"agriculture"
+],
+"unlocks": {
+"capabilities": [
+"ranching"
+]
+}
+},
+{
+"id": "iron_working",
+"name": {
+"en": "Iron Working",
+"ko": "철 가공"
+},
+"field": "materials",
+"era": 2,
+"cost": 80,
+"prerequisites": [
+"bronze_working"
+],
+"unlocks": {},
+"items": [
+{
+"item": "iron_ore",
+"count": 4
+}
+]
+},
+{
+"id": "mechanics",
+"name": {
+"en": "Mechanics",
+"ko": "역학"
+},
+"field": "physics",
+"era": 2,
+"cost": 100,
+"prerequisites": [
+"iron_working"
+],
+"unlocks": {}
+},
+{
+"id": "mathematics",
+"name": {
+"en": "Mathematics",
+"ko": "수학"
+},
+"field": "physics",
+"era": 2,
+"cost": 80,
+"prerequisites": [
+"writing"
+],
+"unlocks": {
+"modifiers": [
+{
+"stat": "research_speed",
+"op": "mul",
+"value": 0.1
+}
+]
+}
+},
+{
+"id": "governance",
+"name": {
+"en": "Governance",
+"ko": "통치"
+},
+"field": "civilization",
+"era": 2,
+"cost": 90,
+"prerequisites": [
+"writing"
+],
+"unlocks": {
+"capabilities": [
+"found_settlement",
+"policies"
+]
+}
+},
+{
+"id": "medicine",
+"name": {
+"en": "Medicine",
+"ko": "의학"
+},
+"field": "medicine",
+"era": 2,
+"cost": 100,
+"prerequisites": [
+"writing"
+],
+"unlocks": {
+"modifiers": [
+{
+"stat": "health_regen",
+"op": "mul",
+"value": 0.2
+}
+]
+},
+"anyOf": [
+"alchemy",
+"agriculture"
+]
+},
+{
+"id": "chemistry",
+"name": {
+"en": "Chemistry",
+"ko": "화학"
+},
+"field": "chemistry",
+"era": 2,
+"cost": 110,
+"prerequisites": [
+"alchemy",
+"mathematics"
+],
+"unlocks": {}
+},
+{
+"id": "astronomy",
+"name": {
+"en": "Astronomy",
+"ko": "천문학"
+},
+"field": "astronomy",
+"era": 2,
+"cost": 120,
+"prerequisites": [
+"mathematics"
+],
+"unlocks": {
+"capabilities": [
+"stargazing"
+]
+}
+},
+{
+"id": "ecology_science",
+"name": {
+"en": "Ecology",
+"ko": "생태학"
+},
+"field": "biology",
+"era": 2,
+"cost": 110,
+"prerequisites": [
+"agriculture",
+"writing"
+],
+"unlocks": {
+"capabilities": [
+"ecosystem_survey",
+"restoration"
+]
+}
+},
+{
+"id": "steelmaking",
+"name": {
+"en": "Steelmaking",
+"ko": "제강"
+},
+"field": "materials",
+"era": 3,
+"cost": 180,
+"prerequisites": [
+"iron_working",
+"mechanics"
+],
+"unlocks": {}
+},
+{
+"id": "concrete",
+"name": {
+"en": "Concrete",
+"ko": "콘크리트"
+},
+"field": "construction",
+"era": 3,
+"cost": 160,
+"prerequisites": [
+"masonry",
+"mathematics"
+],
+"unlocks": {}
+},
+{
+"id": "electricity",
+"name": {
+"en": "Electricity",
+"ko": "전기"
+},
+"field": "energy",
+"era": 3,
+"cost": 240,
+"prerequisites": [
+"mathematics"
+],
+"unlocks": {
+"capabilities": [
+"power_grid"
+]
+},
+"anyOf": [
+"mechanics",
+"chemistry"
+]
+},
+{
+"id": "wind_power",
+"name": {
+"en": "Wind Power",
+"ko": "풍력"
+},
+"field": "energy",
+"era": 3,
+"cost": 200,
+"prerequisites": [
+"mechanics"
+],
+"unlocks": {},
+"anyOf": [
+"electricity"
+]
+},
+{
+"id": "recycling",
+"name": {
+"en": "Recycling",
+"ko": "재활용"
+},
+"field": "materials",
+"era": 3,
+"cost": 170,
+"prerequisites": [
+"mechanics"
+],
+"unlocks": {
+"capabilities": [
+"recycling"
+]
+},
+"anyOf": [
+"chemistry",
+"steelmaking"
+]
+},
+{
+"id": "economics_theory",
+"name": {
+"en": "Economic Theory",
+"ko": "경제학"
+},
+"field": "civilization",
+"era": 3,
+"cost": 170,
+"prerequisites": [
+"governance",
+"mathematics"
+],
+"unlocks": {
+"capabilities": [
+"enterprises",
+"contracts"
+],
+"modifiers": [
+{
+"stat": "trade_bonus",
+"op": "add",
+"value": 0.03
+}
+]
+}
+},
+{
+"id": "diplomacy_theory",
+"name": {
+"en": "Diplomacy",
+"ko": "외교학"
+},
+"field": "civilization",
+"era": 3,
+"cost": 170,
+"prerequisites": [
+"governance"
+],
+"unlocks": {
+"capabilities": [
+"treaties"
+],
+"modifiers": [
+{
+"stat": "diplomacy",
+"op": "add",
+"value": 5
+}
+]
+}
+},
+{
+"id": "industrialization",
+"name": {
+"en": "Industrialization",
+"ko": "산업화"
+},
+"field": "construction",
+"era": 4,
+"cost": 380,
+"prerequisites": [
+"steelmaking",
+"electricity"
+],
+"unlocks": {
+"capabilities": [
+"automation_networks"
+]
+}
+},
+{
+"id": "petrochemistry",
+"name": {
+"en": "Petrochemistry",
+"ko": "석유화학"
+},
+"field": "chemistry",
+"era": 4,
+"cost": 400,
+"prerequisites": [
+"chemistry",
+"industrialization"
+],
+"unlocks": {}
+},
+{
+"id": "electronics",
+"name": {
+"en": "Electronics",
+"ko": "전자공학"
+},
+"field": "computing",
+"era": 4,
+"cost": 480,
+"prerequisites": [
+"electricity"
+],
+"unlocks": {},
+"anyOf": [
+"chemistry",
+"industrialization"
+]
+},
+{
+"id": "photovoltaics",
+"name": {
+"en": "Photovoltaics",
+"ko": "태양광"
+},
+"field": "energy",
+"era": 4,
+"cost": 560,
+"prerequisites": [
+"electronics"
+],
+"unlocks": {}
+},
+{
+"id": "titanium_metallurgy",
+"name": {
+"en": "Titanium Metallurgy",
+"ko": "티타늄 야금"
+},
+"field": "materials",
+"era": 4,
+"cost": 560,
+"prerequisites": [
+"steelmaking",
+"electricity"
+],
+"unlocks": {}
+},
+{
+"id": "radio_astronomy",
+"name": {
+"en": "Radio Astronomy",
+"ko": "전파 천문학"
+},
+"field": "astronomy",
+"era": 4,
+"cost": 620,
+"prerequisites": [
+"electronics",
+"astronomy"
+],
+"unlocks": {
+"capabilities": [
+"signal_detection"
+]
+}
+},
+{
+"id": "geothermal",
+"name": {
+"en": "Geothermal Energy",
+"ko": "지열 에너지"
+},
+"field": "energy",
+"era": 4,
+"cost": 480,
+"prerequisites": [
+"industrialization"
+],
+"unlocks": {},
+"anyOf": [
+"geology"
+]
+},
+{
+"id": "computing",
+"name": {
+"en": "Computing",
+"ko": "컴퓨팅"
+},
+"field": "computing",
+"era": 5,
+"cost": 880,
+"prerequisites": [
+"electronics"
+],
+"unlocks": {
+"modifiers": [
+{
+"stat": "research_speed",
+"op": "mul",
+"value": 0.15
+}
+]
+}
+},
+{
+"id": "automation_tech",
+"name": {
+"en": "Automation",
+"ko": "자동화"
+},
+"field": "robotics",
+"era": 5,
+"cost": 880,
+"prerequisites": [
+"computing",
+"industrialization"
+],
+"unlocks": {
+"capabilities": [
+"advanced_logic",
+"robot_workers"
+]
+}
+},
+{
+"id": "nuclear_fission",
+"name": {
+"en": "Nuclear Fission",
+"ko": "핵분열"
+},
+"field": "energy",
+"era": 5,
+"cost": 1150,
+"prerequisites": [
+"industrialization",
+"electronics"
+],
+"unlocks": {},
+"items": [
+{
+"item": "uranium_ore",
+"count": 3
+}
+]
+},
+{
+"id": "rocketry",
+"name": {
+"en": "Rocketry",
+"ko": "로켓 공학"
+},
+"field": "space",
+"era": 5,
+"cost": 1350,
+"prerequisites": [
+"titanium_metallurgy",
+"computing"
+],
+"unlocks": {
+"capabilities": [
+"space_launch"
+]
+}
+},
+{
+"id": "life_support",
+"name": {
+"en": "Life Support",
+"ko": "생명 유지"
+},
+"field": "medicine",
+"era": 5,
+"cost": 1150,
+"prerequisites": [
+"medicine",
+"computing"
+],
+"unlocks": {
+"capabilities": [
+"hostile_habitats"
+]
+}
+},
+{
+"id": "orbital_mechanics",
+"name": {
+"en": "Orbital Mechanics",
+"ko": "궤도 역학"
+},
+"field": "space",
+"era": 6,
+"cost": 1750,
+"prerequisites": [
+"rocketry"
+],
+"unlocks": {
+"capabilities": [
+"orbital_construction",
+"space_stations"
+]
+}
+},
+{
+"id": "fusion_power",
+"name": {
+"en": "Fusion Power",
+"ko": "핵융합"
+},
+"field": "energy",
+"era": 6,
+"cost": 2900,
+"prerequisites": [
+"nuclear_fission",
+"computing"
+],
+"unlocks": {}
+},
+{
+"id": "terraforming_tech",
+"name": {
+"en": "Planetary Engineering",
+"ko": "행성 공학"
+},
+"field": "biology",
+"era": 6,
+"cost": 2900,
+"prerequisites": [
+"ecology_science",
+"orbital_mechanics"
+],
+"unlocks": {
+"capabilities": [
+"terraforming"
+]
+}
+},
+{
+"id": "interplanetary_logistics",
+"name": {
+"en": "Interplanetary Logistics",
+"ko": "행성 간 물류"
+},
+"field": "transportation",
+"era": 6,
+"cost": 2100,
+"prerequisites": [
+"orbital_mechanics"
+],
+"unlocks": {
+"capabilities": [
+"interplanetary_trade"
+]
+}
+},
+{
+"id": "quantum_physics",
+"name": {
+"en": "Quantum Physics",
+"ko": "양자 물리학"
+},
+"field": "physics",
+"era": 6,
+"cost": 2500,
+"prerequisites": [
+"computing",
+"nuclear_fission"
+],
+"unlocks": {}
+},
+{
+"id": "interstellar_propulsion",
+"name": {
+"en": "Interstellar Propulsion",
+"ko": "항성 간 추진"
+},
+"field": "space",
+"era": 7,
+"cost": 5800,
+"prerequisites": [
+"fusion_power",
+"orbital_mechanics"
+],
+"unlocks": {
+"capabilities": [
+"interstellar_travel"
+]
+}
+},
+{
+"id": "exotic_matter",
+"name": {
+"en": "Exotic Matter",
+"ko": "특이 물질"
+},
+"field": "speculative",
+"era": 7,
+"cost": 4800,
+"prerequisites": [
+"quantum_physics"
+],
+"unlocks": {},
+"items": [
+{
+"item": "exotic_crystal",
+"count": 2
+}
+],
+"facility": "quantum_lab"
+},
+{
+"id": "megastructure_engineering",
+"name": {
+"en": "Megastructure Engineering",
+"ko": "거대 구조물 공학"
+},
+"field": "construction",
+"era": 7,
+"cost": 7800,
+"prerequisites": [
+"interplanetary_logistics",
+"fusion_power"
+],
+"unlocks": {
+"capabilities": [
+"megastructures"
+]
+}
+},
+{
+"id": "multiverse_theory",
+"name": {
+"en": "Multiverse Theory",
+"ko": "다중우주 이론"
+},
+"field": "speculative",
+"era": 8,
+"cost": 11500,
+"prerequisites": [
+"exotic_matter"
+],
+"unlocks": {
+"capabilities": [
+"multiverse_detection"
+]
+},
+"facility": "quantum_lab"
+},
+{
+"id": "reality_engineering",
+"name": {
+"en": "Reality Engineering",
+"ko": "현실 공학"
+},
+"field": "speculative",
+"era": 8,
+"cost": 19000,
+"prerequisites": [
+"multiverse_theory"
+],
+"unlocks": {
+"capabilities": [
+"reality_fields",
+"multiverse_access"
+]
+},
+"facility": "quantum_lab"
+},
+{
+"id": "universe_genesis",
+"name": {
+"en": "Universe Genesis",
+"ko": "우주 창세"
+},
+"field": "speculative",
+"era": 9,
+"cost": 48000,
+"prerequisites": [
+"reality_engineering",
+"megastructure_engineering"
+],
+"unlocks": {
+"capabilities": [
+"universe_creation"
+]
+},
+"facility": "quantum_lab"
+}
+]

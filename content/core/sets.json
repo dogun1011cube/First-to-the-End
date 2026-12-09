@@ -1,0 +1,5 @@
+[
+  {"id":"leather","name":{"en":"Leather Outfit","ko":"가죽 복장"},"tiers":[{"pieces":3,"modifiers":[{"stat":"move_speed","op":"mul","value":0.05},{"stat":"stamina_regen","op":"mul","value":0.1}]},{"pieces":5,"modifiers":[{"stat":"dodge_cost","op":"mul","value":-0.2}],"armor":{"physical":3}}]},
+  {"id":"iron","name":{"en":"Iron Armor","ko":"철 갑옷"},"tiers":[{"pieces":2,"modifiers":[{"stat":"block_power","op":"add","value":0.05}],"armor":{"physical":3}},{"pieces":3,"modifiers":[{"stat":"max_health","op":"add","value":20}],"armor":{"physical":5}}]},
+  {"id":"space","name":{"en":"Spacefarer Kit","ko":"우주 탐사 장비"},"tiers":[{"pieces":1,"modifiers":[{"stat":"cold_resist","op":"add","value":10}]}]}
+]

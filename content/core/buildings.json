@@ -1,0 +1,3173 @@
+[
+{
+"id": "wood_foundation",
+"name": {
+"en": "Wood Foundation",
+"ko": "나무 토대"
+},
+"category": "structure",
+"piece": "foundation",
+"size": [
+2,
+1,
+2
+],
+"material": "wood",
+"cost": [
+{
+"item": "plank",
+"count": 6
+},
+{
+"item": "log",
+"count": 2
+}
+],
+"buildTime": 6,
+"hp": 300,
+"placement": {
+"snap": 2,
+"maxSlope": 1.2,
+"requiresGround": true
+},
+"maintenance": {
+"decayPerDay": 2
+}
+},
+{
+"id": "stone_foundation",
+"name": {
+"en": "Stone Foundation",
+"ko": "돌 토대"
+},
+"category": "structure",
+"piece": "foundation",
+"size": [
+2,
+1,
+2
+],
+"material": "stone",
+"cost": [
+{
+"item": "stone",
+"count": 14
+}
+],
+"buildTime": 10,
+"hp": 800,
+"placement": {
+"snap": 2,
+"maxSlope": 1.4,
+"requiresGround": true
+},
+"maintenance": {
+"decayPerDay": 0.5
+}
+},
+{
+"id": "concrete_foundation",
+"name": {
+"en": "Concrete Foundation",
+"ko": "콘크리트 토대"
+},
+"category": "structure",
+"piece": "foundation",
+"size": [
+2,
+1,
+2
+],
+"material": "concrete",
+"cost": [
+{
+"item": "concrete",
+"count": 8
+},
+{
+"item": "steel_ingot",
+"count": 1
+}
+],
+"buildTime": 12,
+"hp": 1500,
+"placement": {
+"snap": 2,
+"maxSlope": 1.6,
+"requiresGround": true
+},
+"maintenance": {
+"decayPerDay": 0.2
+},
+"requires": {
+"techs": [
+"concrete"
+]
+}
+},
+{
+"id": "wood_wall",
+"name": {
+"en": "Wood Wall",
+"ko": "나무 벽"
+},
+"category": "structure",
+"piece": "wall",
+"size": [
+2,
+2.5,
+0.2
+],
+"material": "wood",
+"cost": [
+{
+"item": "plank",
+"count": 4
+}
+],
+"buildTime": 4,
+"hp": 200,
+"functions": [
+{
+"type": "shelter"
+}
+],
+"placement": {
+"snap": 2
+},
+"maintenance": {
+"decayPerDay": 2
+}
+},
+{
+"id": "stone_wall",
+"name": {
+"en": "Stone Wall",
+"ko": "돌 벽"
+},
+"category": "structure",
+"piece": "wall",
+"size": [
+2,
+2.5,
+0.3
+],
+"material": "stone",
+"cost": [
+{
+"item": "stone",
+"count": 8
+}
+],
+"buildTime": 7,
+"hp": 600,
+"functions": [
+{
+"type": "shelter"
+}
+],
+"placement": {
+"snap": 2
+},
+"maintenance": {
+"decayPerDay": 0.5
+}
+},
+{
+"id": "brick_wall",
+"name": {
+"en": "Brick Wall",
+"ko": "벽돌 벽"
+},
+"category": "structure",
+"piece": "wall",
+"size": [
+2,
+2.5,
+0.25
+],
+"material": "brick",
+"cost": [
+{
+"item": "brick",
+"count": 10
+}
+],
+"buildTime": 7,
+"hp": 700,
+"functions": [
+{
+"type": "shelter"
+}
+],
+"placement": {
+"snap": 2
+},
+"maintenance": {
+"decayPerDay": 0.3
+},
+"requires": {
+"techs": [
+"masonry"
+]
+}
+},
+{
+"id": "steel_wall",
+"name": {
+"en": "Steel Wall",
+"ko": "강철 벽"
+},
+"category": "structure",
+"piece": "wall",
+"size": [
+2,
+2.5,
+0.15
+],
+"material": "steel",
+"cost": [
+{
+"item": "steel_ingot",
+"count": 4
+},
+{
+"item": "nails",
+"count": 10
+}
+],
+"buildTime": 8,
+"hp": 1400,
+"functions": [
+{
+"type": "shelter"
+}
+],
+"placement": {
+"snap": 2
+},
+"maintenance": {
+"decayPerDay": 0.2
+},
+"requires": {
+"techs": [
+"industrialization"
+]
+}
+},
+{
+"id": "wood_door",
+"name": {
+"en": "Wood Door",
+"ko": "나무 문"
+},
+"category": "structure",
+"piece": "door",
+"size": [
+2,
+2.5,
+0.2
+],
+"material": "wood",
+"cost": [
+{
+"item": "plank",
+"count": 6
+},
+{
+"item": "rope",
+"count": 1
+}
+],
+"buildTime": 5,
+"hp": 180,
+"functions": [
+{
+"type": "door"
+},
+{
+"type": "shelter"
+}
+],
+"placement": {
+"snap": 2
+},
+"maintenance": {
+"decayPerDay": 2
+}
+},
+{
+"id": "wood_window",
+"name": {
+"en": "Wood Window Wall",
+"ko": "나무 창문 벽"
+},
+"category": "structure",
+"piece": "window",
+"size": [
+2,
+2.5,
+0.2
+],
+"material": "wood",
+"cost": [
+{
+"item": "plank",
+"count": 4
+},
+{
+"item": "glass",
+"count": 1
+}
+],
+"buildTime": 5,
+"hp": 150,
+"functions": [
+{
+"type": "shelter"
+}
+],
+"placement": {
+"snap": 2
+},
+"maintenance": {
+"decayPerDay": 2
+}
+},
+{
+"id": "wood_floor",
+"name": {
+"en": "Wood Floor",
+"ko": "나무 바닥"
+},
+"category": "structure",
+"piece": "floor",
+"size": [
+2,
+0.2,
+2
+],
+"material": "wood",
+"cost": [
+{
+"item": "plank",
+"count": 4
+}
+],
+"buildTime": 4,
+"hp": 200,
+"placement": {
+"snap": 2
+},
+"maintenance": {
+"decayPerDay": 2
+}
+},
+{
+"id": "stone_floor",
+"name": {
+"en": "Stone Floor",
+"ko": "돌 바닥"
+},
+"category": "structure",
+"piece": "floor",
+"size": [
+2,
+0.3,
+2
+],
+"material": "stone",
+"cost": [
+{
+"item": "stone",
+"count": 6
+}
+],
+"buildTime": 6,
+"hp": 500,
+"placement": {
+"snap": 2
+},
+"maintenance": {
+"decayPerDay": 0.5
+}
+},
+{
+"id": "wood_roof",
+"name": {
+"en": "Wood Roof",
+"ko": "나무 지붕"
+},
+"category": "structure",
+"piece": "roof",
+"size": [
+2,
+0.3,
+2
+],
+"material": "wood",
+"cost": [
+{
+"item": "plank",
+"count": 4
+},
+{
+"item": "fiber",
+"count": 4
+}
+],
+"buildTime": 4,
+"hp": 180,
+"functions": [
+{
+"type": "shelter"
+}
+],
+"placement": {
+"snap": 2
+},
+"maintenance": {
+"decayPerDay": 2
+}
+},
+{
+"id": "wood_pillar",
+"name": {
+"en": "Wood Pillar",
+"ko": "나무 기둥"
+},
+"category": "structure",
+"piece": "pillar",
+"size": [
+0.4,
+2.5,
+0.4
+],
+"material": "wood",
+"cost": [
+{
+"item": "log",
+"count": 2
+}
+],
+"buildTime": 3,
+"hp": 250,
+"placement": {
+"snap": 2
+},
+"maintenance": {
+"decayPerDay": 2
+}
+},
+{
+"id": "stone_pillar",
+"name": {
+"en": "Stone Pillar",
+"ko": "돌 기둥"
+},
+"category": "structure",
+"piece": "pillar",
+"size": [
+0.5,
+2.5,
+0.5
+],
+"material": "stone",
+"cost": [
+{
+"item": "stone",
+"count": 6
+}
+],
+"buildTime": 5,
+"hp": 700,
+"placement": {
+"snap": 2
+},
+"maintenance": {
+"decayPerDay": 0.5
+}
+},
+{
+"id": "wood_stairs",
+"name": {
+"en": "Wood Stairs",
+"ko": "나무 계단"
+},
+"category": "structure",
+"piece": "stairs",
+"size": [
+2,
+2.5,
+2
+],
+"material": "wood",
+"cost": [
+{
+"item": "plank",
+"count": 8
+}
+],
+"buildTime": 6,
+"hp": 220,
+"placement": {
+"snap": 2
+},
+"maintenance": {
+"decayPerDay": 2
+}
+},
+{
+"id": "campfire",
+"name": {
+"en": "Campfire",
+"ko": "모닥불"
+},
+"category": "utility",
+"piece": "object",
+"size": [
+1.2,
+0.6,
+1.2
+],
+"material": "stone",
+"cost": [
+{
+"item": "stone",
+"count": 5
+},
+{
+"item": "log",
+"count": 3
+}
+],
+"buildTime": 3,
+"hp": 120,
+"functions": [
+{
+"type": "heat",
+"radius": 7,
+"amount": 16,
+"fuel": "log",
+"burnRate": 0.25
+},
+{
+"type": "light",
+"radius": 10
+},
+{
+"type": "workstation",
+"tags": [
+"campfire",
+"cooking"
+]
+}
+],
+"placement": {
+"snap": 0.5,
+"maxSlope": 0.6,
+"freeform": true
+},
+"impact": {
+"pollution": 0.05
+}
+},
+{
+"id": "torch_post",
+"name": {
+"en": "Torch Post",
+"ko": "횃불 기둥"
+},
+"category": "utility",
+"piece": "object",
+"size": [
+0.3,
+1.8,
+0.3
+],
+"material": "wood",
+"cost": [
+{
+"item": "stick",
+"count": 3
+},
+{
+"item": "fiber",
+"count": 2
+}
+],
+"buildTime": 1,
+"hp": 60,
+"functions": [
+{
+"type": "light",
+"radius": 9
+},
+{
+"type": "heat",
+"radius": 2.5,
+"amount": 4
+}
+],
+"placement": {
+"snap": 0.5,
+"freeform": true
+}
+},
+{
+"id": "workbench",
+"name": {
+"en": "Workbench",
+"ko": "작업대"
+},
+"category": "industrial",
+"piece": "object",
+"size": [
+2,
+1,
+1
+],
+"material": "wood",
+"cost": [
+{
+"item": "log",
+"count": 6
+},
+{
+"item": "stone",
+"count": 2
+},
+{
+"item": "rope",
+"count": 2
+}
+],
+"buildTime": 6,
+"hp": 250,
+"functions": [
+{
+"type": "workstation",
+"tags": [
+"workbench"
+]
+}
+],
+"placement": {
+"snap": 0.5,
+"maxSlope": 0.5,
+"freeform": true
+}
+},
+{
+"id": "storage_chest",
+"name": {
+"en": "Storage Chest",
+"ko": "보관 상자"
+},
+"category": "storage",
+"piece": "object",
+"size": [
+1.2,
+0.8,
+0.8
+],
+"material": "wood",
+"cost": [
+{
+"item": "plank",
+"count": 8
+},
+{
+"item": "rope",
+"count": 1
+}
+],
+"buildTime": 4,
+"hp": 200,
+"functions": [
+{
+"type": "storage",
+"slots": 20,
+"maxWeight": 300
+}
+],
+"placement": {
+"snap": 0.5,
+"freeform": true
+}
+},
+{
+"id": "warehouse",
+"name": {
+"en": "Warehouse",
+"ko": "창고"
+},
+"category": "storage",
+"piece": "object",
+"size": [
+6,
+4,
+6
+],
+"material": "wood",
+"cost": [
+{
+"item": "plank",
+"count": 60
+},
+{
+"item": "log",
+"count": 20
+},
+{
+"item": "nails",
+"count": 40
+}
+],
+"buildTime": 40,
+"hp": 1200,
+"functions": [
+{
+"type": "storage",
+"slots": 60,
+"maxWeight": 4000
+},
+{
+"type": "shelter"
+}
+],
+"placement": {
+"snap": 2,
+"maxSlope": 0.4
+},
+"workers": 1,
+"requires": {
+"techs": [
+"iron_working"
+]
+}
+},
+{
+"id": "furnace",
+"name": {
+"en": "Furnace",
+"ko": "용광로"
+},
+"category": "industrial",
+"piece": "object",
+"size": [
+1.6,
+1.8,
+1.6
+],
+"material": "stone",
+"cost": [
+{
+"item": "stone",
+"count": 20
+},
+{
+"item": "clay",
+"count": 6
+}
+],
+"buildTime": 10,
+"hp": 500,
+"functions": [
+{
+"type": "workstation",
+"tags": [
+"furnace"
+]
+},
+{
+"type": "heat",
+"radius": 4,
+"amount": 10
+},
+{
+"type": "light",
+"radius": 5
+}
+],
+"placement": {
+"snap": 0.5,
+"maxSlope": 0.5,
+"freeform": true
+},
+"impact": {
+"pollution": 0.2
+}
+},
+{
+"id": "anvil",
+"name": {
+"en": "Anvil",
+"ko": "모루"
+},
+"category": "industrial",
+"piece": "object",
+"size": [
+1,
+0.9,
+0.6
+],
+"material": "stone",
+"cost": [
+{
+"item": "stone",
+"count": 10
+},
+{
+"item": "copper_ingot",
+"count": 4
+}
+],
+"buildTime": 6,
+"hp": 600,
+"functions": [
+{
+"type": "workstation",
+"tags": [
+"anvil"
+]
+}
+],
+"placement": {
+"snap": 0.5,
+"freeform": true
+}
+},
+{
+"id": "loom",
+"name": {
+"en": "Loom",
+"ko": "베틀"
+},
+"category": "industrial",
+"piece": "object",
+"size": [
+1.6,
+1.6,
+1
+],
+"material": "wood",
+"cost": [
+{
+"item": "plank",
+"count": 10
+},
+{
+"item": "rope",
+"count": 4
+}
+],
+"buildTime": 6,
+"hp": 200,
+"functions": [
+{
+"type": "workstation",
+"tags": [
+"loom"
+]
+}
+],
+"placement": {
+"snap": 0.5,
+"freeform": true
+}
+},
+{
+"id": "tanning_rack",
+"name": {
+"en": "Tanning Rack",
+"ko": "무두질 틀"
+},
+"category": "industrial",
+"piece": "object",
+"size": [
+1.6,
+1.6,
+0.6
+],
+"material": "wood",
+"cost": [
+{
+"item": "stick",
+"count": 8
+},
+{
+"item": "rope",
+"count": 4
+}
+],
+"buildTime": 4,
+"hp": 120,
+"functions": [
+{
+"type": "workstation",
+"tags": [
+"tanning"
+]
+}
+],
+"placement": {
+"snap": 0.5,
+"freeform": true
+}
+},
+{
+"id": "bed",
+"name": {
+"en": "Bed",
+"ko": "침대"
+},
+"category": "residential",
+"piece": "object",
+"size": [
+1,
+0.6,
+2
+],
+"material": "wood",
+"cost": [
+{
+"item": "plank",
+"count": 8
+},
+{
+"item": "cloth",
+"count": 4
+}
+],
+"buildTime": 5,
+"hp": 150,
+"functions": [
+{
+"type": "bed"
+}
+],
+"placement": {
+"snap": 0.5,
+"freeform": true
+}
+},
+{
+"id": "well",
+"name": {
+"en": "Well",
+"ko": "우물"
+},
+"category": "utility",
+"piece": "object",
+"size": [
+2,
+1.6,
+2
+],
+"material": "stone",
+"cost": [
+{
+"item": "stone",
+"count": 16
+},
+{
+"item": "rope",
+"count": 4
+},
+{
+"item": "plank",
+"count": 4
+}
+],
+"buildTime": 12,
+"hp": 600,
+"functions": [
+{
+"type": "workstation",
+"tags": [
+"water"
+]
+},
+{
+"type": "water",
+"rate": 40
+}
+],
+"placement": {
+"snap": 1,
+"maxSlope": 0.4
+},
+"impact": {
+"water": 1
+}
+},
+{
+"id": "farm_plot",
+"name": {
+"en": "Farm Plot",
+"ko": "밭"
+},
+"category": "agricultural",
+"piece": "object",
+"size": [
+4,
+0.2,
+4
+],
+"material": "wood",
+"cost": [
+{
+"item": "plank",
+"count": 4
+},
+{
+"item": "grain_seeds",
+"count": 4
+}
+],
+"buildTime": 8,
+"hp": 100,
+"functions": [
+{
+"type": "farm",
+"crops": [
+"grain",
+"potato"
+],
+"growDays": 3
+}
+],
+"placement": {
+"snap": 1,
+"maxSlope": 0.3
+},
+"impact": {
+"habitat": 0.5,
+"water": 0.5
+},
+"requires": {
+"techs": [
+"agriculture"
+]
+}
+},
+{
+"id": "kitchen",
+"name": {
+"en": "Stone Oven",
+"ko": "돌 화덕"
+},
+"category": "utility",
+"piece": "object",
+"size": [
+2,
+1.6,
+1.4
+],
+"material": "brick",
+"cost": [
+{
+"item": "brick",
+"count": 12
+},
+{
+"item": "iron_ingot",
+"count": 2
+}
+],
+"buildTime": 10,
+"hp": 400,
+"functions": [
+{
+"type": "workstation",
+"tags": [
+"cooking",
+"baking"
+]
+},
+{
+"type": "heat",
+"radius": 5,
+"amount": 10
+}
+],
+"placement": {
+"snap": 0.5,
+"freeform": true
+},
+"requires": {
+"techs": [
+"masonry"
+]
+}
+},
+{
+"id": "market_stall",
+"name": {
+"en": "Market Stall",
+"ko": "시장 가판대"
+},
+"category": "commercial",
+"piece": "object",
+"size": [
+3,
+2.4,
+2
+],
+"material": "wood",
+"cost": [
+{
+"item": "plank",
+"count": 20
+},
+{
+"item": "cloth",
+"count": 6
+}
+],
+"buildTime": 15,
+"hp": 300,
+"functions": [
+{
+"type": "market"
+},
+{
+"type": "storage",
+"slots": 30,
+"maxWeight": 800
+}
+],
+"placement": {
+"snap": 1,
+"maxSlope": 0.4
+},
+"workers": 1
+},
+{
+"id": "research_desk",
+"name": {
+"en": "Research Desk",
+"ko": "연구 책상"
+},
+"category": "research",
+"piece": "object",
+"size": [
+1.6,
+1,
+0.9
+],
+"material": "wood",
+"cost": [
+{
+"item": "plank",
+"count": 12
+},
+{
+"item": "glass",
+"count": 2
+},
+{
+"item": "quartz",
+"count": 1
+}
+],
+"buildTime": 8,
+"hp": 200,
+"functions": [
+{
+"type": "research",
+"points": 1
+}
+],
+"placement": {
+"snap": 0.5,
+"freeform": true
+}
+},
+{
+"id": "house_small",
+"name": {
+"en": "Small House",
+"ko": "작은 집"
+},
+"category": "residential",
+"piece": "object",
+"size": [
+6,
+4.5,
+6
+],
+"material": "wood",
+"cost": [
+{
+"item": "plank",
+"count": 60
+},
+{
+"item": "log",
+"count": 20
+},
+{
+"item": "stone",
+"count": 20
+}
+],
+"buildTime": 60,
+"hp": 1500,
+"functions": [
+{
+"type": "housing",
+"capacity": 4,
+"comfort": 1
+},
+{
+"type": "shelter"
+}
+],
+"placement": {
+"snap": 2,
+"maxSlope": 0.35
+},
+"maintenance": {
+"decayPerDay": 1
+}
+},
+{
+"id": "house_brick",
+"name": {
+"en": "Brick House",
+"ko": "벽돌 집"
+},
+"category": "residential",
+"piece": "object",
+"size": [
+8,
+6,
+8
+],
+"material": "brick",
+"cost": [
+{
+"item": "brick",
+"count": 120
+},
+{
+"item": "plank",
+"count": 40
+},
+{
+"item": "glass",
+"count": 8
+}
+],
+"buildTime": 90,
+"hp": 3000,
+"functions": [
+{
+"type": "housing",
+"capacity": 8,
+"comfort": 2
+},
+{
+"type": "shelter"
+}
+],
+"placement": {
+"snap": 2,
+"maxSlope": 0.35
+},
+"maintenance": {
+"decayPerDay": 0.4
+},
+"requires": {
+"techs": [
+"masonry"
+]
+}
+},
+{
+"id": "town_hall",
+"name": {
+"en": "Town Hall",
+"ko": "마을 회관"
+},
+"category": "administrative",
+"piece": "object",
+"size": [
+10,
+7,
+8
+],
+"material": "stone",
+"cost": [
+{
+"item": "stone",
+"count": 120
+},
+{
+"item": "plank",
+"count": 80
+},
+{
+"item": "glass",
+"count": 10
+}
+],
+"buildTime": 150,
+"hp": 5000,
+"functions": [
+{
+"type": "admin",
+"radius": 80
+},
+{
+"type": "shelter"
+}
+],
+"placement": {
+"snap": 2,
+"maxSlope": 0.3
+},
+"workers": 2,
+"requires": {
+"techs": [
+"governance"
+]
+}
+},
+{
+"id": "clinic",
+"name": {
+"en": "Clinic",
+"ko": "진료소"
+},
+"category": "medical",
+"piece": "object",
+"size": [
+6,
+4,
+6
+],
+"material": "brick",
+"cost": [
+{
+"item": "brick",
+"count": 40
+},
+{
+"item": "cloth",
+"count": 10
+},
+{
+"item": "glass",
+"count": 4
+}
+],
+"buildTime": 60,
+"hp": 1500,
+"functions": [
+{
+"type": "clinic",
+"healRate": 2
+},
+{
+"type": "shelter"
+}
+],
+"placement": {
+"snap": 2,
+"maxSlope": 0.35
+},
+"workers": 2,
+"requires": {
+"techs": [
+"medicine"
+]
+}
+},
+{
+"id": "school",
+"name": {
+"en": "School",
+"ko": "학교"
+},
+"category": "educational",
+"piece": "object",
+"size": [
+8,
+5,
+6
+],
+"material": "brick",
+"cost": [
+{
+"item": "brick",
+"count": 50
+},
+{
+"item": "plank",
+"count": 40
+},
+{
+"item": "glass",
+"count": 6
+}
+],
+"buildTime": 80,
+"hp": 1800,
+"functions": [
+{
+"type": "school",
+"capacity": 20
+},
+{
+"type": "shelter"
+}
+],
+"placement": {
+"snap": 2,
+"maxSlope": 0.35
+},
+"workers": 2,
+"requires": {
+"techs": [
+"writing"
+]
+}
+},
+{
+"id": "granary",
+"name": {
+"en": "Granary",
+"ko": "곡물 창고"
+},
+"category": "storage",
+"piece": "object",
+"size": [
+4,
+4,
+4
+],
+"material": "wood",
+"cost": [
+{
+"item": "plank",
+"count": 40
+},
+{
+"item": "stone",
+"count": 20
+}
+],
+"buildTime": 30,
+"hp": 800,
+"functions": [
+{
+"type": "storage",
+"slots": 30,
+"maxWeight": 3000,
+"tags": [
+"food"
+]
+}
+],
+"placement": {
+"snap": 2,
+"maxSlope": 0.35
+},
+"requires": {
+"techs": [
+"agriculture"
+]
+}
+},
+{
+"id": "watchtower",
+"name": {
+"en": "Watchtower",
+"ko": "감시탑"
+},
+"category": "military",
+"piece": "object",
+"size": [
+3,
+8,
+3
+],
+"material": "wood",
+"cost": [
+{
+"item": "log",
+"count": 30
+},
+{
+"item": "plank",
+"count": 20
+},
+{
+"item": "rope",
+"count": 6
+}
+],
+"buildTime": 40,
+"hp": 1200,
+"functions": [
+{
+"type": "defense",
+"damage": 8,
+"range": 25
+},
+{
+"type": "scanner",
+"range": 60
+}
+],
+"placement": {
+"snap": 2,
+"maxSlope": 0.4
+},
+"workers": 1
+},
+{
+"id": "nature_reserve_marker",
+"name": {
+"en": "Conservation Marker",
+"ko": "보호구역 표지"
+},
+"category": "ecology",
+"piece": "object",
+"size": [
+0.6,
+1.6,
+0.6
+],
+"material": "wood",
+"cost": [
+{
+"item": "plank",
+"count": 4
+},
+{
+"item": "sapling",
+"count": 4
+}
+],
+"buildTime": 4,
+"hp": 80,
+"functions": [
+{
+"type": "restoration",
+"rate": 1
+}
+],
+"placement": {
+"snap": 1,
+"freeform": true
+},
+"requires": {
+"techs": [
+"ecology_science"
+]
+}
+},
+{
+"id": "power_pole",
+"name": {
+"en": "Power Pole",
+"ko": "전신주"
+},
+"category": "energy",
+"piece": "object",
+"size": [
+0.3,
+5,
+0.3
+],
+"material": "wood",
+"cost": [
+{
+"item": "log",
+"count": 2
+},
+{
+"item": "wire",
+"count": 2
+}
+],
+"buildTime": 3,
+"hp": 150,
+"functions": [
+{
+"type": "pole",
+"range": 14
+}
+],
+"placement": {
+"snap": 1,
+"freeform": true
+},
+"requires": {
+"techs": [
+"electricity"
+]
+}
+},
+{
+"id": "combustion_generator",
+"name": {
+"en": "Combustion Generator",
+"ko": "연소 발전기"
+},
+"category": "energy",
+"piece": "object",
+"size": [
+2,
+2,
+2
+],
+"material": "iron",
+"cost": [
+{
+"item": "iron_ingot",
+"count": 15
+},
+{
+"item": "pipe",
+"count": 4
+},
+{
+"item": "gear",
+"count": 4
+}
+],
+"buildTime": 20,
+"hp": 800,
+"functions": [
+{
+"type": "generator",
+"source": "fuel",
+"output": 30,
+"fuel": "coal",
+"burnRate": 0.02
+},
+{
+"type": "storage",
+"slots": 4,
+"maxWeight": 200,
+"tags": [
+"fuel"
+]
+},
+{
+"type": "pole",
+"range": 6
+}
+],
+"placement": {
+"snap": 1,
+"maxSlope": 0.4
+},
+"power": {
+"produce": 30
+},
+"impact": {
+"pollution": 1.2,
+"noise": 2
+},
+"requires": {
+"techs": [
+"electricity"
+]
+}
+},
+{
+"id": "water_wheel",
+"name": {
+"en": "Water Wheel",
+"ko": "물레방아"
+},
+"category": "energy",
+"piece": "object",
+"size": [
+3,
+4,
+1.5
+],
+"material": "wood",
+"cost": [
+{
+"item": "plank",
+"count": 30
+},
+{
+"item": "gear",
+"count": 4
+},
+{
+"item": "log",
+"count": 8
+}
+],
+"buildTime": 20,
+"hp": 600,
+"functions": [
+{
+"type": "generator",
+"source": "hydro",
+"output": 12
+},
+{
+"type": "pole",
+"range": 6
+}
+],
+"placement": {
+"snap": 1,
+"onWater": true
+},
+"power": {
+"produce": 12
+},
+"impact": {
+"habitat": 0.3
+},
+"requires": {
+"techs": [
+"mechanics"
+]
+}
+},
+{
+"id": "wind_turbine",
+"name": {
+"en": "Wind Turbine",
+"ko": "풍력 발전기"
+},
+"category": "energy",
+"piece": "object",
+"size": [
+2,
+12,
+2
+],
+"material": "steel",
+"cost": [
+{
+"item": "steel_ingot",
+"count": 10
+},
+{
+"item": "gear",
+"count": 4
+},
+{
+"item": "motor",
+"count": 1
+}
+],
+"buildTime": 30,
+"hp": 900,
+"functions": [
+{
+"type": "generator",
+"source": "wind",
+"output": 25
+},
+{
+"type": "pole",
+"range": 6
+}
+],
+"placement": {
+"snap": 1,
+"maxSlope": 0.5
+},
+"power": {
+"produce": 25
+},
+"impact": {
+"noise": 1
+},
+"requires": {
+"techs": [
+"wind_power"
+]
+}
+},
+{
+"id": "solar_panel",
+"name": {
+"en": "Solar Array",
+"ko": "태양광 패널"
+},
+"category": "energy",
+"piece": "object",
+"size": [
+3,
+1.2,
+2
+],
+"material": "steel",
+"cost": [
+{
+"item": "solar_cell",
+"count": 6
+},
+{
+"item": "steel_ingot",
+"count": 2
+},
+{
+"item": "wire",
+"count": 4
+}
+],
+"buildTime": 15,
+"hp": 400,
+"functions": [
+{
+"type": "generator",
+"source": "solar",
+"output": 10
+},
+{
+"type": "pole",
+"range": 4
+}
+],
+"placement": {
+"snap": 1,
+"maxSlope": 0.5
+},
+"power": {
+"produce": 10
+},
+"requires": {
+"techs": [
+"photovoltaics"
+]
+}
+},
+{
+"id": "geothermal_plant",
+"name": {
+"en": "Geothermal Plant",
+"ko": "지열 발전소"
+},
+"category": "energy",
+"piece": "object",
+"size": [
+5,
+5,
+5
+],
+"material": "steel",
+"cost": [
+{
+"item": "steel_ingot",
+"count": 30
+},
+{
+"item": "pipe",
+"count": 20
+},
+{
+"item": "motor",
+"count": 4
+},
+{
+"item": "concrete",
+"count": 20
+}
+],
+"buildTime": 80,
+"hp": 3000,
+"functions": [
+{
+"type": "generator",
+"source": "geothermal",
+"output": 120
+},
+{
+"type": "pole",
+"range": 8
+}
+],
+"placement": {
+"snap": 2,
+"maxSlope": 0.3
+},
+"power": {
+"produce": 120
+},
+"impact": {
+"water": 2
+},
+"workers": 2,
+"requires": {
+"techs": [
+"geothermal"
+]
+}
+},
+{
+"id": "fission_reactor",
+"name": {
+"en": "Fission Reactor",
+"ko": "핵분열 원자로"
+},
+"category": "energy",
+"piece": "object",
+"size": [
+8,
+8,
+8
+],
+"material": "concrete",
+"cost": [
+{
+"item": "concrete",
+"count": 120
+},
+{
+"item": "steel_ingot",
+"count": 60
+},
+{
+"item": "processor",
+"count": 6
+},
+{
+"item": "pipe",
+"count": 40
+}
+],
+"buildTime": 240,
+"hp": 8000,
+"functions": [
+{
+"type": "generator",
+"source": "nuclear",
+"output": 1200,
+"fuel": "uranium_rod",
+"burnRate": 2e-05
+},
+{
+"type": "storage",
+"slots": 4,
+"maxWeight": 100,
+"tags": [
+"fuel"
+]
+},
+{
+"type": "pole",
+"range": 10
+}
+],
+"placement": {
+"snap": 2,
+"maxSlope": 0.2
+},
+"power": {
+"produce": 1200
+},
+"impact": {
+"water": 5
+},
+"workers": 6,
+"requires": {
+"techs": [
+"nuclear_fission"
+]
+}
+},
+{
+"id": "fusion_reactor",
+"name": {
+"en": "Fusion Reactor",
+"ko": "핵융합로"
+},
+"category": "energy",
+"piece": "object",
+"size": [
+10,
+10,
+10
+],
+"material": "titanium",
+"cost": [
+{
+"item": "titanium_ingot",
+"count": 80
+},
+{
+"item": "processor",
+"count": 20
+},
+{
+"item": "steel_frame",
+"count": 20
+},
+{
+"item": "exotic_crystal",
+"count": 2
+}
+],
+"buildTime": 400,
+"hp": 15000,
+"functions": [
+{
+"type": "generator",
+"source": "fusion",
+"output": 6000
+},
+{
+"type": "pole",
+"range": 12
+}
+],
+"placement": {
+"snap": 2,
+"maxSlope": 0.2
+},
+"power": {
+"produce": 6000
+},
+"workers": 8,
+"requires": {
+"techs": [
+"fusion_power"
+]
+}
+},
+{
+"id": "battery_bank",
+"name": {
+"en": "Battery Bank",
+"ko": "배터리 뱅크"
+},
+"category": "energy",
+"piece": "object",
+"size": [
+2,
+2,
+1
+],
+"material": "steel",
+"cost": [
+{
+"item": "battery_cell",
+"count": 10
+},
+{
+"item": "steel_ingot",
+"count": 4
+},
+{
+"item": "wire",
+"count": 6
+}
+],
+"buildTime": 15,
+"hp": 500,
+"functions": [
+{
+"type": "battery",
+"capacity": 200,
+"chargeRate": 40,
+"efficiency": 0.9
+},
+{
+"type": "pole",
+"range": 4
+}
+],
+"placement": {
+"snap": 1,
+"freeform": true
+},
+"requires": {
+"techs": [
+"electricity"
+]
+}
+},
+{
+"id": "conveyor",
+"name": {
+"en": "Conveyor Belt",
+"ko": "컨베이어 벨트"
+},
+"category": "automation",
+"piece": "object",
+"size": [
+1,
+0.3,
+1
+],
+"material": "iron",
+"cost": [
+{
+"item": "iron_ingot",
+"count": 1
+},
+{
+"item": "gear",
+"count": 1
+}
+],
+"buildTime": 1,
+"hp": 100,
+"functions": [
+{
+"type": "conveyor",
+"speed": 2
+}
+],
+"placement": {
+"snap": 1
+},
+"requires": {
+"techs": [
+"mechanics"
+]
+}
+},
+{
+"id": "mining_drill",
+"name": {
+"en": "Mining Drill",
+"ko": "채굴 드릴"
+},
+"category": "industrial",
+"piece": "object",
+"size": [
+3,
+4,
+3
+],
+"material": "iron",
+"cost": [
+{
+"item": "iron_ingot",
+"count": 20
+},
+{
+"item": "gear",
+"count": 6
+},
+{
+"item": "plank",
+"count": 10
+}
+],
+"buildTime": 30,
+"hp": 1200,
+"functions": [
+{
+"type": "extractor",
+"resource": "deposit",
+"rate": 0.5
+},
+{
+"type": "storage",
+"slots": 6,
+"maxWeight": 600
+}
+],
+"placement": {
+"snap": 1,
+"maxSlope": 0.5
+},
+"power": {
+"consume": 15
+},
+"impact": {
+"pollution": 0.6,
+"habitat": 1,
+"noise": 2
+},
+"workers": 1,
+"requires": {
+"techs": [
+"mechanics"
+]
+}
+},
+{
+"id": "oil_pump",
+"name": {
+"en": "Oil Pump",
+"ko": "원유 펌프"
+},
+"category": "industrial",
+"piece": "object",
+"size": [
+3,
+4,
+3
+],
+"material": "steel",
+"cost": [
+{
+"item": "steel_ingot",
+"count": 15
+},
+{
+"item": "pipe",
+"count": 10
+},
+{
+"item": "motor",
+"count": 2
+}
+],
+"buildTime": 40,
+"hp": 1500,
+"functions": [
+{
+"type": "extractor",
+"resource": "oil",
+"rate": 0.05
+},
+{
+"type": "storage",
+"slots": 4,
+"maxWeight": 600
+}
+],
+"placement": {
+"snap": 1,
+"maxSlope": 0.4
+},
+"power": {
+"consume": 25
+},
+"impact": {
+"pollution": 1.5,
+"habitat": 1
+},
+"workers": 1,
+"requires": {
+"techs": [
+"petrochemistry"
+]
+}
+},
+{
+"id": "auto_smelter",
+"name": {
+"en": "Automatic Smelter",
+"ko": "자동 제련기"
+},
+"category": "industrial",
+"piece": "object",
+"size": [
+2,
+3,
+2
+],
+"material": "brick",
+"cost": [
+{
+"item": "brick",
+"count": 20
+},
+{
+"item": "iron_ingot",
+"count": 10
+},
+{
+"item": "motor",
+"count": 2
+}
+],
+"buildTime": 30,
+"hp": 1200,
+"functions": [
+{
+"type": "producer",
+"recipes": [
+"iron_ingot",
+"copper_ingot",
+"tin_ingot",
+"gold_ingot",
+"glass",
+"bronze_ingot",
+"steel_ingot",
+"brick",
+"recycle_scrap"
+],
+"speed": 1.5
+},
+{
+"type": "storage",
+"slots": 8,
+"maxWeight": 800
+}
+],
+"placement": {
+"snap": 1,
+"maxSlope": 0.4
+},
+"power": {
+"consume": 20
+},
+"impact": {
+"pollution": 1
+},
+"workers": 1,
+"requires": {
+"techs": [
+"industrialization"
+]
+}
+},
+{
+"id": "sawmill",
+"name": {
+"en": "Sawmill",
+"ko": "제재소"
+},
+"category": "industrial",
+"piece": "object",
+"size": [
+4,
+3,
+3
+],
+"material": "iron",
+"cost": [
+{
+"item": "iron_ingot",
+"count": 12
+},
+{
+"item": "gear",
+"count": 4
+},
+{
+"item": "plank",
+"count": 20
+}
+],
+"buildTime": 30,
+"hp": 1000,
+"functions": [
+{
+"type": "producer",
+"recipes": [
+"planks",
+"planks_hardwood",
+"sticks"
+],
+"speed": 2
+},
+{
+"type": "storage",
+"slots": 8,
+"maxWeight": 800
+}
+],
+"placement": {
+"snap": 1,
+"maxSlope": 0.4
+},
+"power": {
+"consume": 10
+},
+"impact": {
+"noise": 2
+},
+"workers": 1,
+"requires": {
+"techs": [
+"mechanics"
+]
+}
+},
+{
+"id": "assembler",
+"name": {
+"en": "Assembler",
+"ko": "조립기"
+},
+"category": "industrial",
+"piece": "object",
+"size": [
+3,
+3,
+3
+],
+"material": "steel",
+"cost": [
+{
+"item": "steel_frame",
+"count": 2
+},
+{
+"item": "motor",
+"count": 2
+},
+{
+"item": "gear",
+"count": 6
+}
+],
+"buildTime": 40,
+"hp": 1500,
+"functions": [
+{
+"type": "workstation",
+"tags": [
+"assembler"
+]
+},
+{
+"type": "producer",
+"recipes": [
+"motor",
+"steel_frame",
+"power_drill",
+"hull_plate",
+"thruster_core",
+"life_support_unit",
+"environment_suit"
+],
+"speed": 1
+},
+{
+"type": "storage",
+"slots": 10,
+"maxWeight": 1000
+}
+],
+"placement": {
+"snap": 1,
+"maxSlope": 0.4
+},
+"power": {
+"consume": 30
+},
+"workers": 1,
+"requires": {
+"techs": [
+"industrialization"
+]
+}
+},
+{
+"id": "electronics_bench",
+"name": {
+"en": "Electronics Bench",
+"ko": "전자 작업대"
+},
+"category": "industrial",
+"piece": "object",
+"size": [
+2,
+1.2,
+1
+],
+"material": "steel",
+"cost": [
+{
+"item": "steel_ingot",
+"count": 6
+},
+{
+"item": "wire",
+"count": 10
+},
+{
+"item": "glass",
+"count": 4
+}
+],
+"buildTime": 15,
+"hp": 400,
+"functions": [
+{
+"type": "workstation",
+"tags": [
+"electronics"
+]
+},
+{
+"type": "producer",
+"recipes": [
+"circuit",
+"solar_cell",
+"processor",
+"energy_cell"
+],
+"speed": 0.8
+},
+{
+"type": "storage",
+"slots": 6,
+"maxWeight": 200
+}
+],
+"placement": {
+"snap": 0.5,
+"freeform": true
+},
+"power": {
+"consume": 5
+},
+"requires": {
+"techs": [
+"electronics"
+]
+}
+},
+{
+"id": "chemistry_lab",
+"name": {
+"en": "Chemistry Lab",
+"ko": "화학 실험실"
+},
+"category": "industrial",
+"piece": "object",
+"size": [
+3,
+2.5,
+2
+],
+"material": "steel",
+"cost": [
+{
+"item": "glass",
+"count": 10
+},
+{
+"item": "steel_ingot",
+"count": 6
+},
+{
+"item": "pipe",
+"count": 4
+}
+],
+"buildTime": 25,
+"hp": 600,
+"functions": [
+{
+"type": "workstation",
+"tags": [
+"chemistry"
+]
+},
+{
+"type": "producer",
+"recipes": [
+"battery_cell",
+"medkit",
+"uranium_rod"
+],
+"speed": 0.8
+},
+{
+"type": "storage",
+"slots": 6,
+"maxWeight": 300
+}
+],
+"placement": {
+"snap": 1,
+"maxSlope": 0.4
+},
+"power": {
+"consume": 8
+},
+"impact": {
+"pollution": 0.3
+},
+"requires": {
+"techs": [
+"electricity"
+]
+}
+},
+{
+"id": "refinery",
+"name": {
+"en": "Refinery",
+"ko": "정유 공장"
+},
+"category": "industrial",
+"piece": "object",
+"size": [
+5,
+6,
+4
+],
+"material": "steel",
+"cost": [
+{
+"item": "steel_ingot",
+"count": 20
+},
+{
+"item": "pipe",
+"count": 12
+},
+{
+"item": "motor",
+"count": 2
+}
+],
+"buildTime": 60,
+"hp": 2000,
+"functions": [
+{
+"type": "workstation",
+"tags": [
+"refinery"
+]
+},
+{
+"type": "producer",
+"recipes": [
+"plastic",
+"fuel_cell"
+],
+"speed": 1
+},
+{
+"type": "storage",
+"slots": 8,
+"maxWeight": 1000
+}
+],
+"placement": {
+"snap": 2,
+"maxSlope": 0.3
+},
+"power": {
+"consume": 40
+},
+"impact": {
+"pollution": 2
+},
+"workers": 2,
+"requires": {
+"techs": [
+"petrochemistry"
+]
+}
+},
+{
+"id": "arc_furnace",
+"name": {
+"en": "Arc Furnace",
+"ko": "아크로"
+},
+"category": "industrial",
+"piece": "object",
+"size": [
+3,
+4,
+3
+],
+"material": "steel",
+"cost": [
+{
+"item": "brick",
+"count": 30
+},
+{
+"item": "steel_ingot",
+"count": 10
+},
+{
+"item": "wire",
+"count": 20
+}
+],
+"buildTime": 50,
+"hp": 2000,
+"functions": [
+{
+"type": "workstation",
+"tags": [
+"arc_furnace",
+"furnace"
+]
+},
+{
+"type": "producer",
+"recipes": [
+"titanium_ingot",
+"silicon",
+"steel_ingot"
+],
+"speed": 1
+},
+{
+"type": "storage",
+"slots": 8,
+"maxWeight": 800
+}
+],
+"placement": {
+"snap": 1,
+"maxSlope": 0.4
+},
+"power": {
+"consume": 60
+},
+"impact": {
+"pollution": 0.8
+},
+"workers": 1,
+"requires": {
+"techs": [
+"electricity"
+]
+}
+},
+{
+"id": "recycler",
+"name": {
+"en": "Recycler",
+"ko": "재활용기"
+},
+"category": "industrial",
+"piece": "object",
+"size": [
+3,
+3,
+3
+],
+"material": "steel",
+"cost": [
+{
+"item": "steel_ingot",
+"count": 10
+},
+{
+"item": "motor",
+"count": 2
+},
+{
+"item": "gear",
+"count": 4
+}
+],
+"buildTime": 30,
+"hp": 1000,
+"functions": [
+{
+"type": "workstation",
+"tags": [
+"recycler"
+]
+},
+{
+"type": "storage",
+"slots": 10,
+"maxWeight": 1000
+}
+],
+"placement": {
+"snap": 1,
+"maxSlope": 0.4
+},
+"power": {
+"consume": 15
+},
+"workers": 1,
+"requires": {
+"techs": [
+"recycling"
+]
+}
+},
+{
+"id": "research_lab",
+"name": {
+"en": "Research Lab",
+"ko": "연구소"
+},
+"category": "research",
+"piece": "object",
+"size": [
+6,
+4,
+6
+],
+"material": "steel",
+"cost": [
+{
+"item": "steel_ingot",
+"count": 10
+},
+{
+"item": "glass",
+"count": 12
+},
+{
+"item": "circuit",
+"count": 4
+}
+],
+"buildTime": 60,
+"hp": 1600,
+"functions": [
+{
+"type": "research",
+"points": 6
+},
+{
+"type": "shelter"
+}
+],
+"placement": {
+"snap": 2,
+"maxSlope": 0.35
+},
+"power": {
+"consume": 12
+},
+"workers": 2,
+"requires": {
+"techs": [
+"electronics"
+]
+}
+},
+{
+"id": "observatory",
+"name": {
+"en": "Observatory",
+"ko": "천문대"
+},
+"category": "research",
+"piece": "object",
+"size": [
+6,
+8,
+6
+],
+"material": "stone",
+"cost": [
+{
+"item": "stone",
+"count": 80
+},
+{
+"item": "glass",
+"count": 20
+},
+{
+"item": "gear",
+"count": 8
+},
+{
+"item": "copper_ingot",
+"count": 10
+}
+],
+"buildTime": 80,
+"hp": 2000,
+"functions": [
+{
+"type": "telescope",
+"range": 1
+},
+{
+"type": "research",
+"points": 2
+}
+],
+"placement": {
+"snap": 2,
+"maxSlope": 0.3
+},
+"workers": 1,
+"requires": {
+"techs": [
+"astronomy"
+]
+}
+},
+{
+"id": "radio_telescope",
+"name": {
+"en": "Radio Telescope",
+"ko": "전파 망원경"
+},
+"category": "research",
+"piece": "object",
+"size": [
+10,
+10,
+10
+],
+"material": "steel",
+"cost": [
+{
+"item": "steel_ingot",
+"count": 60
+},
+{
+"item": "wire",
+"count": 80
+},
+{
+"item": "processor",
+"count": 4
+}
+],
+"buildTime": 160,
+"hp": 4000,
+"functions": [
+{
+"type": "telescope",
+"range": 3
+},
+{
+"type": "research",
+"points": 4
+}
+],
+"placement": {
+"snap": 2,
+"maxSlope": 0.25
+},
+"power": {
+"consume": 40
+},
+"workers": 2,
+"requires": {
+"techs": [
+"radio_astronomy"
+]
+}
+},
+{
+"id": "launch_pad",
+"name": {
+"en": "Launch Pad",
+"ko": "발사대"
+},
+"category": "transportation",
+"piece": "object",
+"size": [
+12,
+1,
+12
+],
+"material": "concrete",
+"cost": [
+{
+"item": "concrete",
+"count": 80
+},
+{
+"item": "steel_ingot",
+"count": 40
+},
+{
+"item": "pipe",
+"count": 20
+}
+],
+"buildTime": 160,
+"hp": 6000,
+"functions": [
+{
+"type": "launchpad"
+}
+],
+"placement": {
+"snap": 2,
+"maxSlope": 0.15
+},
+"workers": 4,
+"requires": {
+"techs": [
+"rocketry"
+]
+}
+},
+{
+"id": "shipyard",
+"name": {
+"en": "Shipyard",
+"ko": "조선소"
+},
+"category": "transportation",
+"piece": "object",
+"size": [
+16,
+10,
+16
+],
+"material": "steel",
+"cost": [
+{
+"item": "steel_frame",
+"count": 20
+},
+{
+"item": "motor",
+"count": 8
+},
+{
+"item": "processor",
+"count": 4
+},
+{
+"item": "concrete",
+"count": 60
+}
+],
+"buildTime": 240,
+"hp": 8000,
+"functions": [
+{
+"type": "shipyard"
+},
+{
+"type": "storage",
+"slots": 40,
+"maxWeight": 20000
+}
+],
+"placement": {
+"snap": 2,
+"maxSlope": 0.15
+},
+"power": {
+"consume": 80
+},
+"workers": 8,
+"requires": {
+"techs": [
+"rocketry"
+]
+}
+},
+{
+"id": "quantum_lab",
+"name": {
+"en": "Quantum Laboratory",
+"ko": "양자 연구소"
+},
+"category": "research",
+"piece": "object",
+"size": [
+8,
+6,
+8
+],
+"material": "titanium",
+"cost": [
+{
+"item": "titanium_ingot",
+"count": 30
+},
+{
+"item": "processor",
+"count": 12
+},
+{
+"item": "exotic_crystal",
+"count": 2
+},
+{
+"item": "glass",
+"count": 20
+}
+],
+"buildTime": 200,
+"hp": 5000,
+"functions": [
+{
+"type": "workstation",
+"tags": [
+"quantum_lab"
+]
+},
+{
+"type": "research",
+"points": 20,
+"fields": [
+"speculative",
+"physics"
+]
+}
+],
+"placement": {
+"snap": 2,
+"maxSlope": 0.25
+},
+"power": {
+"consume": 400
+},
+"workers": 4,
+"requires": {
+"techs": [
+"quantum_physics"
+]
+}
+},
+{
+"id": "rift_gate",
+"name": {
+"en": "Dimensional Rift Gate",
+"ko": "차원 균열 관문"
+},
+"category": "speculative",
+"piece": "object",
+"size": [
+12,
+14,
+4
+],
+"material": "titanium",
+"cost": [
+{
+"item": "exotic_matrix",
+"count": 6
+},
+{
+"item": "titanium_ingot",
+"count": 120
+},
+{
+"item": "processor",
+"count": 30
+},
+{
+"item": "steel_frame",
+"count": 40
+}
+],
+"buildTime": 600,
+"hp": 20000,
+"functions": [
+{
+"type": "portal"
+}
+],
+"placement": {
+"snap": 2,
+"maxSlope": 0.15
+},
+"power": {
+"consume": 5000
+},
+"workers": 10,
+"requires": {
+"techs": [
+"multiverse_theory"
+]
+}
+}
+]

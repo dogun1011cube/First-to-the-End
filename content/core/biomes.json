@@ -1,0 +1,728 @@
+[
+{
+"id": "ocean",
+"name": {
+"en": "Ocean",
+"ko": "바다"
+},
+"temp": [
+-5,
+35
+],
+"moisture": [
+0,
+1
+],
+"ground": "#2b5d7a",
+"ground2": "#1d4560",
+"fertility": 0,
+"nodes": [],
+"fauna": [
+"fish"
+]
+},
+{
+"id": "beach",
+"name": {
+"en": "Beach",
+"ko": "해변"
+},
+"temp": [
+5,
+40
+],
+"moisture": [
+0,
+1
+],
+"ground": "#e3d39a",
+"ground2": "#d4c088",
+"fertility": 0.1,
+"nodes": [
+{
+"node": "palm",
+"density": 1.2
+},
+{
+"node": "sand_pile",
+"density": 1.5
+},
+{
+"node": "scrap_heap",
+"density": 0.15
+},
+{
+"node": "fiber_grass",
+"density": 0.8
+}
+],
+"fauna": [
+"crab"
+],
+"windiness": 1.3,
+"surface": {
+"friction": 0.8,
+"speed": 0.9
+}
+},
+{
+"id": "grassland",
+"name": {
+"en": "Grassland",
+"ko": "초원"
+},
+"temp": [
+8,
+24
+],
+"moisture": [
+0.3,
+0.6
+],
+"ground": "#7da34a",
+"ground2": "#6b9040",
+"fertility": 0.8,
+"nodes": [
+{
+"node": "oak",
+"density": 0.8
+},
+{
+"node": "birch",
+"density": 0.4
+},
+{
+"node": "fiber_grass",
+"density": 6
+},
+{
+"node": "berry_bush",
+"density": 1.2
+},
+{
+"node": "boulder",
+"density": 1.0
+},
+{
+"node": "flint_rock",
+"density": 0.4
+},
+{
+"node": "herb_patch",
+"density": 0.6
+},
+{
+"node": "wild_potato",
+"density": 0.4
+},
+{
+"node": "clay_deposit",
+"density": 0.3
+},
+{
+"node": "copper_vein",
+"density": 0.12
+},
+{
+"node": "ancient_ruin",
+"density": 0.03
+}
+],
+"fauna": [
+"deer",
+"rabbit",
+"wolf",
+"boar"
+],
+"windiness": 1.1
+},
+{
+"id": "forest",
+"name": {
+"en": "Temperate Forest",
+"ko": "온대림"
+},
+"temp": [
+5,
+20
+],
+"moisture": [
+0.55,
+0.85
+],
+"ground": "#4f7a35",
+"ground2": "#3f6a2a",
+"fertility": 0.7,
+"nodes": [
+{
+"node": "oak",
+"density": 5
+},
+{
+"node": "birch",
+"density": 2.5
+},
+{
+"node": "pine",
+"density": 1.5
+},
+{
+"node": "berry_bush",
+"density": 1.5
+},
+{
+"node": "mushroom_ring",
+"density": 1.0
+},
+{
+"node": "herb_patch",
+"density": 1.0
+},
+{
+"node": "boulder",
+"density": 0.8
+},
+{
+"node": "fiber_grass",
+"density": 2
+},
+{
+"node": "dead_tree",
+"density": 0.3
+},
+{
+"node": "iron_vein",
+"density": 0.1
+},
+{
+"node": "copper_vein",
+"density": 0.1
+},
+{
+"node": "ancient_ruin",
+"density": 0.02
+}
+],
+"fauna": [
+"deer",
+"boar",
+"wolf",
+"bear",
+"rabbit"
+],
+"windiness": 0.6
+},
+{
+"id": "taiga",
+"name": {
+"en": "Taiga",
+"ko": "타이가"
+},
+"temp": [
+-8,
+6
+],
+"moisture": [
+0.4,
+0.9
+],
+"ground": "#5a7552",
+"ground2": "#4b6644",
+"fertility": 0.4,
+"nodes": [
+{
+"node": "pine",
+"density": 5
+},
+{
+"node": "snow_pine",
+"density": 1.5
+},
+{
+"node": "boulder",
+"density": 1.2
+},
+{
+"node": "berry_bush",
+"density": 0.5
+},
+{
+"node": "iron_vein",
+"density": 0.2
+},
+{
+"node": "coal_seam",
+"density": 0.15
+},
+{
+"node": "mushroom_ring",
+"density": 0.6
+}
+],
+"fauna": [
+"elk",
+"wolf",
+"bear"
+],
+"windiness": 0.8
+},
+{
+"id": "tundra",
+"name": {
+"en": "Tundra",
+"ko": "툰드라"
+},
+"temp": [
+-25,
+-5
+],
+"moisture": [
+0.1,
+0.6
+],
+"ground": "#cfd8d8",
+"ground2": "#b8c4c4",
+"fertility": 0.1,
+"nodes": [
+{
+"node": "snow_pine",
+"density": 0.4
+},
+{
+"node": "boulder",
+"density": 1.5
+},
+{
+"node": "flint_rock",
+"density": 0.6
+},
+{
+"node": "titanium_vein",
+"density": 0.05
+},
+{
+"node": "fiber_grass",
+"density": 0.6
+}
+],
+"fauna": [
+"elk",
+"ice_wolf"
+],
+"windiness": 1.5,
+"surface": {
+"friction": 0.7,
+"speed": 0.92
+}
+},
+{
+"id": "desert",
+"name": {
+"en": "Desert",
+"ko": "사막"
+},
+"temp": [
+20,
+45
+],
+"moisture": [
+0,
+0.2
+],
+"ground": "#e0c27a",
+"ground2": "#d4b068",
+"fertility": 0.05,
+"nodes": [
+{
+"node": "cactus",
+"density": 1.2
+},
+{
+"node": "sandstone",
+"density": 1.5
+},
+{
+"node": "sand_pile",
+"density": 2
+},
+{
+"node": "dead_tree",
+"density": 0.3
+},
+{
+"node": "gold_vein",
+"density": 0.08
+},
+{
+"node": "quartz_cluster",
+"density": 0.12
+},
+{
+"node": "ancient_ruin",
+"density": 0.05
+},
+{
+"node": "scrap_heap",
+"density": 0.1
+}
+],
+"fauna": [
+"scorpion",
+"lizard"
+],
+"windiness": 1.4,
+"surface": {
+"friction": 0.75,
+"speed": 0.88
+}
+},
+{
+"id": "savanna",
+"name": {
+"en": "Savanna",
+"ko": "사바나"
+},
+"temp": [
+20,
+32
+],
+"moisture": [
+0.2,
+0.45
+],
+"ground": "#b5a855",
+"ground2": "#a39648",
+"fertility": 0.5,
+"nodes": [
+{
+"node": "acacia",
+"density": 1.2
+},
+{
+"node": "fiber_grass",
+"density": 5
+},
+{
+"node": "boulder",
+"density": 0.6
+},
+{
+"node": "sandstone",
+"density": 0.5
+},
+{
+"node": "berry_bush",
+"density": 0.3
+},
+{
+"node": "copper_vein",
+"density": 0.1
+},
+{
+"node": "tin_vein",
+"density": 0.08
+}
+],
+"fauna": [
+"antelope",
+"lion",
+"rabbit"
+],
+"windiness": 1.2
+},
+{
+"id": "jungle",
+"name": {
+"en": "Jungle",
+"ko": "정글"
+},
+"temp": [
+22,
+35
+],
+"moisture": [
+0.7,
+1
+],
+"ground": "#3d7a35",
+"ground2": "#2f6a2a",
+"fertility": 0.9,
+"nodes": [
+{
+"node": "jungle_tree",
+"density": 4
+},
+{
+"node": "palm",
+"density": 1
+},
+{
+"node": "berry_bush",
+"density": 2
+},
+{
+"node": "herb_patch",
+"density": 2
+},
+{
+"node": "mushroom_ring",
+"density": 1.2
+},
+{
+"node": "fiber_grass",
+"density": 3
+},
+{
+"node": "sulfur_vent",
+"density": 0.05
+},
+{
+"node": "ancient_ruin",
+"density": 0.04
+}
+],
+"fauna": [
+"jaguar",
+"parrot",
+"boar",
+"snake"
+],
+"windiness": 0.4,
+"surface": {
+"friction": 0.9,
+"speed": 0.85
+}
+},
+{
+"id": "swamp",
+"name": {
+"en": "Swamp",
+"ko": "늪지"
+},
+"temp": [
+8,
+30
+],
+"moisture": [
+0.8,
+1
+],
+"ground": "#4e6340",
+"ground2": "#3f5434",
+"fertility": 0.6,
+"nodes": [
+{
+"node": "dead_tree",
+"density": 1.5
+},
+{
+"node": "oak",
+"density": 1
+},
+{
+"node": "clay_deposit",
+"density": 2
+},
+{
+"node": "mushroom_ring",
+"density": 2
+},
+{
+"node": "herb_patch",
+"density": 1.5
+},
+{
+"node": "fiber_grass",
+"density": 3
+},
+{
+"node": "coal_seam",
+"density": 0.12
+}
+],
+"fauna": [
+"frog",
+"snake",
+"boar"
+],
+"windiness": 0.5,
+"surface": {
+"friction": 0.7,
+"speed": 0.75
+}
+},
+{
+"id": "mountain",
+"name": {
+"en": "Mountains",
+"ko": "산악"
+},
+"temp": [
+-15,
+15
+],
+"moisture": [
+0,
+1
+],
+"ground": "#7b7468",
+"ground2": "#6a645a",
+"fertility": 0.15,
+"nodes": [
+{
+"node": "boulder",
+"density": 3
+},
+{
+"node": "flint_rock",
+"density": 0.8
+},
+{
+"node": "pine",
+"density": 0.6
+},
+{
+"node": "iron_vein",
+"density": 0.5
+},
+{
+"node": "copper_vein",
+"density": 0.35
+},
+{
+"node": "tin_vein",
+"density": 0.25
+},
+{
+"node": "coal_seam",
+"density": 0.4
+},
+{
+"node": "gold_vein",
+"density": 0.12
+},
+{
+"node": "quartz_cluster",
+"density": 0.2
+},
+{
+"node": "titanium_vein",
+"density": 0.06
+},
+{
+"node": "uranium_vein",
+"density": 0.03
+},
+{
+"node": "sulfur_vent",
+"density": 0.08
+},
+{
+"node": "resonant_crystal",
+"density": 0.008
+}
+],
+"fauna": [
+"goat",
+"bear",
+"eagle"
+],
+"windiness": 1.6,
+"surface": {
+"friction": 1.0,
+"speed": 0.95
+}
+},
+{
+"id": "snow",
+"name": {
+"en": "Snowfields",
+"ko": "설원"
+},
+"temp": [
+-35,
+-10
+],
+"moisture": [
+0,
+1
+],
+"ground": "#f2f5f7",
+"ground2": "#dde4ea",
+"fertility": 0,
+"nodes": [
+{
+"node": "boulder",
+"density": 0.8
+},
+{
+"node": "quartz_cluster",
+"density": 0.1
+},
+{
+"node": "titanium_vein",
+"density": 0.08
+},
+{
+"node": "resonant_crystal",
+"density": 0.01
+}
+],
+"fauna": [
+"ice_wolf"
+],
+"windiness": 1.8,
+"surface": {
+"friction": 0.5,
+"speed": 0.8
+}
+},
+{
+"id": "volcanic",
+"name": {
+"en": "Volcanic Fields",
+"ko": "화산 지대"
+},
+"temp": [
+15,
+60
+],
+"moisture": [
+0,
+0.5
+],
+"ground": "#3a3330",
+"ground2": "#4a3a30",
+"fertility": 0.2,
+"nodes": [
+{
+"node": "sulfur_vent",
+"density": 1.5
+},
+{
+"node": "boulder",
+"density": 1.5
+},
+{
+"node": "dead_tree",
+"density": 0.3
+},
+{
+"node": "quartz_cluster",
+"density": 0.2
+},
+{
+"node": "resonant_crystal",
+"density": 0.02
+}
+],
+"fauna": [
+"lizard"
+],
+"windiness": 1.0,
+"surface": {
+"friction": 0.9,
+"speed": 0.95
+}
+}
+]

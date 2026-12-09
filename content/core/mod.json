@@ -1,0 +1,7 @@
+{
+  "id": "core",
+  "name": "FIRST TO THE END — Core",
+  "version": "1.0.0",
+  "gameVersion": ">=0.1.0",
+  "description": "Base game content. Loaded through the same validated pipeline as community mods."
+}

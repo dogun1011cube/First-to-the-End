@@ -1,0 +1,1165 @@
+[
+{
+"id": "melee_training",
+"name": {
+"en": "Melee Training",
+"ko": "근접 훈련"
+},
+"category": "combat",
+"tier": 1,
+"cost": 1,
+"prerequisites": [],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "melee_damage",
+"op": "mul",
+"value": 0.12
+}
+}
+]
+},
+{
+"id": "weapon_mastery",
+"name": {
+"en": "Weapon Mastery",
+"ko": "무기 숙련"
+},
+"category": "combat",
+"tier": 2,
+"cost": 2,
+"prerequisites": [
+"melee_training"
+],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "attack_speed",
+"op": "mul",
+"value": 0.15
+}
+}
+],
+"requiresLevel": 4
+},
+{
+"id": "berserker",
+"name": {
+"en": "Berserker",
+"ko": "광전사"
+},
+"category": "combat",
+"tier": 3,
+"cost": 3,
+"prerequisites": [
+"weapon_mastery"
+],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "melee_damage",
+"op": "mul",
+"value": 0.2
+}
+},
+{
+"type": "modifier",
+"modifier": {
+"stat": "armor",
+"op": "add",
+"value": -2
+}
+}
+],
+"requiresLevel": 8
+},
+{
+"id": "archery",
+"name": {
+"en": "Archery",
+"ko": "궁술"
+},
+"category": "combat",
+"tier": 1,
+"cost": 1,
+"prerequisites": [],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "ranged_damage",
+"op": "mul",
+"value": 0.15
+}
+}
+]
+},
+{
+"id": "marksman",
+"name": {
+"en": "Marksman",
+"ko": "명사수"
+},
+"category": "combat",
+"tier": 2,
+"cost": 2,
+"prerequisites": [
+"archery"
+],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "crit_chance",
+"op": "add",
+"value": 0.06
+}
+}
+],
+"requiresLevel": 4
+},
+{
+"id": "hunter",
+"name": {
+"en": "Hunter",
+"ko": "사냥꾼"
+},
+"category": "combat",
+"tier": 2,
+"cost": 2,
+"prerequisites": [
+"archery"
+],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "gather_yield",
+"op": "mul",
+"value": 0.3,
+"context": "hunting"
+}
+},
+{
+"type": "unlock_action",
+"id": "track"
+}
+],
+"requiresLevel": 3
+},
+{
+"id": "defensive_stance",
+"name": {
+"en": "Defensive Stance",
+"ko": "방어 자세"
+},
+"category": "combat",
+"tier": 1,
+"cost": 1,
+"prerequisites": [],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "block_power",
+"op": "add",
+"value": 0.1
+}
+},
+{
+"type": "modifier",
+"modifier": {
+"stat": "armor",
+"op": "add",
+"value": 2
+}
+}
+]
+},
+{
+"id": "evasion",
+"name": {
+"en": "Evasion",
+"ko": "회피술"
+},
+"category": "combat",
+"tier": 2,
+"cost": 2,
+"prerequisites": [
+"defensive_stance"
+],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "dodge_cost",
+"op": "mul",
+"value": -0.3
+}
+}
+],
+"requiresLevel": 4
+},
+{
+"id": "tinkerer",
+"name": {
+"en": "Tinkerer",
+"ko": "손재주"
+},
+"category": "engineering",
+"tier": 1,
+"cost": 1,
+"prerequisites": [],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "craft_speed",
+"op": "mul",
+"value": 0.12
+}
+}
+]
+},
+{
+"id": "tool_care",
+"name": {
+"en": "Tool Care",
+"ko": "도구 관리"
+},
+"category": "engineering",
+"tier": 1,
+"cost": 1,
+"prerequisites": [],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "tool_wear",
+"op": "mul",
+"value": -0.25
+}
+}
+]
+},
+{
+"id": "metallurgist",
+"name": {
+"en": "Metallurgist",
+"ko": "야금술사"
+},
+"category": "engineering",
+"tier": 2,
+"cost": 2,
+"prerequisites": [
+"tinkerer"
+],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "craft_quality",
+"op": "add",
+"value": 0.25,
+"context": "smelting"
+}
+},
+{
+"type": "modifier",
+"modifier": {
+"stat": "craft_speed",
+"op": "mul",
+"value": 0.15,
+"context": "smelting"
+}
+}
+],
+"requiresLevel": 3
+},
+{
+"id": "mechanic",
+"name": {
+"en": "Mechanic",
+"ko": "기계공"
+},
+"category": "engineering",
+"tier": 2,
+"cost": 2,
+"prerequisites": [
+"tinkerer"
+],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "craft_speed",
+"op": "mul",
+"value": 0.15,
+"context": "machine"
+}
+},
+{
+"type": "modifier",
+"modifier": {
+"stat": "build_speed",
+"op": "mul",
+"value": 0.15,
+"context": "machine"
+}
+}
+],
+"requiresLevel": 5
+},
+{
+"id": "master_crafter",
+"name": {
+"en": "Master Crafter",
+"ko": "명장"
+},
+"category": "engineering",
+"tier": 3,
+"cost": 3,
+"prerequisites": [
+"metallurgist",
+"tool_care"
+],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "craft_quality",
+"op": "add",
+"value": 0.4
+}
+}
+],
+"requiresLevel": 10
+},
+{
+"id": "carpentry",
+"name": {
+"en": "Carpentry",
+"ko": "목공"
+},
+"category": "construction",
+"tier": 1,
+"cost": 1,
+"prerequisites": [],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "build_speed",
+"op": "mul",
+"value": 0.15
+}
+}
+]
+},
+{
+"id": "stonemasonry",
+"name": {
+"en": "Stonemasonry",
+"ko": "석공"
+},
+"category": "construction",
+"tier": 2,
+"cost": 2,
+"prerequisites": [
+"carpentry"
+],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "build_speed",
+"op": "mul",
+"value": 0.2,
+"context": "stone"
+}
+}
+],
+"requiresLevel": 3
+},
+{
+"id": "architect",
+"name": {
+"en": "Architect",
+"ko": "건축가"
+},
+"category": "construction",
+"tier": 3,
+"cost": 3,
+"prerequisites": [
+"stonemasonry"
+],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "build_speed",
+"op": "mul",
+"value": 0.2
+}
+},
+{
+"type": "unlock_action",
+"id": "blueprints"
+}
+],
+"requiresLevel": 7
+},
+{
+"id": "structural_engineer",
+"name": {
+"en": "Structural Engineer",
+"ko": "구조 공학자"
+},
+"category": "construction",
+"tier": 3,
+"cost": 2,
+"prerequisites": [
+"stonemasonry"
+],
+"effects": [
+{
+"type": "unlock_action",
+"id": "structural_view"
+}
+],
+"requiresLevel": 6
+},
+{
+"id": "pathfinder",
+"name": {
+"en": "Pathfinder",
+"ko": "길잡이"
+},
+"category": "exploration",
+"tier": 1,
+"cost": 1,
+"prerequisites": [],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "move_speed",
+"op": "mul",
+"value": 0.06
+}
+}
+]
+},
+{
+"id": "swimmer",
+"name": {
+"en": "Strong Swimmer",
+"ko": "수영 달인"
+},
+"category": "exploration",
+"tier": 1,
+"cost": 1,
+"prerequisites": [],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "swim_speed",
+"op": "mul",
+"value": 0.3
+}
+}
+]
+},
+{
+"id": "climber",
+"name": {
+"en": "Climber",
+"ko": "등반가"
+},
+"category": "exploration",
+"tier": 2,
+"cost": 2,
+"prerequisites": [
+"pathfinder"
+],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "climb_speed",
+"op": "mul",
+"value": 0.5
+}
+},
+{
+"type": "unlock_action",
+"id": "climb"
+}
+],
+"requiresLevel": 3
+},
+{
+"id": "cartographer",
+"name": {
+"en": "Cartographer",
+"ko": "지도 제작자"
+},
+"category": "exploration",
+"tier": 2,
+"cost": 2,
+"prerequisites": [
+"pathfinder"
+],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "perception_range",
+"op": "add",
+"value": 15
+}
+},
+{
+"type": "unlock_action",
+"id": "map_reveal"
+}
+],
+"requiresLevel": 3
+},
+{
+"id": "survivalist",
+"name": {
+"en": "Survivalist",
+"ko": "생존 전문가"
+},
+"category": "exploration",
+"tier": 1,
+"cost": 1,
+"prerequisites": [],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "hunger_rate",
+"op": "mul",
+"value": -0.15
+}
+},
+{
+"type": "modifier",
+"modifier": {
+"stat": "thirst_rate",
+"op": "mul",
+"value": -0.15
+}
+}
+]
+},
+{
+"id": "cold_adapted",
+"name": {
+"en": "Cold Adapted",
+"ko": "추위 적응"
+},
+"category": "exploration",
+"tier": 2,
+"cost": 1,
+"prerequisites": [
+"survivalist"
+],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "cold_resist",
+"op": "add",
+"value": 7
+}
+}
+],
+"requiresLevel": 3
+},
+{
+"id": "heat_adapted",
+"name": {
+"en": "Heat Adapted",
+"ko": "더위 적응"
+},
+"category": "exploration",
+"tier": 2,
+"cost": 1,
+"prerequisites": [
+"survivalist"
+],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "heat_resist",
+"op": "add",
+"value": 7
+}
+}
+],
+"requiresLevel": 3
+},
+{
+"id": "analytical_mind",
+"name": {
+"en": "Analytical Mind",
+"ko": "분석적 사고"
+},
+"category": "science",
+"tier": 1,
+"cost": 1,
+"prerequisites": [],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "research_speed",
+"op": "mul",
+"value": 0.15
+}
+}
+]
+},
+{
+"id": "experimenter",
+"name": {
+"en": "Experimenter",
+"ko": "실험가"
+},
+"category": "science",
+"tier": 2,
+"cost": 2,
+"prerequisites": [
+"analytical_mind"
+],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "discovery_chance",
+"op": "mul",
+"value": 0.5
+}
+},
+{
+"type": "unlock_action",
+"id": "experiment"
+}
+],
+"requiresLevel": 4
+},
+{
+"id": "geologist",
+"name": {
+"en": "Geologist",
+"ko": "지질학자"
+},
+"category": "science",
+"tier": 2,
+"cost": 2,
+"prerequisites": [
+"analytical_mind"
+],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "survey_precision",
+"op": "add",
+"value": 0.2
+}
+},
+{
+"type": "modifier",
+"modifier": {
+"stat": "gather_yield",
+"op": "mul",
+"value": 0.1,
+"context": "mining"
+}
+}
+],
+"requiresLevel": 3
+},
+{
+"id": "scholar",
+"name": {
+"en": "Scholar",
+"ko": "학자"
+},
+"category": "science",
+"tier": 3,
+"cost": 3,
+"prerequisites": [
+"experimenter"
+],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "research_speed",
+"op": "mul",
+"value": 0.25
+}
+},
+{
+"type": "modifier",
+"modifier": {
+"stat": "xp_gain",
+"op": "mul",
+"value": 0.1
+}
+}
+],
+"requiresLevel": 8
+},
+{
+"id": "haggler",
+"name": {
+"en": "Haggler",
+"ko": "흥정꾼"
+},
+"category": "economics",
+"tier": 1,
+"cost": 1,
+"prerequisites": [],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "trade_bonus",
+"op": "add",
+"value": 0.05
+}
+}
+]
+},
+{
+"id": "merchant",
+"name": {
+"en": "Merchant",
+"ko": "상인"
+},
+"category": "economics",
+"tier": 2,
+"cost": 2,
+"prerequisites": [
+"haggler"
+],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "trade_bonus",
+"op": "add",
+"value": 0.05
+}
+},
+{
+"type": "unlock_action",
+"id": "open_shop"
+}
+],
+"requiresLevel": 4
+},
+{
+"id": "entrepreneur",
+"name": {
+"en": "Entrepreneur",
+"ko": "기업가"
+},
+"category": "economics",
+"tier": 3,
+"cost": 3,
+"prerequisites": [
+"merchant"
+],
+"effects": [
+{
+"type": "unlock_action",
+"id": "found_enterprise"
+}
+],
+"requiresLevel": 6
+},
+{
+"id": "logistician",
+"name": {
+"en": "Logistician",
+"ko": "물류 전문가"
+},
+"category": "economics",
+"tier": 2,
+"cost": 1,
+"prerequisites": [
+"haggler"
+],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "carry_weight",
+"op": "add",
+"value": 20
+}
+}
+],
+"requiresLevel": 3
+},
+{
+"id": "persuasive",
+"name": {
+"en": "Persuasive",
+"ko": "설득력"
+},
+"category": "diplomacy",
+"tier": 1,
+"cost": 1,
+"prerequisites": [],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "diplomacy",
+"op": "add",
+"value": 5
+}
+}
+]
+},
+{
+"id": "leader",
+"name": {
+"en": "Leader",
+"ko": "지도자"
+},
+"category": "diplomacy",
+"tier": 2,
+"cost": 2,
+"prerequisites": [
+"persuasive"
+],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "leadership",
+"op": "add",
+"value": 5
+}
+},
+{
+"type": "unlock_action",
+"id": "found_settlement"
+}
+],
+"requiresLevel": 4
+},
+{
+"id": "negotiator",
+"name": {
+"en": "Negotiator",
+"ko": "협상가"
+},
+"category": "diplomacy",
+"tier": 3,
+"cost": 3,
+"prerequisites": [
+"leader"
+],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "diplomacy",
+"op": "add",
+"value": 10
+}
+}
+],
+"requiresLevel": 8
+},
+{
+"id": "forager",
+"name": {
+"en": "Forager",
+"ko": "채집가"
+},
+"category": "ecology",
+"tier": 1,
+"cost": 1,
+"prerequisites": [],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "gather_yield",
+"op": "mul",
+"value": 0.25,
+"context": "foraging"
+}
+}
+]
+},
+{
+"id": "botanist",
+"name": {
+"en": "Botanist",
+"ko": "식물학자"
+},
+"category": "ecology",
+"tier": 2,
+"cost": 2,
+"prerequisites": [
+"forager"
+],
+"effects": [
+{
+"type": "unlock_action",
+"id": "plant_tree"
+},
+{
+"type": "modifier",
+"modifier": {
+"stat": "gather_yield",
+"op": "mul",
+"value": 0.15,
+"context": "farming"
+}
+}
+],
+"requiresLevel": 3
+},
+{
+"id": "conservationist",
+"name": {
+"en": "Conservationist",
+"ko": "보전 생물학자"
+},
+"category": "ecology",
+"tier": 3,
+"cost": 2,
+"prerequisites": [
+"botanist"
+],
+"effects": [
+{
+"type": "unlock_action",
+"id": "conservation"
+}
+],
+"requiresLevel": 6
+},
+{
+"id": "animal_handler",
+"name": {
+"en": "Animal Handler",
+"ko": "동물 조련사"
+},
+"category": "ecology",
+"tier": 2,
+"cost": 2,
+"prerequisites": [
+"forager"
+],
+"effects": [
+{
+"type": "unlock_action",
+"id": "tame"
+}
+],
+"requiresLevel": 4
+},
+{
+"id": "automation_basics",
+"name": {
+"en": "Automation Basics",
+"ko": "자동화 기초"
+},
+"category": "automation",
+"tier": 1,
+"cost": 1,
+"prerequisites": [],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "build_speed",
+"op": "mul",
+"value": 0.1,
+"context": "machine"
+}
+},
+{
+"type": "unlock_action",
+"id": "configure_machine"
+}
+],
+"requiresLevel": 2
+},
+{
+"id": "logistics_networks",
+"name": {
+"en": "Logistics Networks",
+"ko": "물류 네트워크"
+},
+"category": "automation",
+"tier": 2,
+"cost": 2,
+"prerequisites": [
+"automation_basics"
+],
+"effects": [
+{
+"type": "unlock_action",
+"id": "logistics_routes"
+}
+],
+"requiresLevel": 5
+},
+{
+"id": "factory_planner",
+"name": {
+"en": "Factory Planner",
+"ko": "공장 설계자"
+},
+"category": "automation",
+"tier": 3,
+"cost": 3,
+"prerequisites": [
+"logistics_networks"
+],
+"effects": [
+{
+"type": "unlock_action",
+"id": "production_overview"
+},
+{
+"type": "modifier",
+"modifier": {
+"stat": "craft_speed",
+"op": "mul",
+"value": 0.1,
+"context": "machine"
+}
+}
+],
+"requiresLevel": 8
+},
+{
+"id": "pilot_training",
+"name": {
+"en": "Pilot Training",
+"ko": "조종 훈련"
+},
+"category": "spaceflight",
+"tier": 1,
+"cost": 1,
+"prerequisites": [],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "pilot_skill",
+"op": "add",
+"value": 0.2
+}
+}
+],
+"requiresLevel": 5
+},
+{
+"id": "orbital_navigation",
+"name": {
+"en": "Orbital Navigation",
+"ko": "궤도 항법"
+},
+"category": "spaceflight",
+"tier": 2,
+"cost": 2,
+"prerequisites": [
+"pilot_training"
+],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "pilot_skill",
+"op": "add",
+"value": 0.2
+}
+},
+{
+"type": "unlock_action",
+"id": "plot_course"
+}
+],
+"requiresLevel": 8
+},
+{
+"id": "zero_g_ops",
+"name": {
+"en": "Zero-G Operations",
+"ko": "무중력 작업"
+},
+"category": "spaceflight",
+"tier": 2,
+"cost": 2,
+"prerequisites": [
+"pilot_training"
+],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "build_speed",
+"op": "mul",
+"value": 0.2,
+"context": "orbital"
+}
+}
+],
+"requiresLevel": 8
+},
+{
+"id": "astronaut",
+"name": {
+"en": "Astronaut",
+"ko": "우주 비행사"
+},
+"category": "spaceflight",
+"tier": 3,
+"cost": 3,
+"prerequisites": [
+"orbital_navigation",
+"zero_g_ops"
+],
+"effects": [
+{
+"type": "modifier",
+"modifier": {
+"stat": "pilot_skill",
+"op": "add",
+"value": 0.3
+}
+},
+{
+"type": "modifier",
+"modifier": {
+"stat": "cold_resist",
+"op": "add",
+"value": 5
+}
+}
+],
+"requiresLevel": 12
+}
+]
