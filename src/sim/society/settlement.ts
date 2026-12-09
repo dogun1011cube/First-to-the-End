@@ -170,7 +170,7 @@ export function createSettlement(ctx: SimContext, siteId: string, center: { x: n
   }
   st.jobs = ENTERPRISE_TEMPLATES.reduce((a, t) => a + t.workers, 0);
   ctx.events.emit('settlement.founded', { settlementId: sid, founder: factionId });
-  ctx.events.emit('history.recorded', { kind: 'settlement', text: `${name} founded`, importance: 0.5 });
+  ctx.events.emit('history.recorded', { kind: 'settlement', text: 'hist.founded', data: { name }, importance: 0.5 });
   return st;
 }
 
@@ -313,7 +313,7 @@ function growSettlement(ctx: SimContext, st: SettlementState, m: MarketState): v
     if (s) {
       st.housing += ctx.content.fn('house_small', 'housing')?.capacity ?? 0;
       ctx.events.emit('structure.built', { structureId: s.id, def: s.def, siteId: s.siteId, owner: st.factionId });
-      ctx.events.emit('history.recorded', { kind: 'settlement', text: `${st.name} built a new house`, importance: 0.15 });
+      ctx.events.emit('history.recorded', { kind: 'settlement', text: 'hist.house', data: { name: st.name, pop: st.population }, importance: 0.15 });
       return;
     }
   }

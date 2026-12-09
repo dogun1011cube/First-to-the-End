@@ -47,7 +47,7 @@ export interface GameEvents {
   'interaction.started': { playerId: string; action: string; target: string };
   'interaction.completed': { playerId: string; action: string; target: string };
   'interaction.interrupted': { playerId: string; action: string; target: string; reason: string };
-  'history.recorded': { kind: string; text: string; importance: number };
+  'history.recorded': { kind: string; text: string; importance: number; data?: Record<string, string | number> };
   notice: Notice;
 }
 

@@ -184,7 +184,7 @@ export function checkAchievements(ctx: SimContext, p: PlayerState): void {
     if (!p.progression.achievements.includes(a.id) && a.check(p)) {
       p.progression.achievements.push(a.id);
       notify(ctx, p.id, 'msg.achievement', { id: a.id }, 'good');
-      ctx.events.emit('history.recorded', { kind: 'achievement', text: `${p.identity.name}: ${a.id}`, importance: 0.3 });
+      ctx.events.emit('history.recorded', { kind: 'achievement', text: 'hist.achievement', data: { name: p.identity.name, id: a.id }, importance: 0.3 });
     }
   }
 }

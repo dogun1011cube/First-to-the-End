@@ -19,7 +19,7 @@ import { updateBuildings, updateFuel } from './build/buildings';
 import { updateWeather, resetDailyWeather, seasonOf } from './world/weather';
 import { updatePassiveResearch, updateDiscoveries, registerResearchListeners } from './research/research';
 import { settlementDay } from './society/settlement';
-import { createPlayer, type CreatePlayerInput } from './actor/player';
+import { createPlayer, registerPlayerListeners, type CreatePlayerInput } from './actor/player';
 
 export const FRAME_DT = 0.05;
 const MAX_STEPS_PER_CALL = 40;
@@ -43,6 +43,7 @@ export class Simulation {
     this.ctx = createContext(state, content, { authority: opts.authority ?? true });
     registerProgressionListeners(this.ctx);
     registerResearchListeners(this.ctx);
+    registerPlayerListeners(this.ctx);
     this.registerCore();
     for (const m of MODULES) m(this);
     this.scheduler.build();
@@ -74,7 +75,7 @@ export class Simulation {
       for (const st of Object.values(ctx.state.settlements)) settlementDay(ctx, st);
     }, { name: 'settlements.daily' });
     ctx.events.on('history.recorded', (h) => {
-      ctx.state.history.push({ t: ctx.now, day: Math.floor(ctx.now / DAY), kind: h.kind, text: h.text, importance: h.importance });
+      ctx.state.history.push({ t: ctx.now, day: Math.floor(ctx.now / DAY), kind: h.kind, text: h.text, importance: h.importance, ...(h.data ? { data: h.data } : {}) });
       if (ctx.state.history.length > 500) {
         // Keep important history forever; trim trivia.
         ctx.state.history = ctx.state.history.filter((e, i, a) => e.importance >= 0.5 || i >= a.length - 400);

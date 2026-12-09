@@ -92,12 +92,37 @@ export function createPlayer(ctx: SimContext, input: CreatePlayerInput): PlayerS
   p.vitals.health = stat(ctx, p, 'max_health');
   p.vitals.stamina = stat(ctx, p, 'max_stamina');
   inv.maxWeight = stat(ctx, p, 'carry_weight') * 1.5;
-  if (bg) addItems(ctx, inv.id, bg.items.map((s) => makeStack(ctx, s.item, s.count)));
+  if (bg) {
+    addItems(ctx, inv.id, bg.items.map((s) => makeStack(ctx, s.item, s.count)));
+    for (const s of bg.items) autoHotbar(ctx, p, s.item);
+  }
   // Starting money enters the economy through the ledger so conservation checks stay exact.
   if (p.wallet > 0) mint(ctx, p.wallet, `start:${id}`);
   ctx.events.emit('player.created', { playerId: id });
   notify(ctx, id, 'msg.welcome', { name: p.identity.name }, 'good');
   return p;
+}
+
+const HOTBAR_CATEGORIES = new Set(['tool', 'weapon', 'consumable', 'placeable']);
+
+/** Put a newly obtained usable item on the first free hotbar slot (if not already there). */
+export function autoHotbar(ctx: SimContext, p: PlayerState, itemId: string): void {
+  const def = ctx.content.maps.items.get(itemId);
+  if (!def || !HOTBAR_CATEGORIES.has(def.category) || p.hotbar.includes(itemId)) return;
+  const free = p.hotbar.indexOf(null);
+  if (free >= 0) p.hotbar[free] = itemId;
+}
+
+/** Player-owned reactions to cross-system events. */
+export function registerPlayerListeners(ctx: SimContext): void {
+  ctx.events.on('item.crafted', (e) => {
+    const p = ctx.state.players[e.actor];
+    if (p) for (const o of e.outputs) autoHotbar(ctx, p, o.item);
+  }, { name: 'player.autoHotbar.craft' });
+  ctx.events.on('trade.completed', (e) => {
+    const p = ctx.state.players[e.buyer];
+    if (p) autoHotbar(ctx, p, e.item);
+  }, { name: 'player.autoHotbar.trade' });
 }
 
 export function getPlayer(ctx: SimContext, id: string): PlayerState {

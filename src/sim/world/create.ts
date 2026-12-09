@@ -6,13 +6,15 @@ import { deriveSeed, hashString } from '../../core/rng';
 import { createContext, type SimContext } from '../context';
 import type { ContentDB } from '../content/loader';
 import { GAME_VERSION } from '../content/loader';
-import { REGION_GRID, SAVE_VERSION, type GameState, type RegionState, type SiteState, type WorldSettings } from '../state';
+import { DAY, REGION_GRID, SAVE_VERSION, type GameState, type RegionState, type SiteState, type WorldSettings } from '../state';
 import { generateCells, generateHomePlanet, pickLandingCell } from './planetgen';
 import { SEA_LEVEL } from './terrain';
 import { regionCenter, terrainOf } from './site';
 import { createSettlement, findSettlementSpot } from '../society/settlement';
 
 export const SITE_SIZE = 1024;
+/** New worlds start shortly after dawn of day 1 (fraction of a day). */
+export const START_TIME = Math.round(DAY * 0.28);
 
 export function defaultSettings(overrides: Partial<WorldSettings> = {}): WorldSettings {
   return {
@@ -41,7 +43,7 @@ export interface WorldOptions {
 export function emptyState(opts: WorldOptions): GameState {
   return {
     version: SAVE_VERSION,
-    meta: { id: `w-${hashString(opts.seed).toString(36)}`, name: opts.name ?? opts.seed, seed: opts.seed, createdAt: opts.createdAt ?? new Date(0).toISOString(), time: 0, tick: 0, gameVersion: GAME_VERSION, mods: [], settings: defaultSettings(opts.settings) },
+    meta: { id: `w-${hashString(opts.seed).toString(36)}`, name: opts.name ?? opts.seed, seed: opts.seed, createdAt: opts.createdAt ?? new Date(0).toISOString(), time: START_TIME, tick: 0, gameVersion: GAME_VERSION, mods: [], settings: defaultSettings(opts.settings) },
     ids: { next: 1 },
     universe: { id: 'u0', seed: hashString(opts.seed), name: opts.name ?? opts.seed, params: {}, homeSystem: 'sys0', homePlanet: 'pl0', discoveredSystems: ['sys0'] },
     planets: {},
@@ -125,6 +127,6 @@ export function createWorld(content: ContentDB, opts: WorldOptions): GameState {
     const spot = findSettlementSpot(ctx, site, site.spawn.x, site.spawn.z, 90, 210);
     if (spot) createSettlement(ctx, site.id, spot);
   }
-  state.history.push({ t: 0, day: 0, kind: 'world', text: `World ${state.meta.name} created`, importance: 1 });
+  state.history.push({ t: state.meta.time, day: 0, kind: 'world', text: 'hist.world', data: { name: state.meta.name }, importance: 1 });
   return state;
 }

@@ -113,7 +113,7 @@ export function completeTech(ctx: SimContext, factionId: string, techId: string)
   ctx.transient.statVersion++;
   ctx.events.emit('tech.unlocked', { factionId, tech: techId });
   for (const m of f.members) notify(ctx, m, 'msg.techUnlocked', { tech: techId }, 'good');
-  ctx.events.emit('history.recorded', { kind: 'technology', text: `${f.name}: ${techId}`, importance: 0.2 + (ctx.content.tech(techId)?.era ?? 1) * 0.08 });
+  ctx.events.emit('history.recorded', { kind: 'technology', text: 'hist.tech', data: { faction: f.name, tech: techId }, importance: 0.2 + (ctx.content.tech(techId)?.era ?? 1) * 0.08 });
 }
 
 export function factionHasCapability(ctx: SimContext, factionId: string, cap: string): boolean {
