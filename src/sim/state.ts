@@ -350,7 +350,7 @@ export interface PlanetRecord {
   name: string;
   seed: number;
   /** Physical parameters snapshot (generated once, stored for stability across generator updates). */
-  physical: Record<string, number | string>;
+  physical: Record<string, number | string | boolean>;
   /** Persistent environmental deltas (terraforming, pollution, temperature offset). */
   deltas: Record<string, number>;
   sites: string[];

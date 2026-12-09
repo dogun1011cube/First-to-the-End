@@ -9,6 +9,7 @@ import { newId, notify, type SimContext } from '../context';
 import { ATTRIBUTES, type AttrId } from '../content/types';
 import type { PlayerState, Vitals } from '../state';
 import { addItems, createInventory, makeStack } from './inventory';
+import { mint } from '../economy/market';
 import { stat } from './stats';
 
 export const CREATION_POINTS = 8;
@@ -92,6 +93,8 @@ export function createPlayer(ctx: SimContext, input: CreatePlayerInput): PlayerS
   p.vitals.stamina = stat(ctx, p, 'max_stamina');
   inv.maxWeight = stat(ctx, p, 'carry_weight') * 1.5;
   if (bg) addItems(ctx, inv.id, bg.items.map((s) => makeStack(ctx, s.item, s.count)));
+  // Starting money enters the economy through the ledger so conservation checks stay exact.
+  if (p.wallet > 0) mint(ctx, p.wallet, `start:${id}`);
   ctx.events.emit('player.created', { playerId: id });
   notify(ctx, id, 'msg.welcome', { name: p.identity.name }, 'good');
   return p;
