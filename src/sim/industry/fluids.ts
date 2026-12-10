@@ -3,8 +3,11 @@
  *
  * Objects with a 'fluid' function form networks with the fluid objects they touch edge to edge.
  * Machines with an 'intake' (steam engines, lava generators) are members too and drink from the
- * network through the power system's source feeds (registered here).
- * A network holds one liquid at a time (water or lava) and spreads it over its members in
+ * network through the power system's source feeds (registered here). Pump jacks ('well') are
+ * members that bring crude oil up from an oil field under them. Machines that run liquid recipes
+ * (the oil refinery) are not members: they draw from every network they touch, so an oil line and
+ * a water line can both feed one machine without joining.
+ * A network holds one liquid at a time (water, lava or oil) and spreads it over its members in
  * proportion to their capacity, so a tank shows how full the network is. Every quarter second:
  * powered pumps draw liquid from the world around their base (their own tiles, the tiles below,
  * and either side) into the network while there is room; outlets that are open let it out into
@@ -19,8 +22,9 @@ import { cache as ctxCache, type SimContext } from '../context';
 import type { ObjectFunction } from '../content/types';
 import type { ObjectState, PlayerState } from '../state';
 import { canUseObject } from '../world/objects';
-import { LIQ_FULL, LIQ_LAVA, LIQ_WATER } from '../world/constants';
-import { networkOf, registerSinkDemand, registerSourceFeed, type PowerFn, type SourceFeed } from './power';
+import { LIQ_FULL, LIQ_LAVA, LIQ_OIL, LIQ_WATER } from '../world/constants';
+import { oilUnder } from '../world/oil';
+import { networkOf, registerFluidSupply, registerSinkDemand, registerSourceFeed, type PowerFn, type SourceFeed } from './power';
 
 export type FluidFn = Extract<ObjectFunction, { type: 'fluid' }>;
 
@@ -29,7 +33,7 @@ export interface FluidNetwork {
   members: string[];
   capacity: number;
   amount: number;
-  /** LIQ_WATER, LIQ_LAVA or 0 when empty. */
+  /** LIQ_WATER, LIQ_LAVA, LIQ_OIL or 0 when empty. */
   type: number;
 }
 
@@ -162,6 +166,18 @@ export function pumpWants(ctx: SimContext, o: ObjectState): boolean {
   return intakeAvailable(ctx, o, n.type).amount > 0;
 }
 
+/** How rich the oil field under a pump jack is (0..1). */
+export function wellRichness(ctx: SimContext, o: ObjectState): number {
+  return oilUnder(ctx, o.x, ctx.content.maps.objects.get(o.def)?.size[0] ?? 1);
+}
+
+/** Whether a pump jack has something to do: oil under it and room for oil in its network. */
+export function wellWants(ctx: SimContext, o: ObjectState): boolean {
+  const n = fluidNetworkOf(ctx, o.id);
+  if (!n || n.amount >= n.capacity || (n.type && n.type !== LIQ_OIL)) return false;
+  return wellRichness(ctx, o) > 0;
+}
+
 /** Spread a network's liquid over its members by capacity, in whole units (remainders to the first). */
 function spread(ctx: SimContext, n: FluidNetwork): void {
   const members = n.members.map((id) => ctx.state.objects[id]).filter((o): o is ObjectState => !!o);
@@ -217,6 +233,22 @@ export function updateFluids(ctx: SimContext, dt: number): void {
         }
         o.state.status = 'working';
         o.state.running = true;
+      } else if (f.role === 'well') {
+        const power = networkOf(ctx, o.id);
+        const sat = o.state.powered ? power?.satisfaction ?? 0 : 0;
+        const rich = wellRichness(ctx, o);
+        const stop = (status: string) => { o.state.status = status; o.state.running = false; };
+        if (rich <= 0) { stop('no_oil'); continue; }
+        if (n.type && n.type !== LIQ_OIL) { stop('wrong_liquid'); continue; }
+        if (n.amount >= n.capacity) { stop('full'); continue; }
+        if (sat <= 0) { stop('no_power'); continue; }
+        // Fractions carry over so a slow jack still brings up every unit it should.
+        const acc = Number(o.state.wellAcc ?? 0) + (f.rate ?? 8) * rich * sat * dt;
+        const units = Math.min(Math.floor(acc), n.capacity - n.amount);
+        o.state.wellAcc = Math.round((acc - Math.floor(acc)) * 1000) / 1000;
+        if (units > 0) { n.amount += units; n.type = LIQ_OIL; }
+        o.state.status = 'working';
+        o.state.running = true;
       }
     }
     for (const o of objs) {
@@ -263,9 +295,50 @@ export function sprinklerWaters(ctx: SimContext, x: number, y: number): boolean 
   });
 }
 
-export function liquidName(type: number): 'water' | 'lava' | 'none' {
-  return type === LIQ_WATER ? 'water' : type === LIQ_LAVA ? 'lava' : 'none';
+export function liquidName(type: number): 'water' | 'lava' | 'oil' | 'none' {
+  return type === LIQ_WATER ? 'water' : type === LIQ_LAVA ? 'lava' : type === LIQ_OIL ? 'oil' : 'none';
 }
+
+export function liquidId(name: string): number {
+  return name === 'water' ? LIQ_WATER : name === 'lava' ? LIQ_LAVA : name === 'oil' ? LIQ_OIL : 0;
+}
+
+/**
+ * The networks a machine that is not itself a member touches (one fluid object of each, to draw
+ * through). Sorted by network id so draws are deterministic.
+ */
+export function touchingNetworks(ctx: SimContext, o: ObjectState): Array<{ net: FluidNetwork; via: ObjectState }> {
+  const out = new Map<number, { net: FluidNetwork; via: ObjectState }>();
+  for (const m of fluidNeighbours(ctx, o)) {
+    const net = fluidNetworkOf(ctx, m.id);
+    if (net && !out.has(net.id)) out.set(net.id, { net, via: m });
+  }
+  return [...out.values()].sort((a, b) => a.net.id - b.net.id);
+}
+
+/** Liquid of a kind a machine can reach through the networks it touches. */
+export function machineLiquid(ctx: SimContext, o: ObjectState, liquid: string): number {
+  const type = liquidId(liquid);
+  let sum = 0;
+  for (const { net } of touchingNetworks(ctx, o)) {
+    tally(ctx, net);
+    if (net.type === type) sum += net.amount;
+  }
+  return sum;
+}
+
+const MACHINE_SUPPLY = {
+  available: machineLiquid,
+  draw(ctx: SimContext, o: ObjectState, liquid: string, amount: number): number {
+    const type = liquidId(liquid);
+    let left = amount;
+    for (const { via } of touchingNetworks(ctx, o)) {
+      if (left <= 0) break;
+      left -= drawFromNetwork(ctx, via, type, left);
+    }
+    return amount - left;
+  },
+};
 
 /**
  * A fluid object taken away spills what it held into its own tiles (open ones holding nothing or
@@ -355,9 +428,11 @@ function liquidFeed(type: number): SourceFeed {
 const WATER_FEED = liquidFeed(LIQ_WATER);
 const LAVA_FEED = liquidFeed(LIQ_LAVA);
 
-/** Pumps ask the grid for power only while they have something to pump. */
-const pumpDemand = (ctx: SimContext, o: ObjectState): boolean | undefined =>
-  fluidFn(ctx, o.def)?.role === 'pump' ? pumpWants(ctx, o) : undefined;
+/** Pumps and pump jacks ask the grid for power only while they have something to pump. */
+const pumpDemand = (ctx: SimContext, o: ObjectState): boolean | undefined => {
+  const role = fluidFn(ctx, o.def)?.role;
+  return role === 'pump' ? pumpWants(ctx, o) : role === 'well' ? wellWants(ctx, o) : undefined;
+};
 
 export function registerFluidListeners(ctx: SimContext): void {
   const dirty = (def: string) => { if (fluidFn(ctx, def)) markFluidsDirty(ctx); };
@@ -370,4 +445,5 @@ export function registerFluidListeners(ctx: SimContext): void {
   registerSinkDemand(pumpDemand);
   registerSourceFeed('steam', WATER_FEED);
   registerSourceFeed('lava', LAVA_FEED);
+  registerFluidSupply(MACHINE_SUPPLY);
 }

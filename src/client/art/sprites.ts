@@ -332,6 +332,40 @@ const OBJ: Record<string, ObjPainter> = {
     if (f > 0) { b.set(5 + (f % (W - 10)), 6, hex('#ffe080')); b.set(W - 6 - (f % 3), H - 5, hex('#ffe080')); }
     b.rect(6, 0, 4, 2, p[0]!); b.set(7, 0, f > 0 ? withAlpha(p[3]!, 180) : p[0]!);
   },
+  pumpjack(b, p, f, W, H) {
+    // A nodding donkey: an A-frame post holding a walking beam that rocks while running, the horse
+    // head on the left lifting the rod out of the wellhead, a crank and counterweight on the right.
+    b.rect(0, H - 2, W, 2, p[0]!); b.hline(1, W - 2, H - 2, shade(p[1]!, 0.7));
+    const px = Math.floor(W / 2);
+    b.line(px - 4, H - 3, px, 8, p[1]!); b.line(px + 4, H - 3, px, 8, p[1]!); b.hline(px - 2, px + 2, H - 8, p[1]!);
+    const tilt = [0, 1, 0, -1][f % 4]!;
+    b.line(3, 7 + tilt, W - 4, 7 - tilt, p[2]!); b.line(3, 8 + tilt, W - 4, 8 - tilt, p[1]!);
+    b.rect(1, 5 + tilt, 3, 6, p[2]!); b.vline(1, 5 + tilt, 10 + tilt, p[3]!);
+    b.vline(2, 11 + tilt, H - 4, p[3]!);
+    b.rect(0, H - 5, 5, 3, p[0]!); b.hline(0, 4, H - 5, p[2]!);
+    const cx = W - 5, cy = H - 6, t0 = (f / 4) * Math.PI * 2;
+    const kx = cx + Math.round(Math.cos(t0) * 3), ky = cy + Math.round(Math.sin(t0) * 3);
+    b.line(W - 4, 8 - tilt, kx, ky, p[0]!);
+    b.rect(kx - 1, ky - 1, 3, 3, p[3]!); b.set(cx, cy, p[0]!);
+    b.set(px, 8, p[3]!);
+  },
+  refinery(b, p, f, W, H) {
+    // Two distillation columns with bands, a pipe rack between them and a flare stack whose flame
+    // flickers while the plant runs.
+    b.rect(0, H - 2, W, 2, p[0]!);
+    const column = (x: number, top: number, w: number) => {
+      b.rect(x, top, w, H - 2 - top, p[1]!); b.vline(x, top, H - 3, p[2]!); b.vline(x + w - 1, top, H - 3, p[0]!);
+      b.hline(x + 1, x + w - 2, top, p[2]!);
+      for (let y = top + 3; y < H - 3; y += 4) b.hline(x, x + w - 1, y, p[0]!);
+    };
+    column(2, 3, 6); column(11, 7, 5);
+    b.hline(8, 11, 10, p[2]!); b.hline(8, 11, 14, p[2]!); b.hline(16, W - 3, 16, p[2]!);
+    b.rect(18, H - 9, W - 20, 7, p[1]!); b.hline(18, W - 3, H - 9, p[2]!);
+    for (let x = 19; x < W - 3; x += 3) b.vline(x, H - 8, H - 3, p[0]!);
+    b.vline(W - 4, 2, H - 10, p[0]!); b.vline(W - 5, 2, H - 10, p[1]!);
+    if (f > 0) flame(b, W - 4, 2, 2, f, [p[0]!, hex('#ff8a2a'), hex('#ffc040'), hex('#fff0a0')]);
+    b.set(4, H - 4, f > 0 ? p[3]! : shade(p[3]!, 0.4)); b.set(13, H - 4, f > 0 ? p[3]! : shade(p[3]!, 0.4));
+  },
   ramp(b, p, f, W, H) {
     // A belt climbing from the bottom-left corner to the top-right one over a braced frame, its
     // chevrons scrolling like a flat belt's. Drawn climbing right; mirrored for left.
@@ -463,7 +497,7 @@ const OBJ_FRAMES: Record<string, { n: number; fps: number }> = {
   // Machines animate only while running (see the object renderer); frame 0 is "off".
   generator: { n: 4, fps: 0.15 }, elamp: { n: 2, fps: 0 }, belt: { n: 4, fps: 0.1 }, inserter: { n: 5, fps: 0.16 }, battery: { n: 5, fps: 0 }, efurnace: { n: 4, fps: 0.2 }, autocrafter: { n: 4, fps: 0.25 },
   // Pipes: one frame per set of joined sides. Outlets: closed/open. Pumps and sprinklers run like machines.
-  ramp: { n: 4, fps: 0.1 }, sorter: { n: 4, fps: 0.1 }, merger: { n: 4, fps: 0.1 }, steamengine: { n: 4, fps: 0.18 }, lavagen: { n: 4, fps: 0.3 },
+  ramp: { n: 4, fps: 0.1 }, sorter: { n: 4, fps: 0.1 }, merger: { n: 4, fps: 0.1 }, steamengine: { n: 4, fps: 0.18 }, lavagen: { n: 4, fps: 0.3 }, pumpjack: { n: 4, fps: 0.22 }, refinery: { n: 4, fps: 0.2 },
   pipe: { n: 16, fps: 0 }, pump: { n: 3, fps: 0.15 }, outlet: { n: 2, fps: 0 }, sprinkler: { n: 3, fps: 0.2 },
 };
 

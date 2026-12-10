@@ -4080,5 +4080,168 @@
     "mechanics"
    ]
   }
+ },
+ {
+  "id": "pump_jack",
+  "category": "power",
+  "inputs": [
+   {
+    "item": "steel_ingot",
+    "count": 6
+   },
+   {
+    "item": "gear",
+    "count": 4
+   },
+   {
+    "item": "pipe",
+    "count": 4
+   },
+   {
+    "item": "wire",
+    "count": 4
+   }
+  ],
+  "outputs": [
+   {
+    "item": "pump_jack",
+    "count": 1
+   }
+  ],
+  "time": 10,
+  "xp": 10,
+  "station": "anvil",
+  "requires": {
+   "techs": [
+    "petrochemistry"
+   ]
+  }
+ },
+ {
+  "id": "oil_refinery",
+  "category": "power",
+  "inputs": [
+   {
+    "item": "steel_ingot",
+    "count": 10
+   },
+   {
+    "item": "pipe",
+    "count": 8
+   },
+   {
+    "item": "circuit",
+    "count": 2
+   },
+   {
+    "item": "glass",
+    "count": 4
+   }
+  ],
+  "outputs": [
+   {
+    "item": "oil_refinery",
+    "count": 1
+   }
+  ],
+  "time": 14,
+  "xp": 14,
+  "station": "anvil",
+  "requires": {
+   "techs": [
+    "petrochemistry"
+   ]
+  }
+ },
+ {
+  "id": "refine_plastic",
+  "category": "chemistry",
+  "inputs": [],
+  "outputs": [
+   {
+    "item": "plastic",
+    "count": 4
+   }
+  ],
+  "time": 8,
+  "xp": 4,
+  "station": "oil_refinery",
+  "industrial": true,
+  "fluids": [
+   {
+    "liquid": "oil",
+    "amount": 120
+   },
+   {
+    "liquid": "water",
+    "amount": 60
+   }
+  ],
+  "requires": {
+   "techs": [
+    "petrochemistry"
+   ]
+  }
+ },
+ {
+  "id": "refine_solid_fuel",
+  "category": "chemistry",
+  "inputs": [],
+  "outputs": [
+   {
+    "item": "solid_fuel",
+    "count": 3
+   }
+  ],
+  "time": 6,
+  "xp": 3,
+  "station": "oil_refinery",
+  "industrial": true,
+  "fluids": [
+   {
+    "liquid": "oil",
+    "amount": 100
+   },
+   {
+    "liquid": "water",
+    "amount": 40
+   }
+  ],
+  "requires": {
+   "techs": [
+    "petrochemistry"
+   ]
+  }
+ },
+ {
+  "id": "barrel_crude_oil",
+  "category": "chemistry",
+  "inputs": [
+   {
+    "item": "iron_ingot",
+    "count": 1
+   }
+  ],
+  "outputs": [
+   {
+    "item": "crude_oil",
+    "count": 1
+   }
+  ],
+  "time": 4,
+  "xp": 2,
+  "station": "oil_refinery",
+  "industrial": true,
+  "fluids": [
+   {
+    "liquid": "oil",
+    "amount": 200
+   }
+  ],
+  "requires": {
+   "techs": [
+    "petrochemistry"
+   ]
+  }
  }
 ]

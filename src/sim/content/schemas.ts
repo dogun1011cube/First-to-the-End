@@ -65,6 +65,7 @@ export const CONTENT_SCHEMAS: Record<ContentKind, Schema> = {
     time: S.num({ min: 0 }), station: S.opt(S.str()), energy: S.opt(S.num({ min: 0 })),
     requires: S.opt(S.obj({ skills: S.opt(S.arr(ID)), techs: S.opt(S.arr(ID)), level: S.opt(S.int()) })),
     xp: S.opt(S.num()), hidden: S.bool(true), industrial: S.bool(true),
+    fluids: S.opt(S.arr(S.obj({ liquid: S.str({ enum: ['water', 'lava', 'oil'] }), amount: S.int({ min: 1 }) }))),
   }),
   tiles: S.obj({
     id: ID, name: S.text(), kind: S.str({ enum: ['solid', 'platform', 'climb', 'trunk', 'leaves', 'plant', 'crop', 'sapling', 'decor'] }),

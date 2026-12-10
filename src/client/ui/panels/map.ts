@@ -10,7 +10,8 @@ import { Panel, type UiHost } from './base';
 import { h, clear } from '../dom';
 import { button } from '../widgets';
 import { t } from '../../i18n';
-import { CHUNK, CHUNK_ROWS, WORLD_HEIGHT, LIQ_LAVA } from '../../../sim/world/constants';
+import { CHUNK, CHUNK_ROWS, WORLD_HEIGHT, LIQ_LAVA, LIQ_OIL } from '../../../sim/world/constants';
+import { oilFields } from '../../../sim/world/oil';
 import { isExplored } from '../../../sim/world/explore';
 import type { Chunk } from '../../../sim/world/chunks';
 
@@ -128,7 +129,7 @@ export class MapPanel extends Panel {
         const fg = chunk.fg[k]!, bg = chunk.bg[k]!, lq = chunk.liq[k]!;
         let r = 0, gg = 0, b = 0;
         if (fg && art) { const col = art.tileRGB[fg]!; r = col[0]; gg = col[1]; b = col[2]; }
-        else if (lq) { if (chunk.liqType[k] === LIQ_LAVA) { r = 255; gg = 110; b = 30; } else { r = 50; gg = 100; b = 210; } }
+        else if (lq) { const lt = chunk.liqType[k]; if (lt === LIQ_LAVA) { r = 255; gg = 110; b = 30; } else if (lt === LIQ_OIL) { r = 40; gg = 32; b = 26; } else { r = 50; gg = 100; b = 210; } }
         else if (bg && art) { const col = art.wallRGB[bg]!; r = col[0] * 0.5; gg = col[1] * 0.5; b = col[2] * 0.5; }
         else if (y < surf + 2) { const f = Math.max(0, Math.min(1, y / Math.max(1, surf))); r = 90 + 60 * f; gg = 140 + 50 * f; b = 210 + 20 * f; }
         else { r = 20; gg = 17; b = 26; }
@@ -183,6 +184,15 @@ export class MapPanel extends Panel {
       g.fillStyle = '#000'; g.fillText(label, px + r + 4, py + 5);
       g.fillStyle = '#fff'; g.fillText(label, px + r + 3, py + 4);
     };
+    // Oil fields under explored ground: a dark band along the surface and a label at the middle.
+    for (const f of oilFields(ctx)) {
+      const sy = sim.world.surfaceY(f.x);
+      if (!isExplored(ctx, Math.floor(f.x / CHUNK), Math.floor(sy / CHUNK))) continue;
+      const px = (near(f.x - f.half) - x0) * s, py = (sy - y0) * s;
+      g.fillStyle = 'rgba(20, 14, 10, 0.85)';
+      g.fillRect(Math.floor(px), Math.floor(py) + 2, Math.max(2, Math.ceil((f.half * 2 + 1) * s)), Math.max(3, Math.ceil(2 * s)));
+      mark(f.x, sy + 3, '#8a6a3a', t('map.oil', { p: Math.round(f.peak * 100) }), 2.5);
+    }
     const spawn = sim.state.world.spawn;
     mark(spawn.x, spawn.y - 1, '#ffd060', t('map.spawn'), 3.5);
     const p = this.player;

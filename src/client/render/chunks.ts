@@ -8,7 +8,7 @@
 import Phaser from 'phaser';
 import type { WorldRuntime } from '../../sim/world/runtime';
 import type { Chunk } from '../../sim/world/chunks';
-import { CHUNK, CHUNK_ROWS, CHUNK_SHIFT, LIQ_LAVA, META_VAR_MASK } from '../../sim/world/constants';
+import { CHUNK, CHUNK_ROWS, CHUNK_SHIFT, LIQ_LAVA, LIQ_OIL, META_VAR_MASK } from '../../sim/world/constants';
 import { K_SOLID, K_PLATFORM, K_TRUNK, K_LEAVES, K_CROP, K_SAPLING, K_CLIMB } from '../../sim/content/tiles';
 import { TS, MASKS, VARIANTS, M_TOP, M_RIGHT, M_BOTTOM, M_LEFT } from '../art/tileart';
 import type { ArtLibrary, RawAtlas } from './art';
@@ -197,7 +197,7 @@ export class ChunkRenderer {
           const type = chunk.liqType[i]!;
           const aboveSame = tiles.liq(x, y - 1) > 0 && tiles.liqType(x, y - 1) === type;
           const hgt = aboveSame ? TS : Math.max(1, Math.round((a / 255) * TS));
-          drawLiquid(px, lx * TS, ly * TS, hgt, type === LIQ_LAVA, !aboveSame, h);
+          drawLiquid(px, lx * TS, ly * TS, hgt, type, !aboveSame, h);
         }
       }
     }
@@ -242,13 +242,16 @@ function blend(d: number, s: number, a: number): number {
 const pack = (r: number, g: number, b: number, a: number) => ((a << 24) | (b << 16) | (g << 8) | r) >>> 0;
 const WATER = pack(38, 110, 214, 150), WATER_TOP = pack(150, 200, 255, 190), WATER_DEEP = pack(28, 86, 186, 165);
 const LAVA = pack(236, 92, 18, 245), LAVA_TOP = pack(255, 210, 90, 255), LAVA_HOT = pack(255, 150, 40, 250);
+const OIL = pack(30, 24, 20, 235), OIL_TOP = pack(120, 96, 70, 245), OIL_SHEEN = pack(70, 58, 84, 235);
 
-function drawLiquid(dst: Uint32Array, dx: number, dy: number, h: number, lava: boolean, surface: boolean, hash: number): void {
+function drawLiquid(dst: Uint32Array, dx: number, dy: number, h: number, type: number, surface: boolean, hash: number): void {
+  const lava = type === LIQ_LAVA, oil = type === LIQ_OIL;
   for (let y = TS - h; y < TS; y++) {
     for (let x = 0; x < TS; x++) {
       let c: number;
-      if (surface && y === TS - h) c = lava ? LAVA_TOP : WATER_TOP;
+      if (surface && y === TS - h) c = lava ? LAVA_TOP : oil ? OIL_TOP : WATER_TOP;
       else if (lava) c = ((x + y + hash) & 7) === 0 ? LAVA_HOT : LAVA;
+      else if (oil) c = ((x * 5 + y * 3 + hash) & 15) === 0 ? OIL_SHEEN : OIL;
       else c = ((x * 3 + y * 5 + hash) & 15) === 0 ? WATER_DEEP : WATER;
       const di = (dy + y) * CPX + dx + x;
       const a = c >>> 24;

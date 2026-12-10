@@ -167,6 +167,13 @@ export interface RecipeDef {
   hidden?: boolean;
   /** Industrial (machine-only) recipe. */
   industrial?: boolean;
+  /** Liquids a machine draws from the pipe networks it touches, per batch (machine recipes only). */
+  fluids?: FluidInputDef[];
+}
+
+export interface FluidInputDef {
+  liquid: 'water' | 'lava' | 'oil';
+  amount: number;
 }
 
 /** Pixel-art recipe for procedurally generated textures (see src/client/art). */
@@ -278,7 +285,7 @@ export type ObjectFunction =
    * units (255 = one full tile); pumps draw and outlets release up to `rate` units/s; sprinklers
    * use `rate` units/s of water to water crops within `radius`.
    */
-  | { type: 'fluid'; role: 'pipe' | 'pump' | 'tank' | 'outlet' | 'sprinkler' | 'intake'; capacity: number; rate?: number; radius?: number; /** intake: joules a unit of liquid gives a machine */ joulesPerUnit?: number };
+  | { type: 'fluid'; role: 'pipe' | 'pump' | 'tank' | 'outlet' | 'sprinkler' | 'intake' | 'well'; capacity: number; /** units a second (a well's at richness 1) */ rate?: number; radius?: number; /** intake: joules a unit of liquid gives a machine */ joulesPerUnit?: number };
 
 export interface ObjectDef {
   id: string;

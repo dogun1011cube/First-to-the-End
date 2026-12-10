@@ -4441,5 +4441,75 @@
   "art": {
    "shape": "object"
   }
+ },
+ {
+  "id": "pump_jack",
+  "name": {
+   "en": "Pump Jack",
+   "ko": "유정 펌프"
+  },
+  "desc": {
+   "en": "Place over an oil field, touching a pipe. The machine panel shows how rich the field is.",
+   "ko": "유전 위에, 파이프에 닿게 설치합니다. 기계 창에 유전이 얼마나 풍부한지 나옵니다."
+  },
+  "category": "placeable",
+  "material": "iron",
+  "stackSize": 5,
+  "weight": 30,
+  "volume": 20,
+  "value": 120,
+  "color": "#c8a040",
+  "place": {
+   "object": "pump_jack"
+  },
+  "art": {
+   "shape": "object"
+  }
+ },
+ {
+  "id": "oil_refinery",
+  "name": {
+   "en": "Oil Refinery",
+   "ko": "정유 공장"
+  },
+  "desc": {
+   "en": "Runs oil recipes with piped crude oil and cooling water. Touch an oil line and a water line, kept apart.",
+   "ko": "관으로 받은 원유와 냉각수로 정유 제작법을 돌립니다. 원유 관과 물 관을 서로 닿지 않게 각각 붙입니다."
+  },
+  "category": "placeable",
+  "material": "iron",
+  "stackSize": 5,
+  "weight": 60,
+  "volume": 20,
+  "value": 260,
+  "color": "#56606c",
+  "place": {
+   "object": "oil_refinery"
+  },
+  "art": {
+   "shape": "object"
+  }
+ },
+ {
+  "id": "solid_fuel",
+  "name": {
+   "en": "Solid Fuel",
+   "ko": "고체 연료"
+  },
+  "desc": {
+   "en": "Refined from crude oil. Burns twice as long as coal.",
+   "ko": "원유를 정제해 만듭니다. 석탄보다 두 배 오래 탑니다."
+  },
+  "category": "fuel",
+  "material": "oil",
+  "stackSize": 50,
+  "weight": 1,
+  "volume": 1,
+  "value": 12,
+  "color": "#3a3230",
+  "icon": "▪",
+  "fuel": {
+   "energy": 48
+  }
  }
 ]

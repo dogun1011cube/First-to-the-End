@@ -1,19 +1,30 @@
 /**
- * Cellular liquid simulation (water and lava) with an active-cell set.
+ * Cellular liquid simulation (water, lava and crude oil) with an active-cell set.
  *
  * Each liquid cell holds 0..255. A step lets liquid fall into the cell below, then equalize with
  * its left/right neighbours; cells that did not change go to sleep, and any terrain change wakes
- * the touched cell and its neighbours. Lava flows slower. Water meeting lava turns the lava into
- * obsidian (or stone for thin lava), cooling the water to steam. Thin films evaporate so flows
+ * the touched cell and its neighbours. Lava flows slowest, oil at half speed. Water meeting lava
+ * turns the lava into obsidian (or stone for thin lava), cooling the water to steam; oil meeting
+ * lava burns away. Oil floats on water (water above oil trades places with it) and the two do not
+ * mix sideways. Thin films evaporate so flows
  * settle instead of creeping forever. Work per step is bounded; leftovers carry to the next step.
  */
 import type { SimContext } from '../context';
-import { LIQ_FULL, LIQ_LAVA, LIQ_WATER, WORLD_HEIGHT } from './constants';
+import { LIQ_FULL, LIQ_LAVA, LIQ_OIL, LIQ_WATER, WORLD_HEIGHT } from './constants';
 import type { Chunk } from './chunks';
 import { CHUNK, CHUNK_SHIFT } from './constants';
 
 const MIN_FLOW = 2;
 const EVAPORATE = 3;
+
+/**
+ * What happens when a liquid meets another kind: lava with water or oil reacts; water over oil
+ * sinks below it ('sink'); oil over water floats, and side by side they hold each other ('hold').
+ */
+function mixing(type: number, other: number): 'react' | 'sink' | 'hold' {
+  if (type === LIQ_LAVA || other === LIQ_LAVA) return 'react';
+  return type === LIQ_WATER && other === LIQ_OIL ? 'sink' : 'hold';
+}
 
 export class LiquidSim {
   private active = new Set<number>();
@@ -90,7 +101,7 @@ export class LiquidSim {
       const a = T.liq(x, y);
       if (a === 0) continue;
       const type = T.liqType(x, y);
-      if (type === LIQ_LAVA && this.step % 4 !== 0) {
+      if ((type === LIQ_LAVA && this.step % 4 !== 0) || (type === LIQ_OIL && this.step % 2 !== 0)) {
         this.active.add(k);
         continue;
       }
@@ -100,11 +111,20 @@ export class LiquidSim {
       // Fall
       if (y + 1 < WORLD_HEIGHT && reg.liquidOk[T.fg(x, y + 1)]) {
         const bt = T.liqType(x, y + 1), ba = T.liq(x, y + 1);
-        if (ba > 0 && bt !== type) {
+        const meet = ba > 0 && bt !== type ? mixing(type, bt) : null;
+        if (meet === 'react') {
           this.react(x, y, type, x, y + 1, bt);
           continue;
         }
-        if (ba < LIQ_FULL) {
+        if (meet === 'sink') {
+          // Water above oil: they trade places (the oil rises).
+          T.setLiquidRaw(x, y + 1, a, type);
+          T.setLiquidRaw(x, y, ba, bt);
+          this.wakeAround(x, y);
+          this.wakeAround(x, y + 1);
+          continue;
+        }
+        if (!meet && ba < LIQ_FULL) {
           const flow = Math.min(amount, LIQ_FULL - ba);
           T.setLiquidRaw(x, y + 1, ba + flow, type);
           amount -= flow;
@@ -118,16 +138,19 @@ export class LiquidSim {
         const r = reg.liquidOk[T.fg(x + 1, y)] ? 1 : 0;
         let la = l ? T.liq(x - 1, y) : 0, ra = r ? T.liq(x + 1, y) : 0;
         const lt = l ? T.liqType(x - 1, y) : 0, rt = r ? T.liqType(x + 1, y) : 0;
-        if (l && la > 0 && lt !== type) {
+        const ml = l && la > 0 && lt !== type ? mixing(type, lt) : null;
+        const mr = r && ra > 0 && rt !== type ? mixing(type, rt) : null;
+        if (ml === 'react') {
           this.react(x, y, type, x - 1, y, lt);
           continue;
         }
-        if (r && ra > 0 && rt !== type) {
+        if (mr === 'react') {
           this.react(x, y, type, x + 1, y, rt);
           continue;
         }
-        const useL = l && la + MIN_FLOW < amount;
-        const useR = r && ra + MIN_FLOW < amount;
+        // Liquids that do not mix (oil and water) hold each other back sideways.
+        const useL = l && !ml && la + MIN_FLOW < amount;
+        const useR = r && !mr && ra + MIN_FLOW < amount;
         if (useL || useR) {
           const n = 1 + (useL ? 1 : 0) + (useR ? 1 : 0);
           const total = amount + (useL ? la : 0) + (useR ? ra : 0);
@@ -165,11 +188,16 @@ export class LiquidSim {
     this.lastWork = work;
   }
 
-  /** Water meets lava. */
+  /** Lava meets water (the lava sets into stone) or oil (the oil burns away). */
   private react(x: number, y: number, type: number, ox: number, oy: number, otype: number): void {
     const T = this.ctx.world.tiles;
     const [lx, ly, wx, wy] = type === LIQ_LAVA ? [x, y, ox, oy] : [ox, oy, x, y];
-    void otype;
+    if (type === LIQ_OIL || otype === LIQ_OIL) {
+      T.setLiquidRaw(wx, wy, 0, 0);
+      this.ctx.events.emit('liquid.reacted', { x: wx, y: wy, result: 'burnt' });
+      this.wakeAround(wx, wy);
+      return;
+    }
     const lava = T.liq(lx, ly);
     const solid = lava >= 96 ? this.obsidian : this.stone;
     T.setLiquidRaw(lx, ly, 0, 0);

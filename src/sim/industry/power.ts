@@ -269,12 +269,33 @@ export function crafterRecipes(ctx: SimContext, def: string): RecipeDef[] {
   return ctx.content.list('recipes').filter((r) => (r.station ? f.tags.includes(r.station) : f.tags.includes('hand')) && !r.hidden);
 }
 
-type CrafterStatus = 'idle' | 'working' | 'no_inputs' | 'output_full' | 'no_power';
+type CrafterStatus = 'idle' | 'working' | 'no_inputs' | 'no_fluid' | 'output_full' | 'no_power';
+
+/**
+ * Liquids for machine recipes, from the pipe networks a machine touches. Registered by the liquid
+ * module so this one need not import it.
+ */
+export interface FluidSupply {
+  available(ctx: SimContext, o: ObjectState, liquid: string): number;
+  draw(ctx: SimContext, o: ObjectState, liquid: string, amount: number): number;
+}
+let FLUIDS: FluidSupply | null = null;
+
+export function registerFluidSupply(supply: FluidSupply): void {
+  FLUIDS = supply;
+}
+
+/** Whether every liquid a recipe needs is in the networks the machine touches. */
+function fluidsReady(ctx: SimContext, o: ObjectState, r: RecipeDef): boolean {
+  for (const f of r.fluids ?? []) if (!FLUIDS || FLUIDS.available(ctx, o, f.liquid) < f.amount) return false;
+  return true;
+}
 
 /** Whether a crafter could make progress right now (ignoring power). */
 function crafterReady(ctx: SimContext, o: ObjectState, r: RecipeDef): CrafterStatus {
   const invs = sources(ctx, o);
   for (const i of r.inputs) if (available(ctx, invs, i.item) < i.count) return 'no_inputs';
+  if (!fluidsReady(ctx, o, r)) return 'no_fluid';
   const outs = outputTargets(ctx, o);
   for (const out of r.outputs) if (!outs.some((id) => capacityFor(ctx, getInventory(ctx, id), out.item) >= out.count)) return 'output_full';
   return 'working';
@@ -284,8 +305,9 @@ function outputTargets(ctx: SimContext, o: ObjectState): string[] {
   return [...touchingStorage(ctx, o).map((s) => s.inventoryId!), ...(o.inventoryId ? [o.inventoryId] : [])];
 }
 
-/** Finish one batch: take inputs, place outputs. Atomic. */
+/** Finish one batch: take inputs (items and liquids), place outputs. Atomic. */
 function completeBatch(ctx: SimContext, o: ObjectState, r: RecipeDef): boolean {
+  if (!fluidsReady(ctx, o, r)) return false;
   const tx = new Transaction(ctx);
   const invs = sources(ctx, o);
   for (const i of r.inputs) if (!planTake(ctx, tx, invs, i.item, i.count)) return false;
@@ -296,6 +318,8 @@ function completeBatch(ctx: SimContext, o: ObjectState, r: RecipeDef): boolean {
     tx.addItem(target, out.item, out.count);
   }
   if (!tx.commit().ok) return false;
+  // Checked just above in the same step, so the networks still hold this much.
+  for (const f of r.fluids ?? []) FLUIDS!.draw(ctx, o, f.liquid, f.amount);
   ctx.events.emit('item.crafted', { actor: o.id, recipe: r.id, outputs: r.outputs.map((s) => ({ item: s.item, count: s.count })), quality: 1, station: r.station });
   return true;
 }

@@ -19,7 +19,7 @@ import { FUEL_JOULES, crafterFn, crafterRecipes, networkOf, powerFn } from '../.
 import { recipeLock } from '../../../sim/actor/crafting';
 import { inserterFn, inserterSource, dirOf, sorterFn } from '../../../sim/industry/logistics';
 import { canUseObject } from '../../../sim/world/objects';
-import { fluidFn, fluidNetworkOf, liquidName } from '../../../sim/industry/fluids';
+import { fluidFn, fluidNetworkOf, liquidName, machineLiquid, wellRichness } from '../../../sim/industry/fluids';
 import { LIQ_FULL } from '../../../sim/world/constants';
 
 export function isMachine(session: Session, o: ObjectState | undefined): boolean {
@@ -144,6 +144,7 @@ export function machineSection(session: Session, o: ObjectState, act: MachineAct
       const kind = liquidName(n?.type ?? 0);
       fill.style.width = `${Math.min(100, (amount / cap) * 100).toFixed(1)}%`;
       fill.classList.toggle('lava', kind === 'lava');
+      fill.classList.toggle('oil', kind === 'oil');
       txt.textContent = amount > 0
         ? t('fluid.contents', { liquid: t(`fluid.${kind}`), n: tiles(amount), max: tiles(cap) })
         : t('fluid.empty', { max: tiles(cap) });
@@ -157,6 +158,18 @@ export function machineSection(session: Session, o: ObjectState, act: MachineAct
         status.classList.toggle('bad', s !== 'working');
       });
       el.append(status, h('div.hint', null, t('fluid.pumpHint', { n: tiles(fl.rate ?? LIQ_FULL) })));
+    } else if (fl.role === 'well') {
+      const rich = wellRichness(ctx, o);
+      const field = h('div', null, rich > 0
+        ? t('fluid.field', { p: Math.round(rich * 100), n: fmt(Math.round((fl.rate ?? 8) * rich * 10) / 10) })
+        : t('fluid.noField'));
+      field.classList.toggle('bad', rich <= 0);
+      live.push(() => {
+        const s = String(o.state.status ?? 'idle');
+        status.textContent = hasKey(`fluid.status.${s}`) ? t(`fluid.status.${s}`) : s;
+        status.classList.toggle('bad', s !== 'working');
+      });
+      el.append(field, status, h('div.hint', null, t('fluid.wellHint')));
     } else if (fl.role === 'outlet' || fl.role === 'sprinkler') {
       const open = !o.state.closed;
       el.appendChild(h('div.machine-pick', null,
@@ -201,10 +214,14 @@ export function machineSection(session: Session, o: ObjectState, act: MachineAct
 
   if (cr && p) {
     const options = crafterRecipes(ctx, o.def).filter((r) => !recipeLock(ctx, p, r) || recipeLock(ctx, p, r) === 'industrial_only');
+    const tiles = (u: number) => fmt(Math.round((u / LIQ_FULL) * 100) / 100);
     const label = (id: string) => {
       const r = ctx.content.maps.recipes.get(id)!;
       const out = r.outputs[0]!;
-      const ins = r.inputs.map((i) => `${itemName(session.content, i.item)} ${i.count}`).join(' + ');
+      const ins = [
+        ...r.inputs.map((i) => `${itemName(session.content, i.item)} ${i.count}`),
+        ...(r.fluids ?? []).map((f) => t('fluid.amount', { liquid: t(`fluid.${f.liquid}`), n: tiles(f.amount) })),
+      ].join(' + ');
       return `${itemName(session.content, out.item)}${out.count > 1 ? ` ×${out.count}` : ''} ← ${ins}`;
     };
     const sel = h('select.machine-recipe', { 'aria-label': t('machine.recipe') }) as HTMLSelectElement;
@@ -217,6 +234,7 @@ export function machineSection(session: Session, o: ObjectState, act: MachineAct
     if (r) {
       el.appendChild(h('div.machine-io', null,
         ...r.inputs.map((i) => h('span.chip-item', null, h('img.icon', { src: iconUrl(i.item), alt: '' }), `${i.count}`)),
+        ...(r.fluids ?? []).map((f) => h(`span.chip-item.chip-liquid.${f.liquid}`, null, h('span.liquid-dot'), t('fluid.amount', { liquid: t(`fluid.${f.liquid}`), n: tiles(f.amount) }))),
         h('span.dim', null, '→'),
         ...r.outputs.map((i) => h('span.chip-item', null, h('img.icon', { src: iconUrl(i.item), alt: '' }), `${i.count}`)),
       ));
@@ -230,7 +248,18 @@ export function machineSection(session: Session, o: ObjectState, act: MachineAct
         txt.textContent = hasKey(`machine.status.${status}`) ? t(`machine.status.${status}`) : status;
       });
     }
-    el.appendChild(h('div.hint', null, t('machine.crafterHint')));
+    // Machines that run liquid recipes: what the pipes they touch hold.
+    if (crafterRecipes(ctx, o.def).some((x) => x.fluids?.length)) {
+      const reach = h('div.dim');
+      el.appendChild(reach);
+      live.push(() => {
+        const have = (['oil', 'water', 'lava'] as const).map((k) => [k, machineLiquid(ctx, o, k)] as const).filter(([, n]) => n > 0);
+        reach.textContent = have.length
+          ? t('fluid.reach', { list: have.map(([k, n]) => t('fluid.amount', { liquid: t(`fluid.${k}`), n: tiles(n) })).join(' · ') })
+          : t('fluid.reachNone');
+      });
+      el.appendChild(h('div.hint', null, t('fluid.refineryHint')));
+    } else el.appendChild(h('div.hint', null, t('machine.crafterHint')));
   }
   const refresh = () => { for (const fn of live) fn(); };
   refresh();

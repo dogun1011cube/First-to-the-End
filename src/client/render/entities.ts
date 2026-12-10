@@ -23,7 +23,7 @@ import { canPlaceTileAt } from '../../sim/world/terrain';
 import { inReach, tillError } from '../../sim/actor/use';
 import { powerLinks } from '../../sim/industry/power';
 import { fluidFn, fluidNetworkOf } from '../../sim/industry/fluids';
-import { LIQ_LAVA } from '../../sim/world/constants';
+import { LIQ_LAVA, LIQ_OIL } from '../../sim/world/constants';
 import { beltAt } from '../../sim/world/belts';
 import { wrapDx } from '../../sim/world/constants';
 import type { NpcState, SettlementState } from '../../sim/settlement/state';
@@ -499,7 +499,7 @@ export class EntityRenderer {
   private drawFluid(ctx: SimContext, o: ObjectState, role: string, x: number, size: [number, number]): void {
     const liq = Number(o.state.liq ?? 0);
     if (liq <= 0 && role !== 'tank') return;
-    const color = Number(o.state.liqType) === LIQ_LAVA ? 0xff7a28 : 0x3a8ae8;
+    const color = liquidColor(Number(o.state.liqType));
     const g = this.fluidMarks;
     const left = x * TS, bottom = (o.y + 1) * TS;
     if (role === 'pipe') {
@@ -518,7 +518,7 @@ export class EntityRenderer {
       const wx = left + 5, ww = size[0] * TS - 10, wTop = bottom - size[1] * TS + 5, wh = size[1] * TS - 11;
       const fh = Math.round(wh * frac);
       if (fh > 0) {
-        g.fillStyle(Number(n?.type) === LIQ_LAVA ? 0xff7a28 : 0x3a8ae8, 0.9).fillRect(wx, wTop + wh - fh, ww, fh);
+        g.fillStyle(liquidColor(Number(n?.type)), 0.9).fillRect(wx, wTop + wh - fh, ww, fh);
         g.fillStyle(0xffffff, 0.35).fillRect(wx, wTop + wh - fh, ww, 1);
       }
     }
@@ -654,4 +654,9 @@ export class EntityRenderer {
   playerSprite(id: string): Phaser.GameObjects.Sprite | null {
     return this.players.get(id)?.body ?? null;
   }
+}
+
+/** Fill colour of a liquid in tanks and pipes. */
+function liquidColor(type: number): number {
+  return type === LIQ_LAVA ? 0xff7a28 : type === LIQ_OIL ? 0x5a4630 : 0x3a8ae8;
 }

@@ -26,7 +26,7 @@ export const BEDROCK_TOP = WORLD_HEIGHT - 10;
 
 /** Liquids: amount is 0..255 per tile (255 = full). */
 export const LIQ_FULL = 255;
-export const LIQ_NONE = 0, LIQ_WATER = 1, LIQ_LAVA = 2;
+export const LIQ_NONE = 0, LIQ_WATER = 1, LIQ_LAVA = 2, LIQ_OIL = 3;
 
 /** Per-tile meta bits. */
 export const META_PLACED = 0x80; // placed by a player (subject to structural support)

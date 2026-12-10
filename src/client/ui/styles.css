@@ -333,6 +333,10 @@ details.advanced summary { cursor: pointer; color: var(--dim); }
 .machine .progress-fill.battery { background: linear-gradient(90deg, #3a9a5a, #70e090); }
 .machine .progress-fill.fluid { background: linear-gradient(90deg, #2a6ac0, #5ab0f0); }
 .machine .progress-fill.fluid.lava { background: linear-gradient(90deg, #c04a18, #ff9a3a); }
+.machine .progress-fill.fluid.oil { background: linear-gradient(90deg, #2a2018, #6a5236); }
+.chip-liquid .liquid-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; background: #3a8ae8; }
+.chip-liquid.oil .liquid-dot { background: #6a5236; box-shadow: 0 0 0 1px #a08060; }
+.chip-liquid.lava .liquid-dot { background: #ff7a28; }
 .machine-status { font-size: 12px; color: var(--good, #8fd08f); }
 .machine-status.bad { color: var(--warn, #e0b050); }
 .machine-pick .btn.small { margin-left: auto; }

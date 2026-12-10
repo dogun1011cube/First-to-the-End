@@ -225,6 +225,8 @@ function crossValidate(db: ContentDB): string[] {
     for (const s of [...r.inputs, ...r.outputs, ...(r.byproducts ?? [])]) if (!hasItem(s.item)) e.push(`recipe ${r.id}: unknown item ${s.item}`);
     for (const s of r.requires?.skills ?? []) if (!db.maps.skills.has(s)) e.push(`recipe ${r.id}: unknown skill ${s}`);
     for (const t of r.requires?.techs ?? []) if (!db.maps.techs.has(t)) e.push(`recipe ${r.id}: unknown tech ${t}`);
+    // Liquids come only from pipes, so a recipe that needs them is for machines alone.
+    if (r.fluids?.length && !r.industrial) e.push(`recipe ${r.id}: liquid inputs need "industrial": true`);
   }
   for (const t of db.maps.tiles.values()) {
     if (t.material && !db.maps.materials.has(t.material)) e.push(`tile ${t.id}: unknown material ${t.material}`);
