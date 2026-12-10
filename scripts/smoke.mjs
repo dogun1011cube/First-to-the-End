@@ -3,7 +3,8 @@
  * build); starts `vite preview` unless SMOKE_URL points at a running server. Plays the real game
  * through its UI: title over the live demo world → new world → character creation → walk, mine,
  * craft a workbench and place it, open every panel, fight a creature, trade at the trader camp
- * (sell logs, buy a torch), smelt iron in a generator-powered electric furnace, save and quit to the title,
+ * (sell logs, buy a torch), smelt iron in a generator-powered electric furnace,
+ * carry the ingots away with a filtered inserter and a belt, save and quit to the title,
  * continue, check the world came back, and look at the night. Fails on any step error or uncaught
  * console error. Screenshots go to SMOKE_OUT (default smoke-output/); SMOKE_DPR sets their scale.
  */
@@ -272,6 +273,42 @@ try {
     if ((await ingots()) < 1) throw new Error(`no ingot smelted (furnace ${st.fur.status}, powered ${st.fur.powered})`);
     await page.keyboard.press('Escape');
     await page.waitForTimeout(200);
+  });
+
+  await step('carry ingots away with an inserter and a belt', async () => {
+    // furnace chest (dx 6–7) → inserter (8, filtered to ingots) → belts (9–10) → chest (11–12); a pole links the inserter.
+    const ids = await page.evaluate(() => {
+      const d = window.__ftte.debug, s = window.__ftte.scene.session;
+      s.player.location.facing = 1;
+      const ins = d.place('inserter', 8), b1 = d.place('conveyor_belt', 9), b2 = d.place('conveyor_belt', 10), chest = d.place('chest', 11), pole = d.place('power_pole', 13);
+      return ins && b1 && b2 && chest && pole ? { ins, chest } : null;
+    });
+    if (!ids) throw new Error('could not place the logistics line');
+    const ins = await page.evaluate((id) => { const o = window.__ftte.scene.session.sim.state.objects[id]; return { x: o.x, y: o.y }; }, ids.ins);
+    const home = await player();
+    await page.evaluate((o) => window.__ftte.debug.teleport(o.x - 1, o.y + 1), ins);
+    await page.waitForTimeout(300);
+    const pos = await tileScreen(ins.x, ins.y);
+    await page.mouse.click(pos.x, pos.y, { button: 'right' });
+    await page.waitForSelector('.panel-machine.open .machine-filter', { timeout: 3000 });
+    // Wait for an ingot to show up in the source chest so the filter can offer it.
+    const t0 = Date.now();
+    while (!(await page.$$eval('select.machine-filter option', (os) => os.some((o) => o.value === 'iron_ingot'))) && Date.now() - t0 < 20000) await page.waitForTimeout(400);
+    await page.selectOption('select.machine-filter', 'iron_ingot');
+    await page.waitForTimeout(300);
+    await page.keyboard.press('Escape');
+    await page.evaluate((p) => window.__ftte.debug.teleport(p.x, p.y), home);
+    const moved = () => page.evaluate((id) => {
+      const s = window.__ftte.scene.session.sim.state;
+      return s.inventories[s.objects[id].inventoryId].slots.reduce((n, x) => n + (x?.item === 'iron_ingot' ? x.count : 0), 0);
+    }, ids.chest);
+    const t1 = Date.now();
+    while ((await moved()) < 1 && Date.now() - t1 < 20000) await page.waitForTimeout(400);
+    await shot('08e-logistics');
+    const st = await page.evaluate((id) => window.__ftte.scene.session.sim.state.objects[id].state, ids.ins);
+    console.log(`   inserter ${st.status} (filter ${st.filter}), ingots delivered ${await moved()}`);
+    if ((await moved()) < 1) throw new Error(`no ingot reached the far chest (inserter ${st.status}, powered ${st.powered})`);
+    if (st.filter !== 'iron_ingot') throw new Error('the inserter filter was not set from its panel');
   });
 
   await step('save, quit to title, continue', async () => {

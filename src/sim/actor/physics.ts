@@ -13,6 +13,7 @@ import type { PlayerState } from '../state';
 import { LIQ_LAVA, TILE_METERS, WORLD_HEIGHT } from '../world/constants';
 import type { WorldRuntime } from '../world/runtime';
 import { stat } from './stats';
+import { beltPush } from '../world/belts';
 
 export const PLAYER_W = 1.25;
 export const PLAYER_H = 2.75;
@@ -244,6 +245,13 @@ export function updatePlayerPhysics(ctx: SimContext, dt: number, hooks: PhysicsH
     if (mode === 'swim' && (dir !== 0 || inp.up) && !creative) v.stamina = Math.max(0, v.stamina - 3 * dt);
 
     const r = moveBody(w, body, dt, { dropThrough: inp.down && mode !== 'climb', canStep: true });
+    // Standing on a conveyor belt carries the player along (walls still stop them).
+    const push = body.grounded && mode !== 'climb' ? beltPush(ctx, body.x, body.y) : 0;
+    if (push !== 0) {
+      const ride: Body = { x: body.x, y: body.y, vx: push, vy: 0, w: body.w, h: body.h, grounded: true };
+      moveBody(w, ride, dt);
+      body.x = ride.x;
+    }
     if (body.grounded || mode === 'climb' || m.inLiquid) {
       if (r.landed && !m.inLiquid && mode !== 'climb') {
         const dist = body.y - m.fallStart;

@@ -1,0 +1,261 @@
+/**
+ * Logistics: conveyor belts carry real dropped items into the chest at their end, queue them when
+ * blocked and drop them off an open end; inserters feed a machine from a chest and take only its
+ * products back out; accumulators store spare power for the night (and fuel generators fill them);
+ * items in transit survive a save/load round trip; players ride belts and flip them by hand.
+ */
+import { describe, expect, it } from 'vitest';
+import { makeSim, makePlayer } from '../helpers';
+import type { Simulation } from '../../src/sim/sim';
+import type { DropState, ObjectState, PlayerState } from '../../src/sim/state';
+import { DAY } from '../../src/sim/state';
+import { Transaction, countItem, getInventory } from '../../src/sim/actor/inventory';
+import { placeObject } from '../../src/sim/world/objects';
+import { spawnDrop } from '../../src/sim/world/drops';
+import { networkOf } from '../../src/sim/industry/power';
+import { BELT_GAP } from '../../src/sim/industry/logistics';
+import { META_PLACED } from '../../src/sim/world/constants';
+import { primaryFaction } from '../../src/sim/research/research';
+import { Simulation as Sim } from '../../src/sim/sim';
+
+function flatGround(sim: Simulation, x0: number, w: number): number {
+  const wd = sim.world;
+  let gy = 150;
+  while (!wd.solidAt(x0, gy + 1)) gy++;
+  for (let x = x0 - 1; x <= x0 + w; x++) {
+    for (let y = gy - 40; y <= gy; y++) { wd.tiles.setFg(x, y, 0, 0); wd.tiles.setLiquid(x, y, 0, 0); }
+    wd.tiles.setFg(x, gy + 1, wd.reg.tid('stone'), META_PLACED);
+  }
+  return gy;
+}
+
+interface Rig {
+  sim: Simulation;
+  p: PlayerState;
+  x: number;
+  gy: number;
+  put: (def: string, dx: number, dy?: number) => ObjectState;
+  fill: (o: ObjectState, items: Record<string, number>) => void;
+  has: (o: ObjectState, item: string) => number;
+  away: () => void;
+}
+
+function setup(): Rig {
+  const sim = makeSim();
+  const p = makePlayer(sim);
+  sim.advance(0.5);
+  const x = Math.floor(p.location.x) + 3;
+  const gy = flatGround(sim, x - 2, 40);
+  p.location.y = gy + 1;
+  const put = (def: string, dx: number, dy = 0) => placeObject(sim.ctx, sim.ctx.content.object(def), x + dx, gy + dy, p.id);
+  const fill = (o: ObjectState, items: Record<string, number>) => {
+    const tx = new Transaction(sim.ctx);
+    for (const [k, n] of Object.entries(items)) tx.addItem(o.inventoryId!, k, n);
+    expect(tx.commit().ok).toBe(true);
+  };
+  const has = (o: ObjectState, item: string) => countItem(getInventory(sim.ctx, o.inventoryId!), item);
+  // Park the player out of touching range of everything on the line.
+  const away = () => { p.location.x = x - 12; p.location.y = gy + 1; };
+  return { sim, p, x, gy, put, fill, has, away };
+}
+
+const onBelt = (sim: Simulation, item: string, x: number, y: number): DropState =>
+  spawnDrop(sim.ctx, { item, count: 1 }, x, y, { vx: 0, vy: 0 })!;
+
+describe('logistics', () => {
+  it('belts carry items into the chest at the end, queue them at a wall and drop them off an open end', () => {
+    const { sim, p, x, gy, put, has, away } = setup();
+    p.location.facing = 1;
+    for (let i = 0; i < 5; i++) put('conveyor_belt', i);
+    const chest = put('chest', 5);
+    away();
+    spawnDrop(sim.ctx, { item: 'log', count: 3 }, x + 0.5, gy, { vx: 0, vy: 0 });
+    sim.advance(3);
+    expect(has(chest, 'log')).toBe(3);
+    expect(Object.values(sim.state.drops).filter((d) => d.stack.item === 'log')).toHaveLength(0);
+
+    // A second line ending at a wall: items queue with spacing and stay separate.
+    const { sim: s2, x: x2, gy: g2, put: put2, away: away2, p: p2 } = setup();
+    p2.location.facing = 1;
+    for (let i = 0; i < 5; i++) put2('conveyor_belt', i);
+    // A natural rock wall (placed blocks would need support).
+    s2.world.tiles.setFg(x2 + 5, g2 - 1, s2.world.reg.tid('stone'), 0);
+    s2.world.tiles.setFg(x2 + 5, g2, s2.world.reg.tid('stone'), 0);
+    away2();
+    const items = ['log', 'stone', 'coal', 'plank'];
+    items.forEach((it, i) => onBelt(s2, it, x2 + 0.5 + i * 0.7, g2));
+    s2.advance(4);
+    const queue = Object.values(s2.state.drops).filter((d) => items.includes(d.stack.item) && Math.abs(d.y - g2) < 0.05 && d.x > x2 - 1 && d.x < x2 + 6).sort((a, b) => a.x - b.x);
+    expect(queue).toHaveLength(4);
+    expect(queue[3]!.x).toBeLessThanOrEqual(x2 + 5 - 0.27);
+    for (let i = 1; i < queue.length; i++) expect(queue[i]!.x - queue[i - 1]!.x).toBeGreaterThanOrEqual(BELT_GAP - 1e-6);
+    expect(queue.every((d) => d.y === g2)).toBe(true);
+
+    // An open end: the item falls off onto the floor beyond the belt.
+    const { sim: s3, x: x3, gy: g3, put: put3, away: away3, p: p3 } = setup();
+    p3.location.facing = 1;
+    for (let i = 0; i < 3; i++) put3('conveyor_belt', i);
+    away3();
+    const d = onBelt(s3, 'stone', x3 + 0.5, g3);
+    s3.advance(3);
+    expect(s3.state.drops[d.id]!.x).toBeGreaterThan(x3 + 3);
+    expect(s3.state.drops[d.id]!.y).toBeCloseTo(g3 + 1, 3);
+  });
+
+  it('belt items are not pulled toward a nearby player, only picked up by touch', () => {
+    const { sim, p, x, gy, put } = setup();
+    p.location.facing = 1;
+    for (let i = 0; i < 6; i++) put('conveyor_belt', i);
+    sim.world.tiles.setFg(x + 6, gy - 1, sim.world.reg.tid('stone'), 0); // hold items at the end
+    sim.world.tiles.setFg(x + 6, gy, sim.world.reg.tid('stone'), 0);
+    // Two tiles behind the start of the belt: well inside the magnet range of a loose drop.
+    p.location.x = x - 1.5;
+    p.location.y = gy + 1;
+    const d = onBelt(sim, 'coal', x + 0.5, gy);
+    sim.advance(0.5);
+    expect(sim.state.drops[d.id]).toBeDefined();
+    expect(sim.state.drops[d.id]!.x).toBeGreaterThan(x + 1);
+    sim.advance(3);
+    expect(sim.state.drops[d.id]).toBeDefined();
+    expect(countItem(getInventory(sim.ctx, p.inventoryId), 'coal')).toBe(0);
+    // Walk up to the waiting item: touching it picks it up.
+    p.location.x = sim.state.drops[d.id]!.x;
+    sim.advance(0.5);
+    expect(sim.state.drops[d.id]).toBeUndefined();
+    expect(countItem(getInventory(sim.ctx, p.inventoryId), 'coal')).toBe(1);
+  });
+
+  it('inserters feed an auto crafter from a chest over a belt and carry only its products away', () => {
+    const { sim, p, x, gy, put, fill, has, away } = setup();
+    p.location.facing = 1;
+    const chestA = put('chest', 0);
+    const ins1 = put('inserter', 2);
+    for (let i = 3; i <= 5; i++) put('conveyor_belt', i);
+    const crafter = put('auto_crafter', 6);
+    const ins2 = put('inserter', 8);
+    put('conveyor_belt', 9);
+    const chestC = put('chest', 10);
+    put('power_pole', 9, -1);
+    const gen = put('burner_generator', 15);
+    fill(chestA, { log: 10 });
+    fill(gen, { coal: 6 });
+    const recipe = sim.ctx.content.list('recipes').find((r) => r.outputs[0]?.item === 'plank' && r.inputs.length === 1 && r.inputs[0]!.item === 'log')!;
+    p.location.x = x + 7.5;
+    expect(sim.command(p.id, { type: 'setRecipe', objectId: crafter.id, recipe: recipe.id }).ok).toBe(true);
+    away();
+    expect(networkOf(sim.ctx, ins1.id)?.id).toBe(networkOf(sim.ctx, gen.id)?.id);
+    expect(networkOf(sim.ctx, ins2.id)?.id).toBe(networkOf(sim.ctx, crafter.id)?.id);
+    sim.advance(70);
+    const planks = has(chestC, 'plank');
+    expect(has(chestA, 'log')).toBe(0);
+    expect(planks).toBeGreaterThanOrEqual(30);
+    // Nothing is lost: planks anywhere + 4 per log still around = 40.
+    const dropped = Object.values(sim.state.drops).reduce((n, d) => n + (d.stack.item === 'plank' ? d.stack.count : 0), 0);
+    const logsLeft = has(crafter, 'log') + Object.values(sim.state.drops).reduce((n, d) => n + (d.stack.item === 'log' ? d.stack.count : 0), 0);
+    expect(planks + has(crafter, 'plank') + dropped + logsLeft * 4).toBe(40);
+    // The output inserter never pulls logs back out of the crafter.
+    expect(has(chestC, 'log')).toBe(0);
+    expect(['empty', 'working', 'blocked']).toContain(String(ins1.state.status));
+  });
+
+  it('an inserter respects its filter, needs power and can be reversed', () => {
+    const { sim, p, put, fill, has } = setup();
+    p.location.facing = 1;
+    const a = put('chest', 0);
+    const ins = put('inserter', 2);
+    const b = put('chest', 3);
+    fill(a, { log: 3, stone: 3 });
+    p.location.x = ins.x + 0.5;
+    expect(sim.command(p.id, { type: 'setFilter', objectId: ins.id, item: 'stone' }).ok).toBe(true);
+    sim.advance(4);
+    expect(has(b, 'stone')).toBe(0); // no power yet
+    expect(ins.state.powered).toBe(false);
+    // Power over a pole from a generator that touches neither chest (it would burn the logs).
+    put('power_pole', 2, -1);
+    const gen = put('burner_generator', 9);
+    fill(gen, { coal: 2 });
+    sim.advance(5);
+    expect(has(b, 'stone')).toBe(3);
+    expect(has(b, 'log')).toBe(0);
+    expect(ins.state.status).toBe('empty');
+    // Clear the filter and reverse it: it now moves everything back from b to a.
+    expect(sim.command(p.id, { type: 'setFilter', objectId: ins.id }).ok).toBe(true);
+    expect(sim.command(p.id, { type: 'rotate', objectId: ins.id }).ok).toBe(true);
+    sim.advance(5);
+    expect(has(a, 'stone')).toBe(3);
+    expect(has(a, 'log')).toBe(3);
+  });
+
+  it('accumulators bank solar power for the night, and fuel generators fill them', () => {
+    const { sim, put } = setup();
+    const panel = put('solar_panel', 0);
+    const bat = put('accumulator', 2);
+    const lamp = put('electric_lamp', 4);
+    const setTime = (f: number) => { sim.state.meta.time = Math.floor(sim.state.meta.time / DAY) * DAY + DAY * f + DAY; };
+    setTime(0.5);
+    sim.advance(20);
+    const charged = Number(bat.state.charge);
+    expect(charged).toBeGreaterThan(0);
+    expect(networkOf(sim.ctx, panel.id)!.storeMax).toBe(30000);
+    setTime(0.0);
+    sim.advance(5);
+    expect(lamp.state.lit).toBe(true);
+    expect(Number(bat.state.flow)).toBeLessThan(0);
+    expect(Number(bat.state.charge)).toBeLessThan(charged);
+    expect(charged - Number(bat.state.charge)).toBeCloseTo(8 * 5, -1);
+    // Run it flat: the lamp goes out.
+    bat.state.charge = 10;
+    sim.advance(3);
+    expect(lamp.state.lit).toBe(false);
+
+    // A fuel generator with nothing else to power spins up to charge a battery.
+    const r = setup();
+    const gen = r.put('burner_generator', 0);
+    const b2 = r.put('accumulator', 2);
+    r.fill(gen, { coal: 3 });
+    r.sim.advance(6);
+    expect(Number(b2.state.charge)).toBeGreaterThan(400);
+    expect(gen.state.running).toBe(true);
+  });
+
+  it('items in transit keep moving after a save/load round trip, and belts keep their direction', async () => {
+    const { sim, p, x, gy, put, away } = setup();
+    p.location.facing = -1;
+    const belts = [0, 1, 2, 3, 4, 5].map((i) => put('conveyor_belt', i));
+    expect(belts.every((b) => b.state.dir === -1)).toBe(true);
+    const chest = put('chest', -2);
+    away();
+    p.location.x = x + 20;
+    onBelt(sim, 'log', x + 5.5, gy);
+    sim.advance(0.8);
+    const { makeBundle, loadGame, validateChunks } = await import('../../src/sim/persistence');
+    const exported = sim.world.tiles.exportChunks();
+    const bundle = JSON.parse(JSON.stringify(makeBundle(sim.state, { palette: exported.palette, chunks: exported.chunks }, 'test')));
+    const r = loadGame(bundle.envelope, sim.ctx.content);
+    const chunks = validateChunks(bundle.chunks);
+    expect(r.ok && chunks).toBeTruthy();
+    if (!r.ok || !r.state || !chunks) return;
+    const sim2 = new Sim(r.state, sim.ctx.content, { chunks });
+    expect(sim2.state.objects[belts[0]!.id]!.state.dir).toBe(-1);
+    sim2.advance(4);
+    const c2 = sim2.state.objects[chest.id]!;
+    expect(countItem(getInventory(sim2.ctx, c2.inventoryId!), 'log')).toBe(1);
+  });
+
+  it('players ride belts and flip them with a right click', () => {
+    const { sim, p, x, gy, put } = setup();
+    p.location.facing = 1;
+    for (let i = 0; i < 8; i++) put('conveyor_belt', i);
+    p.location.x = x + 1.5;
+    p.location.y = gy;
+    sim.advance(1);
+    expect(p.location.x).toBeGreaterThan(x + 1.5 + 1.8);
+    const before = p.location.x;
+    const tx = Math.floor(before);
+    expect(sim.command(p.id, { type: 'interact', x: tx + 0.5, y: gy + 0.5 }).ok).toBe(true);
+    expect(sim.state.objects[Object.values(sim.state.objects).find((o) => o.def === 'conveyor_belt' && o.x === tx)!.id]!.state.dir).toBe(-1);
+    // Research gates the recipes (not the objects): belts need mechanics.
+    const f = sim.state.factions[primaryFaction(p)]!;
+    expect(f.techs.includes('mechanics')).toBe(false);
+  });
+});

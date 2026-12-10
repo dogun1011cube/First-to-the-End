@@ -10,6 +10,10 @@
  * inputs from their own inventory or touching chests and putting outputs into touching chests (or
  * their own inventory); they stall when inputs are missing or there is nowhere for the result.
  *
+ * Batteries ('battery') store joules: production beyond demand charges them (fuel generators spin
+ * up to fill them too), and they discharge only when production falls short — solar by day keeps
+ * the lamps on at night.
+ *
  * Networks are derived data, rebuilt when power objects are placed or removed and after loading.
  * Everything persistent lives in ObjectState.state (burn, recipe, progress, status), so saves need
  * no migration and a reload resumes exactly.
@@ -22,6 +26,7 @@ import { recipeLock } from '../actor/crafting';
 import { canUseObject } from '../world/objects';
 import { wrapDx } from '../world/constants';
 import { sunlight } from '../world/weather';
+import { inserterFn, inserterReady } from './logistics';
 
 export type PowerFn = Extract<ObjectFunction, { type: 'power' }>;
 export type CrafterFn = Extract<ObjectFunction, { type: 'crafter' }>;
@@ -34,10 +39,16 @@ export const TOUCH_RANGE = 3;
 export interface PowerNetwork {
   id: number;
   members: string[];
+  /** Watts the generators could produce this second. */
   capacity: number;
   demand: number;
   /** Share of demand that is met this second (0..1). */
   satisfaction: number;
+  /** Joules held by the network's batteries, and their total size. */
+  stored: number;
+  storeMax: number;
+  /** Net battery power this second (+ charging, − discharging). */
+  flow: number;
 }
 
 interface PowerCache {
@@ -97,7 +108,7 @@ function rebuild(ctx: SimContext, c: PowerCache): void {
     const root = find(i);
     let n = byRoot.get(root);
     if (!n) {
-      n = { id: c.nets.length, members: [], capacity: 0, demand: 0, satisfaction: 0 };
+      n = { id: c.nets.length, members: [], capacity: 0, demand: 0, satisfaction: 0, stored: 0, storeMax: 0, flow: 0 };
       byRoot.set(root, n);
       c.nets.push(n);
     }
@@ -179,7 +190,7 @@ function planTake(ctx: SimContext, tx: Transaction, invs: string[], item: string
 
 // ───────────────────────── generators ─────────────────────────
 
-function fuelValue(ctx: SimContext, item: string): number {
+export function fuelValue(ctx: SimContext, item: string): number {
   return ctx.content.maps.items.get(item)?.fuel?.energy ?? 0;
 }
 
@@ -251,61 +262,92 @@ function completeBatch(ctx: SimContext, o: ObjectState, r: RecipeDef): boolean {
 
 // ───────────────────────── the system ─────────────────────────
 
+/** Whether a consumer has work this second (and so draws power). */
+function sinkWants(ctx: SimContext, o: ObjectState): boolean {
+  const cr = crafterFn(ctx, o.def);
+  if (cr) {
+    const r = typeof o.state.recipe === 'string' ? ctx.content.maps.recipes.get(o.state.recipe) : undefined;
+    const st = r ? crafterReady(ctx, o, r) : 'idle';
+    o.state.status = st;
+    return st === 'working';
+  }
+  if (inserterFn(ctx, o.def)) return inserterReady(ctx, o) === 'working';
+  return true; // lamps
+}
+
 /** Medium-tier update (dt ≈ 1 s): power balance per network, then machines. */
 export function updatePower(ctx: SimContext, dt: number): void {
   const nets = powerNetworks(ctx);
   const objs = ctx.state.objects;
   for (const n of nets) {
-    // Demand first (who has work), then capacity.
+    // Demand first (who has work), then batteries, then generation.
     let demand = 0;
-    const active: ObjectState[] = [];
+    const active = new Set<ObjectState>();
+    const sinks: ObjectState[] = [];
+    const solar: Array<{ o: ObjectState; f: PowerFn; cap: number }> = [];
+    const fuel: Array<{ o: ObjectState; f: PowerFn; cap: number }> = [];
+    const bats: Array<{ o: ObjectState; max: number; charge: number; room: number; avail: number }> = [];
     for (const id of n.members) {
       const o = objs[id];
       if (!o) continue;
       const f = powerFn(ctx, o.def)!;
-      if (f.role !== 'sink') continue;
-      const cr = crafterFn(ctx, o.def);
-      let wants = !cr;
-      if (cr) {
-        const r = typeof o.state.recipe === 'string' ? ctx.content.maps.recipes.get(o.state.recipe) : undefined;
-        const st = r ? crafterReady(ctx, o, r) : 'idle';
-        o.state.status = st;
-        wants = st === 'working';
+      if (f.role === 'sink') {
+        sinks.push(o);
+        if (sinkWants(ctx, o)) { demand += f.watts ?? 0; active.add(o); }
+      } else if (f.role === 'source') (f.source === 'solar' ? solar : fuel).push({ o, f, cap: 0 });
+      else if (f.role === 'battery') {
+        const max = f.store ?? 0, rate = f.watts ?? 0;
+        const charge = Math.min(max, Math.max(0, Number(o.state.charge ?? 0)));
+        bats.push({ o, max, charge, room: Math.min(rate, (max - charge) / dt), avail: Math.min(rate, charge / dt) });
       }
-      if (wants) { demand += f.watts ?? 0; active.push(o); }
     }
-    const gens: Array<{ o: ObjectState; cap: number; fuel: boolean }> = [];
-    let capacity = 0, standby = 0;
-    for (const id of n.members) {
-      const o = objs[id];
-      if (!o) continue;
-      const f = powerFn(ctx, o.def)!;
-      if (f.role !== 'source') continue;
-      // Fuel generators only spin up (and burn fuel) when something on the network needs power.
-      const solar = f.source === 'solar';
-      const cap = demand > 0 || solar ? generatorCapacity(ctx, o, f, dt) : 0;
-      gens.push({ o, cap, fuel: !solar });
-      capacity += cap;
-      if (!solar && cap === 0 && (Number(o.state.burn ?? 0) > 0 || hasFuel(ctx, o))) standby += f.watts ?? 0;
+    let room = 0, avail = 0, stored = 0, storeMax = 0;
+    for (const b of bats) { room += b.room; avail += b.avail; stored += b.charge; storeMax += b.max; }
+    const need = demand + room;
+    let solarCap = 0;
+    for (const g of solar) { g.cap = generatorCapacity(ctx, g.o, g.f, dt); solarCap += g.cap; }
+    const solarUse = Math.min(solarCap, need);
+    // Fuel generators only spin up (and burn fuel) for what the sun does not cover.
+    let fuelCap = 0, standby = 0;
+    for (const g of fuel) {
+      g.cap = need - solarUse > 0 ? generatorCapacity(ctx, g.o, g.f, dt) : 0;
+      fuelCap += g.cap;
+      if (g.cap === 0 && (Number(g.o.state.burn ?? 0) > 0 || hasFuel(ctx, g.o))) standby += g.f.watts ?? 0;
     }
-    n.capacity = capacity;
+    const fuelUse = Math.min(fuelCap, need - solarUse);
+    const production = solarUse + fuelUse;
+    const toDemand = Math.min(production, demand);
+    const toBattery = Math.max(0, production - toDemand);
+    const discharge = Math.min(avail, demand - toDemand);
+    n.capacity = solarCap + fuelCap;
     n.demand = demand;
-    n.satisfaction = demand > 0 ? Math.min(1, capacity / demand) : capacity + standby > 0 ? 1 : 0;
-    const load = capacity > 0 ? Math.min(1, demand / capacity) : 0;
-    for (const g of gens) {
-      const out = g.cap * load;
-      if (g.fuel) drain(g.o, out * dt);
-      g.o.state.running = out > 0;
-      g.o.state.output = Math.round(out);
-      if (ctx.content.fn(g.o.def, 'light')) g.o.state.lit = out > 0;
+    n.satisfaction = demand > 0 ? Math.min(1, (toDemand + discharge) / demand) : n.capacity + standby + avail > 0 ? 1 : 0;
+    n.flow = Math.round(toBattery - discharge);
+    for (const [list, cap, use] of [[solar, solarCap, solarUse], [fuel, fuelCap, fuelUse]] as const) {
+      for (const g of list) {
+        const out = cap > 0 ? g.cap * (use / cap) : 0;
+        if (g.f.source !== 'solar') drain(g.o, out * dt);
+        g.o.state.running = out > 0;
+        g.o.state.output = Math.round(out);
+        if (ctx.content.fn(g.o.def, 'light')) g.o.state.lit = out > 0;
+      }
     }
-    for (const id of n.members) {
-      const o = objs[id];
-      if (!o || powerFn(ctx, o.def)!.role !== 'sink') continue;
+    stored = 0;
+    for (const b of bats) {
+      const w = (room > 0 ? toBattery * (b.room / room) : 0) - (avail > 0 ? discharge * (b.avail / avail) : 0);
+      b.o.state.charge = Math.min(b.max, Math.max(0, b.charge + w * dt));
+      b.o.state.flow = Math.round(w);
+      stored += Number(b.o.state.charge);
+    }
+    n.stored = stored;
+    n.storeMax = storeMax;
+    const anyPower = n.capacity + standby + avail > 0;
+    for (const o of sinks) {
       // Working machines need actual power; idle ones show whether power would be there.
-      o.state.powered = active.includes(o) ? n.satisfaction > 0 : capacity + standby > 0;
+      o.state.powered = active.has(o) ? n.satisfaction > 0 : anyPower;
       // Lamps glow when powered; machines with a light (furnace mouth) only while working.
-      if (ctx.content.fn(o.def, 'light')) o.state.lit = crafterFn(ctx, o.def) ? active.includes(o) && n.satisfaction > 0 : !!o.state.powered;
+      if (ctx.content.fn(o.def, 'light')) o.state.lit = crafterFn(ctx, o.def) ? active.has(o) && n.satisfaction > 0 : !!o.state.powered;
+      if (inserterFn(ctx, o.def) && active.has(o) && n.satisfaction <= 0) o.state.status = 'no_power';
     }
     // Machines progress at the network's satisfaction.
     for (const o of active) {

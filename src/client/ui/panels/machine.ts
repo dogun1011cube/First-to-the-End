@@ -1,17 +1,23 @@
 /**
- * Machine section of the container panel, for objects on the power grid: the network's supply and
- * demand, a generator's output and fuel, and for automatic crafters the recipe picker (only
- * recipes this player can run on this machine), the batch progress and why it is stopped.
+ * Machine UI for objects on the power grid: the network's supply, demand and stored energy, a
+ * generator's output and fuel, a battery's charge, an inserter's direction and filter, and for
+ * automatic crafters the recipe picker (only recipes this player can run on this machine), the
+ * batch progress and why it is stopped. The section sits in the container panel for machines with
+ * storage, and in its own `MachinePanel` for the rest (inserters, batteries, lamps, poles, solar).
  * Structural changes rebuild it (see `machineSignature`); progress and wattage update in place.
  */
-import { h } from '../dom';
+import { h, clear } from '../dom';
+import { Panel, type UiHost } from './base';
+import { button } from '../widgets';
 import { t, hasKey } from '../../i18n';
-import { fmt, itemName } from '../format';
+import { fmt, itemName, objectName } from '../format';
 import { iconUrl } from '../../render/art';
 import type { Session } from '../../game/session';
 import type { ObjectState } from '../../../sim/state';
 import { FUEL_JOULES, crafterFn, crafterRecipes, networkOf, powerFn } from '../../../sim/industry/power';
 import { recipeLock } from '../../../sim/actor/crafting';
+import { inserterFn, inserterSource, dirOf } from '../../../sim/industry/logistics';
+import { canUseObject } from '../../../sim/world/objects';
 
 export function isMachine(session: Session, o: ObjectState | undefined): boolean {
   return !!o && !!powerFn(session.sim.ctx, o.def);
@@ -19,8 +25,16 @@ export function isMachine(session: Session, o: ObjectState | undefined): boolean
 
 export function machineSignature(session: Session, o: ObjectState): string {
   const st = o.state;
-  return `${st.recipe ?? ''}|${st.status ?? ''}|${st.powered ?? ''}|${st.running ?? ''}|${networkOf(session.sim.ctx, o.id)?.members.length ?? 0}`;
+  return `${st.recipe ?? ''}|${st.status ?? ''}|${st.powered ?? ''}|${st.running ?? ''}|${st.dir ?? ''}|${st.filter ?? ''}|${networkOf(session.sim.ctx, o.id)?.members.length ?? 0}`;
 }
+
+export interface MachineActions {
+  setRecipe(id: string | null): void;
+  rotate(): void;
+  setFilter(item: string | null): void;
+}
+
+const kj = (j: number) => fmt(Math.round(j / 100) / 10);
 
 export interface MachineSection {
   el: HTMLElement;
@@ -28,7 +42,7 @@ export interface MachineSection {
   refresh(): void;
 }
 
-export function machineSection(session: Session, o: ObjectState, setRecipe: (id: string | null) => void): MachineSection {
+export function machineSection(session: Session, o: ObjectState, act: MachineActions): MachineSection {
   const ctx = session.sim.ctx;
   const f = powerFn(ctx, o.def)!;
   const cr = crafterFn(ctx, o.def);
@@ -42,8 +56,12 @@ export function machineSection(session: Session, o: ObjectState, setRecipe: (id:
     const n = networkOf(ctx, o.id);
     const linked = (n?.members.length ?? 1) > 1;
     if (!n || (!linked && f.role === 'sink')) net.textContent = t('machine.noGrid');
-    else if (n.demand > 0) net.textContent = t('machine.grid', { supply: fmt(n.capacity), demand: fmt(n.demand), p: Math.round(n.satisfaction * 100) });
-    else net.textContent = t('machine.gridIdle', { n: n.members.length });
+    else {
+      net.textContent = n.demand > 0
+        ? t('machine.grid', { supply: fmt(n.capacity), demand: fmt(n.demand), p: Math.round(n.satisfaction * 100) })
+        : t('machine.gridIdle', { n: n.members.length });
+      if (n.storeMax > 0) net.textContent += t('machine.store', { kj: kj(n.stored), max: kj(n.storeMax) });
+    }
     net.classList.toggle('bad', !!n && n.demand > 0 && n.satisfaction < 1);
   });
   el.appendChild(net);
@@ -66,6 +84,42 @@ export function machineSection(session: Session, o: ObjectState, setRecipe: (id:
     if (f.source !== 'solar') el.appendChild(h('div.hint', null, t('machine.fuelHint', { kj: fmt(FUEL_JOULES / 1000) })));
   } else if (f.role === 'sink') {
     el.appendChild(h('div', null, t('machine.draw', { n: fmt(f.watts ?? 0) })));
+  } else if (f.role === 'battery') {
+    const max = f.store ?? 1;
+    const fill = h('div.progress-fill.battery');
+    const txt = h('span');
+    const flow = h('div.dim');
+    el.append(h('div.progress', null, fill, txt), flow, h('div.hint', null, t('machine.batteryHint', { n: fmt(f.watts ?? 0) })));
+    live.push(() => {
+      const c = Number(o.state.charge ?? 0), w = Number(o.state.flow ?? 0);
+      fill.style.width = `${Math.min(100, (c / max) * 100).toFixed(1)}%`;
+      txt.textContent = t('machine.battery', { p: Math.round((c / max) * 100), kj: kj(c), max: kj(max) });
+      flow.textContent = w > 0 ? t('machine.charging', { n: fmt(w) }) : w < 0 ? t('machine.discharging', { n: fmt(-w) }) : t('machine.batteryIdle');
+    });
+  }
+
+  if (inserterFn(ctx, o.def)) {
+    const dir = h('span', null, dirOf(o) === 1 ? t('machine.dirRight') : t('machine.dirLeft'));
+    el.appendChild(h('div.machine-pick', null, h('span', null, t('machine.dir')), dir,
+      button(t('machine.flip'), () => act.rotate(), 'small')));
+    // Filter: anything in the source chest, plus the current choice.
+    const src = inserterSource(ctx, o);
+    const items = new Set<string>();
+    if (src?.inventoryId) for (const st of ctx.state.inventories[src.inventoryId]?.slots ?? []) if (st) items.add(st.item);
+    if (typeof o.state.filter === 'string') items.add(o.state.filter);
+    const sel = h('select.machine-filter', { 'aria-label': t('machine.filter') }) as HTMLSelectElement;
+    sel.appendChild(h('option', { value: '' }, t('machine.filterAny')));
+    for (const it of [...items].sort((a, b) => itemName(session.content, a).localeCompare(itemName(session.content, b)))) sel.appendChild(h('option', { value: it }, itemName(session.content, it)));
+    sel.value = typeof o.state.filter === 'string' ? o.state.filter : '';
+    sel.addEventListener('change', () => act.setFilter(sel.value || null));
+    el.appendChild(h('label.machine-pick', null, h('span', null, t('machine.filter')), sel));
+    const status = h('div.machine-status');
+    live.push(() => {
+      const s = String(o.state.status ?? 'idle');
+      status.textContent = hasKey(`machine.status.${s}`) ? t(`machine.status.${s}`) : s;
+      status.classList.toggle('bad', s !== 'working' && s !== 'idle');
+    });
+    el.append(status, h('div.hint', null, t('machine.inserterHint')));
   }
 
   if (cr && p) {
@@ -80,7 +134,7 @@ export function machineSection(session: Session, o: ObjectState, setRecipe: (id:
     sel.appendChild(h('option', { value: '' }, t('machine.pick')));
     for (const r of options.sort((a, b) => label(a.id).localeCompare(label(b.id)))) sel.appendChild(h('option', { value: r.id }, label(r.id)));
     sel.value = typeof o.state.recipe === 'string' ? o.state.recipe : '';
-    sel.addEventListener('change', () => setRecipe(sel.value || null));
+    sel.addEventListener('change', () => act.setRecipe(sel.value || null));
     el.appendChild(h('label.machine-pick', null, h('span', null, t('machine.recipe')), sel));
     const r = typeof o.state.recipe === 'string' ? ctx.content.maps.recipes.get(o.state.recipe) : undefined;
     if (r) {
@@ -104,4 +158,51 @@ export function machineSection(session: Session, o: ObjectState, setRecipe: (id:
   const refresh = () => { for (const fn of live) fn(); };
   refresh();
   return { el, refresh };
+}
+
+/** Panel for grid machines without storage: inserters, batteries, lamps, poles, solar panels. */
+export class MachinePanel extends Panel {
+  objectId = '';
+  private section: MachineSection | null = null;
+  private lastSig = '';
+
+  constructor(host: UiHost) {
+    super('machine', t('panel.machine'), host);
+  }
+
+  private obj(): ObjectState | undefined {
+    return this.session.sim.state.objects[this.objectId];
+  }
+
+  protected signature(): string {
+    const o = this.obj(), p = this.player;
+    // Walked away or the machine is gone: close.
+    if (!o || !p || !canUseObject(this.session.sim.ctx, p, o, 7)) {
+      queueMicrotask(() => this.host.close(this.id));
+      return 'closed';
+    }
+    // Don't rebuild under an open dropdown (it would close it).
+    if (document.activeElement?.classList.contains('machine-filter')) return this.lastSig;
+    const src = inserterFn(this.session.sim.ctx, o.def) ? inserterSource(this.session.sim.ctx, o) : undefined;
+    const srcItems = src?.inventoryId ? [...new Set((this.session.sim.state.inventories[src.inventoryId]?.slots ?? []).filter((x) => x).map((x) => x!.item))].sort().join(',') : '';
+    this.lastSig = `${o.id}|${machineSignature(this.session, o)}|${srcItems}`;
+    return this.lastSig;
+  }
+
+  protected override live(): void {
+    this.section?.refresh();
+  }
+
+  protected render(): void {
+    clear(this.body);
+    const o = this.obj();
+    if (!o) return;
+    this.titleEl.textContent = objectName(this.content, o.def);
+    this.section = machineSection(this.session, o, {
+      setRecipe: (recipe) => { this.cmd({ type: 'setRecipe', objectId: o.id, ...(recipe ? { recipe } : {}) }, false); this.invalidate(); },
+      rotate: () => { this.cmd({ type: 'rotate', objectId: o.id }, false); this.invalidate(); },
+      setFilter: (item) => { this.cmd({ type: 'setFilter', objectId: o.id, ...(item ? { item } : {}) }, false); this.invalidate(); },
+    });
+    this.body.appendChild(this.section.el);
+  }
 }

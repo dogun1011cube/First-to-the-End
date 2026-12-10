@@ -2,7 +2,9 @@
  * Dropped item entities: spawned by mining, felling, deaths and loot; they fall with gravity,
  * merge with nearby identical stacks, are pulled toward players who can carry them and picked up
  * on contact. Items never vanish silently while being carried: pickup is a transaction, and only
- * the amount that fits is taken.
+ * the amount that fits is taken. Drops that another system holds this frame (items riding a
+ * conveyor belt, listed in the 'drops.held' transient cache) skip physics, the magnet and despawn,
+ * and are only picked up on direct contact.
  */
 import { newId, type SimContext } from '../context';
 import type { ItemStackDef } from '../content/types';
@@ -17,6 +19,12 @@ const MAGNET_RANGE = 4.5;
 const MERGE_RANGE = 1.2;
 const DESPAWN = DAY * 2;
 const MAX_DROPS = 600;
+/** Pickup range for items held by a belt (no magnet). */
+const HELD_PICK_RANGE = 0.9;
+
+function heldSet(ctx: SimContext): ReadonlySet<string> | undefined {
+  return ctx.transient.caches.get('drops.held') as Set<string> | undefined;
+}
 
 export function spawnDrop(ctx: SimContext, stack: ItemStack, x: number, y: number, opts: { vx?: number; vy?: number; by?: string } = {}): DropState | null {
   if (stack.count <= 0) return null;
@@ -30,7 +38,8 @@ export function spawnDrop(ctx: SimContext, stack: ItemStack, x: number, y: numbe
   // Bound entity count: merge the oldest drops away by despawning non-valuable ones first.
   const ids = Object.keys(ctx.state.drops);
   if (ids.length > MAX_DROPS) {
-    const oldest = ids.map((k) => ctx.state.drops[k]!).filter((o) => o.stack.item !== 'death_pack').sort((a, b) => a.t - b.t)[0];
+    const held = heldSet(ctx);
+    const oldest = ids.map((k) => ctx.state.drops[k]!).filter((o) => o.stack.item !== 'death_pack' && !held?.has(o.id)).sort((a, b) => a.t - b.t)[0];
     if (oldest) delete ctx.state.drops[oldest.id];
   }
   return d;
@@ -62,8 +71,17 @@ export function updateDrops(ctx: SimContext, dt: number): void {
   const drops = Object.values(ctx.state.drops);
   if (!drops.length) return;
   const players = Object.values(ctx.state.players).filter((p) => p.status.alive && p.online !== false);
+  const held = heldSet(ctx);
   for (const d of drops) {
     if (!ctx.state.drops[d.id]) continue;
+    if (held?.has(d.id)) {
+      // Riding a belt: the belt moves it; players take it only by touching it.
+      for (const p of players) {
+        const dist = Math.hypot(wrapDx(d.x, p.location.x, w.width), p.location.y - 1.2 - d.y);
+        if (dist < HELD_PICK_RANGE && !(d.by === p.id && ctx.now - d.t < 1.5) && pickup(ctx, p.id, d)) break;
+      }
+      continue;
+    }
     if (d.stack.item !== 'death_pack' && ctx.now - d.t > DESPAWN) {
       delete ctx.state.drops[d.id];
       continue;
@@ -112,6 +130,7 @@ export function updateDrops(ctx: SimContext, dt: number): void {
 }
 
 function mergeDrops(ctx: SimContext): void {
+  const held = heldSet(ctx);
   const list = Object.values(ctx.state.drops).filter((d) => !d.stack.inst && d.stack.item !== 'death_pack');
   list.sort((a, b) => a.x - b.x);
   for (let i = 0; i < list.length; i++) {
@@ -121,6 +140,8 @@ function mergeDrops(ctx: SimContext): void {
     for (let j = i + 1; j < list.length && list[j]!.x - a.x < MERGE_RANGE; j++) {
       const b = list[j]!;
       if (!ctx.state.drops[b.id] || b.stack.item !== a.stack.item || Math.abs(b.y - a.y) > MERGE_RANGE) continue;
+      // Items on belts stay separate (they queue); never merge a belt item with one on the ground.
+      if (held?.has(a.id) || held?.has(b.id)) continue;
       if (a.stack.count + b.stack.count > max) continue;
       a.stack.count += b.stack.count;
       if (a.stack.fresh !== undefined && b.stack.fresh !== undefined) a.stack.fresh = Math.min(a.stack.fresh, b.stack.fresh);

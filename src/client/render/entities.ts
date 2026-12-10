@@ -18,6 +18,8 @@ import { canPlaceObject, placementOrigin } from '../../sim/world/objects';
 import { canPlaceTileAt } from '../../sim/world/terrain';
 import { inReach, tillError } from '../../sim/actor/use';
 import { powerLinks } from '../../sim/industry/power';
+import { beltAt } from '../../sim/world/belts';
+import { wrapDx } from '../../sim/world/constants';
 
 const near = (x: number, ref: number, width: number) => x + width * Math.round((ref - x) / width);
 
@@ -144,8 +146,14 @@ export class EntityRenderer {
         this.objects.set(o.id, s);
       }
       let frame = 0;
-      const st = o.state as { open?: boolean; running?: boolean; status?: string; lit?: boolean };
-      if (spr.frames.length > 1 && ctx.content.fn(o.def, 'power')) {
+      const st = o.state as { open?: boolean; running?: boolean; status?: string; lit?: boolean; dir?: number; charge?: number };
+      const power = ctx.content.fn(o.def, 'power');
+      if (ctx.content.fn(o.def, 'conveyor')) {
+        // Belts run in one phase so the chevrons flow across tile joins.
+        frame = Math.floor(this.time / spr.fps) % spr.frames.length;
+      } else if (power?.role === 'battery') {
+        frame = Math.round((Math.min(1, Number(st.charge ?? 0) / (power.store ?? 1))) * (spr.frames.length - 1));
+      } else if (spr.frames.length > 1 && power) {
         // Machines and lamps: frame 0 is "off"; the rest loop while running, working or lit.
         if (st.running || st.status === 'working' || st.lit === true) {
           frame = spr.fps > 0 ? 1 + (Math.floor(this.time / spr.fps + o.x * 0.37) % (spr.frames.length - 1)) : 1;
@@ -153,6 +161,7 @@ export class EntityRenderer {
       } else if (spr.fps > 0) frame = Math.floor(this.time / spr.fps + (o.x * 7 + o.y) * 0.37) % spr.frames.length;
       else if (spr.frames.length > 1) frame = st.open || (me?.openObject === o.id) ? 1 : 0;
       s.setFrame(frame);
+      s.setFlipX(st.dir === -1);
       s.setPosition(x * TS, (o.y + 1) * TS);
     }
     for (const [id, s] of this.objects) if (!this.seen.has(id)) { s.destroy(); this.objects.delete(id); }
@@ -170,8 +179,11 @@ export class EntityRenderer {
         this.layers.actors.add(s);
         this.drops.set(d.id, s);
       }
-      const bob = Math.sin(this.time * 3 + d.t) * 1.2;
-      s.setPosition(x * TS, d.y * TS + bob - 1);
+      // Sit the icon's art (not its transparent margin) on the surface; loose drops hover and bob,
+      // items on a belt ride flat on it.
+      const pad = this.art.iconPad(d.stack.item) * 0.6;
+      const lift = beltAt(ctx, d.x, d.y) ? 0 : 1 + (1 + Math.sin(this.time * 3 + d.t)) * 0.7;
+      s.setPosition(x * TS, d.y * TS + pad - lift);
       s.setTint(lightTint(light.sample(x, d.y - 0.5), 0.35));
     }
     for (const [id, s] of this.drops) if (!this.seen.has(id)) { s.destroy(); this.drops.delete(id); }
@@ -319,7 +331,10 @@ export class EntityRenderer {
           const o = placementOrigin(od, ctx.world.wrap(cur.x), cur.y);
           const ok = reach && !canPlaceObject(ctx, od, o.x, o.y);
           const gx = near(o.x, refX, W);
-          this.ghost.setTexture(`obj:${od.id}`, 0).setVisible(true).setPosition(gx * TS, (o.y + 1) * TS).setTint(ok ? 0xb0ffb0 : 0xff6060);
+          // Belts and inserters face the way the player aims (see the placement listener).
+          const directional = !!(ctx.content.fn(od.id, 'conveyor') || ctx.content.fn(od.id, 'inserter'));
+          const left = directional && wrapDx(me.location.x, cur.x + 0.5, W) < -0.3;
+          this.ghost.setTexture(`obj:${od.id}`, 0).setVisible(true).setFlipX(left).setPosition(gx * TS, (o.y + 1) * TS).setTint(ok ? 0xb0ffb0 : 0xff6060);
           return;
         }
       }

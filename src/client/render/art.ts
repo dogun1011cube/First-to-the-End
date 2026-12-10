@@ -40,6 +40,7 @@ export class ArtLibrary {
   private objects = new Map<string, SpriteFrames>();
   private iconUrls = new Map<string, string>();
   private iconBufs = new Map<string, PixelBuf>();
+  private iconPads = new Map<string, number>();
 
   constructor(private readonly scene: Phaser.Scene, private readonly content: ContentDB, readonly reg: TileRegistry) {
     this.tiles = rawFrom(buildTileAtlas(reg.tiles, (i) => reg.kind[i]!).buf);
@@ -132,6 +133,24 @@ export class ArtLibrary {
       this.iconBufs.set(itemId, b);
     }
     return b;
+  }
+
+  /** Transparent rows under an item icon's art (so drops can sit on surfaces). */
+  iconPad(itemId: string): number {
+    let pad = this.iconPads.get(itemId);
+    if (pad === undefined) {
+      const b = this.iconBuf(itemId);
+      pad = 0;
+      if (b) {
+        outer: for (let y = b.h - 1; y >= 0; y--) {
+          for (let x = 0; x < b.w; x++) if (b.alpha(x, y) > 0) break outer;
+          pad++;
+        }
+        if (pad >= b.h) pad = 0;
+      }
+      this.iconPads.set(itemId, pad);
+    }
+    return pad;
   }
 
   /** Phaser texture key of an item icon (drops, held items). */

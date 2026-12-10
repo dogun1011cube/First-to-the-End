@@ -28,7 +28,7 @@ src/sim/                 순수 게임 규칙(DOM·Phaser 의존 없음) — 브
   combat/                근접·원거리·투사체·피해 계산
   ecology/               생물 개체 수·스폰·AI·보스
   economy/, research/    시장(상인 노점·교역소 포함), 연구
-  industry/              전력망(power.ts): 발전기·전봇대·소비 기계, 기계 제작
+  industry/              전력망(power.ts): 발전기·전봇대·축전지·소비 기계, 기계 제작 / 물류(logistics.ts): 벨트·투입기
   commands.ts            모든 플레이어 행동의 단일 입구 processCommand
   sim.ts                 Simulation: 상태 + 컨텍스트 + 스케줄러 + 시스템 등록
   persistence.ts         세이브 봉투, 검증, 마이그레이션, 콘텐츠 복구
@@ -49,7 +49,7 @@ scripts/                 smoke.mjs(브라우저 스모크), bench.ts(시뮬레�
    타일 데이터만 예외적으로 청크별 TypedArray(`TileWorld`)에 있고, 저장할 때 청크 단위로 직렬화합니다.
 2. **저장하지 않는 값은 `ctx.transient`** — 이동 속도, 채굴 진행률, 투사체, 캐시, 알림·이펙트 큐.
 3. **모든 행동은 명령** — 클라이언트는 상태를 직접 바꾸지 않고 `processCommand`로 요청합니다
-   (input, select, craft, interact, container, equip, invMove, research, skill, buy/sell, setRecipe, respawn, mode …).
+   (input, select, craft, interact, container, equip, invMove, research, skill, buy/sell, setRecipe, rotate, setFilter, respawn, mode …).
    명령은 사거리·도구 등급·재료·쿨다운을 서버처럼 검증합니다. 멀티플레이 서버가 생기면 같은 함수를 서버에서 실행합니다.
 4. **결정성** — 무작위는 모두 시드 + 이름 붙은 스트림(`ctx.rng('spawn:p1')`)에서 나옵니다. 같은 시드 = 같은 세계.
 5. **이벤트로 느슨하게 연결** — 시스템은 `ctx.events`로 사실을 알리고(`tile.broken`, `combat.hit`, `tile.tilled` …),
@@ -60,8 +60,8 @@ scripts/                 smoke.mjs(브라우저 스모크), bench.ts(시뮬레�
 
 | 계층 | 주기 | 시스템 |
 |---|---|---|
-| frame | 매 틱 | physics, use, creatures, projectiles, drops, dynamics(1/20초), liquids |
-| fast | 0.25초 | survival, spawning, exploration |
+| frame | 매 틱 | physics, use, creatures, projectiles, belts → drops, dynamics(1/20초), liquids |
+| fast | 0.25초 | survival, spawning, exploration, inserters |
 | medium | 1초 | calendar, weather, plants, randomTicks, research.passive, discovery, power |
 | slow | 10초 | spoilage, chunks.unload |
 
@@ -90,6 +90,17 @@ scripts/                 smoke.mjs(브라우저 스모크), bench.ts(시뮬레�
   만족도 = min(1, 공급/수요)만큼 기계가 진행합니다. 발전기는 실제로 쓴 만큼만 연료를 태웁니다.
 - 기계(`crafter`)는 자기 태그와 맞는 작업대의 레시피를 실행합니다. 재료는 자기 칸과 맞닿은 상자에서 원자적 트랜잭션으로
   꺼내고, 결과물은 맞닿은 상자(없으면 자기 칸)에 넣습니다. 제작법·진행도·상태는 물체 상태(`o.state`)라 저장됩니다.
+- 축전지(`battery`)가 있으면 우선순위는 태양광 → 연료 발전기 → 축전지 방전입니다. 수요를 넘는 발전은 축전지를 채웁니다.
+
+### 물류 (`src/sim/industry/logistics.ts`, `src/sim/world/belts.ts`)
+
+- 벨트는 별도의 "벨트 위 아이템" 상태를 두지 않고 **떨어진 물건(`state.drops`)을 그대로 옮깁니다**. 매 틱 `belts` 시스템이
+  벨트 윗면에 놓인 드롭을 줄(행·방향)별로 앞에서부터 처리해 간격(0.55칸)을 지키며 밀고, 그 목록을 `ctx.transient`의
+  `drops.held`에 남깁니다. 드롭 시스템은 이 목록의 드롭에 물리·자석·소멸·병합을 적용하지 않습니다(닿아야 주울 수 있음).
+- 벨트 끝: 같은 방향 벨트면 계속, 저장 물체면 받아들이는 만큼 넣고(기계는 현재 제작법의 재료만 4회분까지, 연료 발전기는 연료만),
+  막히면 대기, 아무것도 없으면 떨어뜨립니다. 저장할 것은 드롭 위치와 `o.state.dir`뿐이라 불러오기 후 그대로 이어집니다.
+- 투입기는 전력망의 소비 기계입니다. 옮길 것이 있을 때만 수요에 잡히고, fast 계층에서 `rate × 만족도`로 하나씩 옮깁니다.
+  원본이 기계면 재료가 아닌 것(결과물)만, 발전기에서는 아무것도 꺼내지 않습니다.
 
 ## 4. 클라이언트
 

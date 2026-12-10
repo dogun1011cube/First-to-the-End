@@ -265,6 +265,47 @@ const OBJ: Record<string, ObjPainter> = {
     b.rect(W - 5, H - 9, 2, 2, f > 0 ? p[3]! : shade(p[3]!, 0.3));
     b.rect(5, H - 7, 3, 2, hex('#8a6038'));
   },
+  belt(b, p, f, W, H) {
+    // Belt surface with chevrons that scroll one pixel per frame (period 4, so tiles join up),
+    // rollers underneath and a low frame. Drawn running right; the renderer mirrors left belts.
+    b.hline(0, W - 1, 0, p[0]!);
+    b.hline(0, W - 1, 1, p[2]!); b.hline(0, W - 1, 2, p[1]!);
+    for (let x = 0; x < W; x++) {
+      const k = (((x - f) % 4) + 4) % 4;
+      if (k === 0) { b.set(x, 1, p[3]!); b.set(x, 2, shade(p[3]!, 0.7)); }
+      else if (k === 1) b.set(x, 1, shade(p[3]!, 0.55));
+    }
+    for (let x = 0; x < W; x++) b.set(x, 3, ((x + f) >> 1) % 2 ? p[1]! : p[0]!);
+    b.vline(1, 4, H - 1, p[1]!); b.vline(W - 2, 4, H - 1, p[1]!);
+    b.hline(1, W - 2, 5, p[0]!);
+  },
+  inserter(b, p, f, W, H) {
+    // Base with a direction arrow, a pillar and a swinging arm. Frame 0 = idle (arm back);
+    // 1..4 = one swing back → front → back. Drawn facing right; mirrored for left.
+    b.rect(0, H - 2, W, 2, p[0]!); b.hline(1, W - 2, H - 2, p[1]!);
+    b.set(W - 3, H - 2, p[3]!); b.set(W - 2, H - 2, p[2]!);
+    b.rect(3, H - 5, 2, 3, p[1]!);
+    const ends: Array<[number, number]> = [[1, 1], [2, 0], [6, 1], [5, 0], [1, 1]];
+    const [ex, ey] = ends[f % ends.length]!;
+    b.line(4, H - 5, ex, ey, p[2]!);
+    b.set(ex, ey, p[3]!); b.set(Math.min(W - 1, ex + 1), ey, p[3]!);
+    b.set(4, H - 5, p[3]!);
+  },
+  battery(b, p, f, W, H) {
+    // Cell bank with terminals and a four-step charge gauge (frame = bars lit).
+    b.rect(1, 3, W - 2, H - 3, p[1]!);
+    b.vline(1, 3, H - 1, p[2]!); b.hline(1, W - 2, 3, p[2]!);
+    b.vline(W - 2, 3, H - 1, p[0]!); b.hline(1, W - 2, H - 1, p[0]!);
+    b.rect(3, 1, 3, 2, p[2]!); b.rect(W - 6, 1, 3, 2, p[2]!);
+    b.set(4, 0, hex('#d04040')); b.set(W - 5, 0, p[0]!);
+    const gx = 5, gw = W - 10, gy = 5, gh = H - 8;
+    b.rect(gx - 1, gy - 1, gw + 2, gh + 2, p[0]!);
+    const bar = Math.floor(gh / 4);
+    for (let i = 0; i < 4; i++) {
+      const y = gy + gh - (i + 1) * bar;
+      b.rect(gx, y + 1, gw, bar - 1, i < f ? p[3]! : shade(p[3]!, 0.18));
+    }
+  },
   terminal(b, p, f, W, H) {
     b.rect(2, 4, W - 4, H - 4, p[1]!);
     b.rect(0, H - 3, W, 3, p[0]!);
@@ -280,7 +321,7 @@ const OBJ_FRAMES: Record<string, { n: number; fps: number }> = {
   machine: { n: 3, fps: 0.35 }, terminal: { n: 2, fps: 0.5 }, lamp: { n: 1, fps: 0 }, bench_tech: { n: 2, fps: 0.5 }, lab: { n: 2, fps: 0.6 },
   chest: { n: 2, fps: 0 }, door: { n: 2, fps: 0 },
   // Machines animate only while running (see the object renderer); frame 0 is "off".
-  generator: { n: 4, fps: 0.15 }, elamp: { n: 2, fps: 0 }, efurnace: { n: 4, fps: 0.2 }, autocrafter: { n: 4, fps: 0.25 },
+  generator: { n: 4, fps: 0.15 }, elamp: { n: 2, fps: 0 }, belt: { n: 4, fps: 0.1 }, inserter: { n: 5, fps: 0.16 }, battery: { n: 5, fps: 0 }, efurnace: { n: 4, fps: 0.2 }, autocrafter: { n: 4, fps: 0.25 },
 };
 
 export function paintObject(def: ObjectDef): SpriteFrames {

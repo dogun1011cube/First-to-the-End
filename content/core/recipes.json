@@ -2915,6 +2915,107 @@
   }
  },
  {
+  "id": "conveyor_belt",
+  "category": "power",
+  "inputs": [
+   {
+    "item": "iron_ingot",
+    "count": 1
+   },
+   {
+    "item": "gear",
+    "count": 1
+   },
+   {
+    "item": "leather",
+    "count": 1
+   }
+  ],
+  "outputs": [
+   {
+    "item": "conveyor_belt",
+    "count": 4
+   }
+  ],
+  "time": 3,
+  "xp": 3,
+  "station": "anvil",
+  "requires": {
+   "techs": [
+    "mechanics"
+   ]
+  }
+ },
+ {
+  "id": "inserter",
+  "category": "power",
+  "inputs": [
+   {
+    "item": "iron_ingot",
+    "count": 2
+   },
+   {
+    "item": "gear",
+    "count": 2
+   },
+   {
+    "item": "wire",
+    "count": 3
+   }
+  ],
+  "outputs": [
+   {
+    "item": "inserter",
+    "count": 1
+   }
+  ],
+  "time": 4,
+  "xp": 4,
+  "station": "anvil",
+  "requires": {
+   "techs": [
+    "electricity",
+    "mechanics"
+   ]
+  }
+ },
+ {
+  "id": "accumulator",
+  "category": "power",
+  "inputs": [
+   {
+    "item": "copper_ingot",
+    "count": 6
+   },
+   {
+    "item": "iron_ingot",
+    "count": 4
+   },
+   {
+    "item": "sulfur",
+    "count": 4
+   },
+   {
+    "item": "wire",
+    "count": 6
+   }
+  ],
+  "outputs": [
+   {
+    "item": "accumulator",
+    "count": 1
+   }
+  ],
+  "time": 8,
+  "xp": 8,
+  "station": "anvil",
+  "requires": {
+   "techs": [
+    "electricity"
+   ]
+  }
+ },
+ {
   "id": "solar_panel",
   "category": "power",
   "inputs": [

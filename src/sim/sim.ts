@@ -31,6 +31,7 @@ import { applyEffect } from './actor/effects';
 import { disturbHabitat, ecologyDay, updateCreatures, updateSpawning } from './ecology/creatures';
 import { marketsDay, registerMarketListeners } from './economy/market';
 import { registerPowerListeners, updatePower } from './industry/power';
+import { registerLogisticsListeners, updateBelts, updateInserters } from './industry/logistics';
 
 export const FRAME_DT = 1 / 60;
 const MAX_STEPS_PER_CALL = 12;
@@ -79,6 +80,7 @@ export class Simulation {
     registerResearchListeners(ctx);
     registerMarketListeners(ctx);
     registerPowerListeners(ctx);
+    registerLogisticsListeners(ctx);
     registerPlayerListeners(ctx);
     this.registerCore();
     for (const m of MODULES) m(this);
@@ -108,12 +110,14 @@ export class Simulation {
     this.system({ id: 'use', tier: 'frame', dependsOn: ['physics'], update: (c, dt) => updateUse(c, dt) });
     this.system({ id: 'creatures', tier: 'frame', update: (c, dt) => updateCreatures(c, dt) });
     this.system({ id: 'projectiles', tier: 'frame', update: (c, dt) => updateProjectiles(c, dt) });
-    this.system({ id: 'drops', tier: 'frame', update: (c, dt) => updateDrops(c, dt) });
+    this.system({ id: 'belts', tier: 'frame', update: (c, dt) => updateBelts(c, dt) });
+    this.system({ id: 'drops', tier: 'frame', dependsOn: ['belts'], update: (c, dt) => updateDrops(c, dt) });
     this.system({ id: 'dynamics', tier: 'frame', interval: 1 / 20, update: () => this.dynamics.process() });
     this.system({ id: 'liquids', tier: 'frame', interval: 1 / 20, update: () => this.liquids.update() });
     this.system({ id: 'survival', tier: 'fast', update: (c, dt) => survivalUpdate(c, dt) });
     this.system({ id: 'spawning', tier: 'fast', update: (c) => updateSpawning(c) });
     this.system({ id: 'exploration', tier: 'fast', update: (c) => updateExploration(c) });
+    this.system({ id: 'inserters', tier: 'fast', update: (c, dt) => updateInserters(c, dt) });
     this.system({ id: 'calendar', tier: 'medium', update: (c) => this.calendar(c) });
     this.system({ id: 'weather', tier: 'medium', dependsOn: ['calendar'], update: (c) => updateWeather(c) });
     this.system({ id: 'plants', tier: 'medium', update: (c, dt) => updatePlants(c, dt) });

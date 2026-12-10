@@ -253,7 +253,11 @@ export class ContainerPanel extends SlotPanel {
     const o = this.session.sim.state.objects[this.objectId];
     this.titleEl.textContent = o ? objectName(this.content, o.def) : t('panel.container');
     this.machine = o && isMachine(this.session, o)
-      ? machineSection(this.session, o, (recipe) => { this.cmd({ type: 'setRecipe', objectId: o.id, ...(recipe ? { recipe } : {}) }, false); this.invalidate(); })
+      ? machineSection(this.session, o, {
+        setRecipe: (recipe) => { this.cmd({ type: 'setRecipe', objectId: o.id, ...(recipe ? { recipe } : {}) }, false); this.invalidate(); },
+        rotate: () => { this.cmd({ type: 'rotate', objectId: o.id }, false); this.invalidate(); },
+        setFilter: (item) => { this.cmd({ type: 'setFilter', objectId: o.id, ...(item ? { item } : {}) }, false); this.invalidate(); },
+      })
       : null;
     if (this.machine) this.body.appendChild(this.machine.el);
     const g = h('div.grid', { style: 'grid-template-columns:repeat(10, var(--slot))' });

@@ -244,8 +244,18 @@ function crossValidate(db: ContentDB): string[] {
       if (f.type === 'heat' && f.fuel && !hasItem(f.fuel)) e.push(`object ${b.id}: unknown fuel ${f.fuel}`);
       if (f.type === 'loot' && !db.maps.loot.has(f.table)) e.push(`object ${b.id}: unknown loot table ${f.table}`);
       if (f.type === 'power') {
-        if (!['source', 'sink', 'node'].includes(f.role)) e.push(`object ${b.id}: bad power role`);
+        if (!['source', 'sink', 'node', 'battery'].includes(f.role)) e.push(`object ${b.id}: bad power role`);
         if (f.role !== 'node' && !(Number(f.watts) > 0)) e.push(`object ${b.id}: power needs watts`);
+        if (f.role === 'battery' && !(Number(f.store) > 0)) e.push(`object ${b.id}: a battery needs store (joules)`);
+      }
+      if (f.type === 'conveyor') {
+        if (!(Number(f.speed) > 0)) e.push(`object ${b.id}: conveyor needs speed`);
+        if (b.size[0] !== 1 || b.size[1] !== 1 || b.solid !== 'top') e.push(`object ${b.id}: a conveyor must be 1×1 with a solid top`);
+      }
+      if (f.type === 'inserter') {
+        if (!(Number(f.rate) > 0)) e.push(`object ${b.id}: inserter needs rate`);
+        if (b.size[0] !== 1 || b.size[1] !== 1) e.push(`object ${b.id}: an inserter must be 1×1`);
+        if (!(b.functions ?? []).some((g) => g.type === 'power' && g.role === 'sink')) e.push(`object ${b.id}: an inserter needs power (sink)`);
       }
       if (f.type === 'crafter' && !(b.functions ?? []).some((g) => g.type === 'storage')) e.push(`object ${b.id}: a crafter needs storage`);
       if (f.type === 'market') {

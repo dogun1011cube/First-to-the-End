@@ -1,7 +1,8 @@
 /**
  * Secondary interaction ("right click") on a tile: doors, containers (with first-open loot),
  * beds (respawn point + sleep), research terminals, trading posts (open the market), drinking
- * water and harvesting ripe crops.
+ * water, harvesting ripe crops, flipping conveyor belts and opening grid machines (inserters,
+ * batteries, lamps).
  * Plus container transfers for the open storage object.
  */
 import { notify, type SimContext } from '../context';
@@ -17,10 +18,11 @@ import { inReach } from './use';
 import { discover, addResearchPoints, primaryFaction } from '../research/research';
 import { mint, ensureObjectMarket } from '../economy/market';
 import { summonBoss } from '../ecology/creatures';
+import { rotateObject } from '../industry/logistics';
 
 export interface InteractResult {
   /** UI the client should open (container, crafting...). */
-  open?: 'container' | 'crafting' | 'research' | 'market';
+  open?: 'container' | 'crafting' | 'research' | 'market' | 'machine';
   objectId?: string;
 }
 
@@ -102,6 +104,9 @@ function interactObject(ctx: SimContext, p: PlayerState, o: ObjectState): string
   }
   if (research) return { open: 'research', objectId: o.id };
   if (fns.some((f) => f.type === 'workstation')) return { open: 'crafting', objectId: o.id };
+  // Belts flip direction; other grid machines without storage (inserters, batteries, lamps…) show their panel.
+  if (fns.some((f) => f.type === 'conveyor')) return rotateObject(ctx, p, o.id) ?? {};
+  if (fns.some((f) => f.type === 'power')) return { open: 'machine', objectId: o.id };
   return 'nothing';
 }
 

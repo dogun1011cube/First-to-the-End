@@ -16,6 +16,7 @@ import { CharacterPanel } from './panels/character';
 import { ResearchPanel } from './panels/research';
 import { MapPanel } from './panels/map';
 import { TradePanel } from './panels/trade';
+import { MachinePanel } from './panels/machine';
 import { settingsView, helpView, confirmDialog } from './menus';
 import { h, clear } from './dom';
 import { button } from './widgets';
@@ -25,7 +26,7 @@ import { dayNumber } from '../../sim/world/weather';
 import { hideTip } from './tooltip';
 import { audio } from '../audio';
 
-const LEFT = ['inventory', 'container'];
+const LEFT = ['inventory', 'container', 'machine'];
 const RIGHT = ['crafting'];
 const CENTER = ['character', 'research', 'map', 'market'];
 const PANEL_KEYS: Partial<Record<Action, string>> = { inventory: 'inventory', crafting: 'crafting', character: 'character', research: 'research', map: 'map' };
@@ -52,9 +53,10 @@ export class GameUi implements UiHost {
       research: new ResearchPanel(this),
       map: new MapPanel(this),
       market: new TradePanel(this),
+      machine: new MachinePanel(this),
     };
     const dock = h('div.panel-dock', null,
-      h('div.dock-left', null, this.panels.inventory!.root, this.panels.container!.root),
+      h('div.dock-left', null, this.panels.inventory!.root, this.panels.container!.root, this.panels.machine!.root),
       h('div.dock-center', null, this.panels.character!.root, this.panels.research!.root, this.panels.map!.root, this.panels.market!.root),
       h('div.dock-right', null, this.panels.crafting!.root),
     );
@@ -104,6 +106,7 @@ export class GameUi implements UiHost {
       this.panels.inventory!.close();
     }
     if (id === 'market') (p as TradePanel).objectId = opts.objectId ?? '';
+    if (id === 'machine') (p as MachinePanel).objectId = opts.objectId ?? '';
     if (id === 'inventory' && this.panels.container!.isOpen) this.panels.container!.close();
     const group = LEFT.includes(id) ? LEFT : RIGHT.includes(id) ? RIGHT : CENTER;
     for (const other of group) if (other !== id && this.panels[other]!.isOpen) this.panels[other]!.close();

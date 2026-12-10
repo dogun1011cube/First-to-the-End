@@ -21,6 +21,8 @@ export interface GameEvents {
   'item.consumed': { playerId: string; item: string };
   'item.broken': { playerId: string; item: string };
   'item.picked': { playerId: string; item: string; count: number };
+  /** A belt delivered items into a storage object. */
+  'item.delivered': { objectId: string; item: string; count: number };
   'tile.broken': { x: number; y: number; tile: string; by: string };
   'tile.tilled': { x: number; y: number; by: string };
   'wall.broken': { x: number; y: number; wall: string; by: string };

@@ -3747,6 +3747,78 @@
   }
  },
  {
+  "id": "conveyor_belt",
+  "name": {
+   "en": "Conveyor Belt",
+   "ko": "컨베이어 벨트"
+  },
+  "desc": {
+   "en": "Place in a line on the floor; it faces the way you face.",
+   "ko": "바닥에 줄지어 설치합니다. 바라보는 방향으로 놓입니다."
+  },
+  "category": "placeable",
+  "material": "iron",
+  "stackSize": 99,
+  "weight": 1,
+  "volume": 2,
+  "value": 4,
+  "color": "#6a6a74",
+  "place": {
+   "object": "conveyor_belt"
+  },
+  "art": {
+   "shape": "object"
+  }
+ },
+ {
+  "id": "inserter",
+  "name": {
+   "en": "Inserter",
+   "ko": "투입기"
+  },
+  "desc": {
+   "en": "Place between a chest and a belt or machine; it faces the way you face.",
+   "ko": "상자와 벨트·기계 사이에 설치합니다. 바라보는 방향으로 옮깁니다."
+  },
+  "category": "placeable",
+  "material": "iron",
+  "stackSize": 50,
+  "weight": 3,
+  "volume": 3,
+  "value": 18,
+  "color": "#c8a040",
+  "place": {
+   "object": "inserter"
+  },
+  "art": {
+   "shape": "object"
+  }
+ },
+ {
+  "id": "accumulator",
+  "name": {
+   "en": "Accumulator",
+   "ko": "축전지"
+  },
+  "desc": {
+   "en": "Stores power for the grid it joins.",
+   "ko": "연결된 전력망의 전기를 저장합니다."
+  },
+  "category": "placeable",
+  "material": "iron",
+  "stackSize": 20,
+  "weight": 12,
+  "volume": 8,
+  "value": 40,
+  "color": "#70e090",
+  "place": {
+   "object": "accumulator"
+  },
+  "art": {
+   "shape": "object"
+  }
+ },
+ {
   "id": "electronics_bench",
   "name": {
    "en": "Electronics Bench",

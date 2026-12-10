@@ -255,7 +255,12 @@ export type ObjectFunction =
   /** Trading post: a market whose stock is restocked daily by caravans (an external boundary). */
   | { type: 'market'; treasury: number; tax?: number; stock: Array<{ item: string; target: number }> }
   /** Electric network member: generator ('source', fuel or solar), consumer ('sink') or pole ('node'). */
-  | { type: 'power'; role: 'source' | 'sink' | 'node'; watts?: number; range?: number; source?: 'fuel' | 'solar' }
+  /** Power grid member. Batteries charge and discharge at up to `watts` and hold `store` joules. */
+  | { type: 'power'; role: 'source' | 'sink' | 'node' | 'battery'; watts?: number; range?: number; source?: 'fuel' | 'solar'; store?: number }
+  /** A 1×1 belt that carries dropped items lying on it (and walkers) at `speed` tiles/s. */
+  | { type: 'conveyor'; speed: number }
+  /** Moves items from the storage behind it to the belt or storage in front, `rate` items/s (needs power). */
+  | { type: 'inserter'; rate: number }
   /** Automatic crafting machine: runs a chosen recipe of these station tags while powered. */
   | { type: 'crafter'; tags: string[]; speed?: number };
 
