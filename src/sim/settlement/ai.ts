@@ -28,7 +28,7 @@ import { findStandSpot, nearestStandSpot } from '../world/spawn';
 import { rollStacks, spawnDrop } from '../world/drops';
 import { breakTile, placeTile, tileDropDefs } from '../world/terrain';
 import { anchorOf, does, settlement, workOrder, type NpcState, type NpcTask, type PlanState } from './state';
-import { buildPlan, BUILD_TIME, inBuildReach, materialsNeeded, planDone, planError, plans, plansNear, standsInPlan } from './construction';
+import { buildPlan, inBuildReach, materialsNeeded, planDone, planError, planObject, plans, plansNear, planWork, standsInPlan } from './construction';
 import { chests, distTo, heldTool, isStorehouse, keptToolSlots, servesNpc, storedTool, storesOf, takeTool, toolUsesOf, wearTool, type ToolUse } from './stores';
 export { anchorOf } from './state';
 export { CHEST_R } from './stores';
@@ -381,7 +381,7 @@ export function decide(ctx: SimContext, n: NpcState, m: NpcMotion, loaded: boole
   }
   // ── work, most urgent first: each kind is tried in turn until one has something to do ──
   const order = workOrder(n);
-  const carries = order.includes('farm') || order.includes('haul');
+  const carries = order.includes('farm') || order.includes('haul') || order.includes('build');
   const full = carries && stacksUsed(ctx, n) >= getInventory(ctx, n.inventoryId).slots.length;
   // Everyone hands in what their work has no use for (a tool from a job they no longer do, say).
   const toHand = deliverable(ctx, n);
@@ -425,13 +425,14 @@ function planClaimed(ctx: SimContext, n: NpcState, planId: string): boolean {
 
 /** Where to stand to build a plan: beside it, on the side nearer the builder. */
 function buildSpot(ctx: SimContext, n: NpcState, plan: PlanState): { x: number; y: number } {
-  const w = plan.layer === 'obj' ? ctx.content.maps.objects.get(ctx.content.maps.items.get(plan.item)?.place?.object ?? '')?.size[0] ?? 1 : 1;
+  const w = plan.layer === 'obj' ? ctx.content.maps.objects.get(planObject(ctx, plan) ?? '')?.size[0] ?? 1 : 1;
   const left = wrapDx(plan.x, n.x, ctx.world.width) < w / 2;
   return nearestStandSpot(ctx, plan.x + (left ? -1.5 : w + 1.5), plan.y + (plan.layer === 'obj' ? 0 : 1));
 }
 
 /**
- * Builder: take the lowest buildable plan near home (things are built bottom-up), carrying its
+ * Builder: clear what is marked for removal first (from the top down: nothing is left hanging),
+ * then take the lowest buildable plan near home (things are built bottom-up), carrying its
  * material or fetching it from the stores. Plans that cannot go up yet record why.
  */
 function startBuild(ctx: SimContext, n: NpcState, m: NpcMotion): boolean {
@@ -439,14 +440,14 @@ function startBuild(ctx: SimContext, n: NpcState, m: NpcMotion): boolean {
   const W = ctx.world.width;
   const list = plansNear(ctx, a.x, a.y, WORK_R)
     .filter((p) => (m.failed[p.id] ?? -1e9) <= ctx.now - 30 && !planClaimed(ctx, n, p.id))
-    .sort((p, q) => q.y - p.y || Math.abs(wrapDx(n.x, p.x, W)) - Math.abs(wrapDx(n.x, q.x, W)) || (p.id < q.id ? -1 : 1));
+    .sort((p, q) => (p.remove ? 0 : 1) - (q.remove ? 0 : 1) || (p.remove ? p.y - q.y : q.y - p.y) || Math.abs(wrapDx(n.x, p.x, W)) - Math.abs(wrapDx(n.x, q.x, W)) || (p.id < q.id ? -1 : 1));
   const inv = getInventory(ctx, n.inventoryId);
   const stores = storesOf(ctx, n).filter((o) => (m.failed[o.id] ?? -1e9) <= ctx.now - 60);
   for (const p of list) {
     if (planDone(ctx, p)) { delete plans(ctx)[p.id]; continue; }
     const err = planError(ctx, p);
     if (err) { p.blocked = err; continue; }
-    if (countItem(inv, p.item) > 0) {
+    if (p.remove || countItem(inv, p.item) > 0) {
       delete p.blocked;
       const spot = buildSpot(ctx, n, p);
       setTask(ctx, n, { kind: 'build', x: spot.x, y: spot.y, target: p.id, progress: 0 });
@@ -527,7 +528,7 @@ function stillValid(ctx: SimContext, n: NpcState, m: NpcMotion): boolean {
     case 'fetch': return !!t.target && !!ctx.state.objects[t.target] && (!t.item?.startsWith('plan:') || !!plans(ctx)[t.item.slice(5)]);
     case 'build': {
       const plan = t.target ? plans(ctx)[t.target] : undefined;
-      return !!plan && countItem(getInventory(ctx, n.inventoryId), plan.item) > 0;
+      return !!plan && (!!plan.remove || countItem(getInventory(ctx, n.inventoryId), plan.item) > 0);
     }
     case 'pick': return !!t.target && !!ctx.state.drops[t.target];
     case 'harvest': return true;
@@ -766,13 +767,14 @@ function work(ctx: SimContext, n: NpcState, m: NpcMotion, dt: number): void {
       if (!inBuildReach(ctx, n, plan)) return;
       n.facing = wrapDx(n.x, plan.x + 0.5, ctx.world.width) >= 0 ? 1 : -1;
       t.progress = (t.progress ?? 0) + dt * workSpeed(ctx, n, 'building') * toolFactor(ctx, n, 'build');
-      if (t.progress < BUILD_TIME[plan.layer]) return;
+      if (t.progress < planWork(ctx, plan)) return;
       const err = buildPlan(ctx, n, plan);
       if (err) {
         plan.blocked = err;
         m.failed[plan.id] = ctx.now;
       } else {
-        n.stats.built = (n.stats.built ?? 0) + 1;
+        if (plan.remove) n.stats.removed = (n.stats.removed ?? 0) + 1;
+        else n.stats.built = (n.stats.built ?? 0) + 1;
         practise(n, 'building', plan.layer === 'obj' ? 0.08 : 0.03);
         wearTool(ctx, n, 'build');
         remember(ctx, n, 'good_work');

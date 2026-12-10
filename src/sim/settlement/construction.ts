@@ -6,6 +6,12 @@
  * within reach and build it with the same placement rules a player has: support, attachment, floor
  * for objects, nobody standing in the way. A plan that cannot be built yet says why (`blocked`) and
  * is tried again later; one the world already has (built by hand) is dropped.
+ *
+ * Removal plans (`planRemove`: a tool in hand in plan mode) mark a block, back wall or object for
+ * taking down. Builders do those first, from the top down, with no material; what comes down drops
+ * where it stood and haulers carry it to the stores. Only things the player could take down
+ * themselves qualify: their own (or their faction's) objects, breakable blocks a stone pickaxe can
+ * mine, and back walls.
  */
 import { S } from '../../core/schema';
 import { registerCommand } from '../commands';
@@ -14,8 +20,8 @@ import type { PlayerState } from '../state';
 import { countItem, getInventory, Transaction } from '../actor/inventory';
 import { K_DECOR, K_PLANT } from '../content/tiles';
 import { WORLD_HEIGHT, wrapDx } from '../world/constants';
-import { bodiesOverlap, canPlaceObject, placementOrigin, placeObject } from '../world/objects';
-import { canPlaceTileAt, hasAttachment, placeTile, placeWall } from '../world/terrain';
+import { bodiesOverlap, canPlaceObject, placementOrigin, placeObject, removeObject } from '../world/objects';
+import { breakTile, breakWall, canPlaceTileAt, hasAttachment, placeTile, placeWall } from '../world/terrain';
 import { settlement, type NpcState, type PlanLayer, type PlanState } from './state';
 
 /** How many plans a village may hold at once, and how far from the player one may be placed. */
@@ -23,6 +29,24 @@ export const MAX_PLANS = 400;
 export const PLAN_RANGE = 48;
 /** Seconds of work to build one plan (before skill and a hammer). */
 export const BUILD_TIME: Record<PlanLayer, number> = { fg: 1.2, bg: 1, obj: 3 };
+/** Seconds of work to take one down: a base plus the material's hardness. */
+export const REMOVE_TIME: Record<PlanLayer, number> = { fg: 1, bg: 0.8, obj: 2 };
+/** Blocks harder to mine than a stone pickaxe can manage are left to the player. */
+export const REMOVE_MAX_TIER = 1;
+
+/** Seconds of work a plan takes (before skill and a hammer). */
+export function planWork(ctx: SimContext, p: PlanState): number {
+  if (!p.remove) return BUILD_TIME[p.layer];
+  const r = ctx.world.reg;
+  const hard = p.layer === 'fg' ? r.tiles[r.tileIndex.get(p.item) ?? 0]?.hardness : p.layer === 'bg' ? r.walls[r.wallIndex.get(p.item) ?? 0]?.hardness : ctx.content.maps.objects.get(p.item)?.hardness;
+  return REMOVE_TIME[p.layer] + Math.max(0, hard ?? 0) * 0.5;
+}
+
+/** The object a plan builds or takes down (null for blocks and walls). */
+export function planObject(ctx: SimContext, p: PlanState): string | null {
+  if (p.layer !== 'obj') return null;
+  return p.remove ? p.item : ctx.content.maps.items.get(p.item)?.place?.object ?? null;
+}
 /** A builder works this close to a plan (horizontally, and from mid-body vertically). */
 export const BUILD_REACH_X = 4.5;
 export const BUILD_REACH_Y = 5;
@@ -55,7 +79,7 @@ export function planLayerOf(ctx: SimContext, item: string): PlanLayer | null {
 /** Tiles a plan covers (an object's footprint grows up from its origin). */
 export function planCells(ctx: SimContext, p: PlanState): Array<[number, number]> {
   if (p.layer !== 'obj') return [[p.x, p.y]];
-  const od = ctx.content.maps.objects.get(ctx.content.maps.items.get(p.item)?.place?.object ?? '');
+  const od = ctx.content.maps.objects.get(planObject(ctx, p) ?? '');
   const [w, h] = od?.size ?? [1, 1];
   const out: Array<[number, number]> = [];
   for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) out.push([ctx.world.wrap(p.x + dx), p.y - dy]);
@@ -105,6 +129,43 @@ export function addPlan(ctx: SimContext, p: PlayerState, item: string, aimX: num
   return plan;
 }
 
+/**
+ * Mark what stands at (aimX, aimY) for taking down: the object there, else the block, else (with
+ * `back`, or when the front is empty) the back wall. Returns the plan or an error code.
+ */
+export function addRemovalPlan(ctx: SimContext, p: PlayerState, aimX: number, aimY: number, back: boolean): PlanState | string {
+  const w = ctx.world;
+  if (Math.hypot(wrapDx(p.location.x, aimX, w.width), aimY - p.location.y) > PLAN_RANGE) return 'too_far';
+  if (planList(ctx).length >= MAX_PLANS) return 'too_many_plans';
+  const x = w.wrap(Math.floor(aimX)), y = Math.floor(aimY);
+  if (y < 1 || y >= WORLD_HEIGHT - 1) return 'out_of_bounds';
+  const owner = p.social.factions[0] ?? p.id;
+  const plan: PlanState = { id: '', item: '', layer: 'fg', x, y, owner, by: p.id, at: ctx.now, remove: true };
+  const o = back ? undefined : w.objectAt(x, y);
+  const fg = back ? 0 : w.tiles.fg(x, y);
+  if (o) {
+    const od = ctx.content.maps.objects.get(o.def);
+    if (!od || od.hardness < 0) return 'plan_unsupported';
+    if (o.owner !== p.id && !p.social.factions.includes(o.owner)) return 'not_yours';
+    Object.assign(plan, { layer: 'obj', item: o.def, x: o.x, y: o.y });
+  } else if (fg !== 0) {
+    const td = w.reg.tiles[fg]!;
+    if (td.hardness < 0 || w.reg.kind[fg] === K_PLANT || w.reg.kind[fg] === K_DECOR) return 'plan_unsupported';
+    if (td.minTier > REMOVE_MAX_TIER) return 'plan_too_hard';
+    Object.assign(plan, { layer: 'fg', item: td.id });
+  } else {
+    const b = w.tiles.bg(x, y);
+    if (b === 0) return 'nothing_there';
+    const wd = w.reg.walls[b]!;
+    if (wd.hardness < 0) return 'plan_unsupported';
+    Object.assign(plan, { layer: 'bg', item: wd.id });
+  }
+  for (const [cx, cy] of planCells(ctx, plan)) if (planAt(ctx, cx, cy, plan.layer === 'bg')) return 'occupied';
+  plan.id = newId(ctx, 'plan');
+  plans(ctx)[plan.id] = plan;
+  return plan;
+}
+
 /** Remove the plan(s) covering a tile: the block or object, else the back wall. Returns how many. */
 export function cancelPlanAt(ctx: SimContext, x: number, y: number): number {
   const p = planAt(ctx, x, y, false) ?? planAt(ctx, x, y, true);
@@ -116,6 +177,12 @@ export function cancelPlanAt(ctx: SimContext, x: number, y: number): number {
 /** The world already holds what the plan asks for (someone built it by hand). */
 export function planDone(ctx: SimContext, p: PlanState): boolean {
   const w = ctx.world;
+  if (p.remove) {
+    if (p.layer === 'fg') return w.reg.tiles[w.tiles.fg(p.x, p.y)]?.id !== p.item;
+    if (p.layer === 'bg') return w.reg.walls[w.tiles.bg(p.x, p.y)]?.id !== p.item;
+    const o = w.objectAt(p.x, p.y);
+    return !o || o.def !== p.item || o.x !== p.x || o.y !== p.y;
+  }
   const place = ctx.content.maps.items.get(p.item)?.place;
   if (!place) return true;
   if (p.layer === 'fg') return w.reg.tiles[w.tiles.fg(p.x, p.y)]?.id === place.tile;
@@ -127,6 +194,7 @@ export function planDone(ctx: SimContext, p: PlanState): boolean {
 /** Why a plan cannot be built right now (null: it can, as far as the spot goes). */
 export function planError(ctx: SimContext, p: PlanState): string | null {
   const w = ctx.world;
+  if (p.remove) return null;
   const place = ctx.content.maps.items.get(p.item)?.place;
   if (!place) return 'plan_unsupported';
   if (p.layer === 'fg') return canPlaceTileAt(ctx, w.reg.tileIndex.get(place.tile!) ?? 0, p.x, p.y);
@@ -143,7 +211,7 @@ export function inBuildReach(ctx: SimContext, n: NpcState, p: PlanState): boolea
 
 /** Whether a settler's body overlaps the plan's tiles (they would build themselves in). */
 export function standsInPlan(ctx: SimContext, n: NpcState, p: PlanState): boolean {
-  if (p.layer === 'bg') return false;
+  if (p.layer === 'bg' || p.remove) return false;
   const W = ctx.world.width;
   return planCells(ctx, p).some(([cx, cy]) => {
     const dx = wrapDx(cx, n.x, W);
@@ -157,6 +225,7 @@ export function standsInPlan(ctx: SimContext, n: NpcState, p: PlanState): boolea
  */
 export function buildPlan(ctx: SimContext, n: NpcState, p: PlanState): string | null {
   const w = ctx.world;
+  if (p.remove) return takeDown(ctx, n, p);
   const inv = getInventory(ctx, n.inventoryId);
   if (countItem(inv, p.item) <= 0) return 'no_material';
   const place = ctx.content.maps.items.get(p.item)?.place;
@@ -181,6 +250,32 @@ export function buildPlan(ctx: SimContext, n: NpcState, p: PlanState): string | 
   return null;
 }
 
+/**
+ * Take down what a removal plan marks. The builder picks up what comes down (what does not fit
+ * stays on the ground for haulers) and later hands it in at the stores. Null when done.
+ */
+function takeDown(ctx: SimContext, n: NpcState, p: PlanState): string | null {
+  const w = ctx.world;
+  const before = new Set(Object.keys(ctx.state.drops));
+  if (!planDone(ctx, p)) {
+    if (p.layer === 'fg') {
+      if (!breakTile(ctx, p.x, p.y, { by: n.id })) return 'plan_unsupported';
+    } else if (p.layer === 'bg') {
+      if (!breakWall(ctx, p.x, p.y, { by: n.id })) return 'plan_unsupported';
+    } else {
+      const o = w.objectAt(p.x, p.y);
+      if (o) removeObject(ctx, o, 'deconstructed', { by: n.id });
+    }
+  }
+  for (const [id, d] of Object.entries(ctx.state.drops)) {
+    if (before.has(id) || d.by !== n.id) continue;
+    if (new Transaction(ctx).add(n.inventoryId, d.stack).commit().ok) delete ctx.state.drops[id];
+  }
+  delete plans(ctx)[p.id];
+  ctx.events.emit('plan.built', { planId: p.id, npcId: n.id, item: p.item, layer: p.layer, x: p.x, y: p.y, removed: true });
+  return null;
+}
+
 /** Plans near a point that a builder there would work on. */
 export function plansNear(ctx: SimContext, x: number, y: number, r: number): PlanState[] {
   const W = ctx.world.width;
@@ -190,7 +285,7 @@ export function plansNear(ctx: SimContext, x: number, y: number, r: number): Pla
 /** Materials the plans near a point still need, item → count. */
 export function materialsNeeded(ctx: SimContext, x: number, y: number, r: number): Map<string, number> {
   const out = new Map<string, number>();
-  for (const p of plansNear(ctx, x, y, r)) out.set(p.item, (out.get(p.item) ?? 0) + 1);
+  for (const p of plansNear(ctx, x, y, r)) if (!p.remove) out.set(p.item, (out.get(p.item) ?? 0) + 1);
   return out;
 }
 
@@ -205,6 +300,14 @@ registerCommand('planPlace', {
   quiet: true,
   run: (ctx, p, c) => {
     const r = addPlan(ctx, p, c.item, c.x, c.y);
+    return typeof r === 'string' ? r : { data: { planId: r.id } };
+  },
+});
+registerCommand('planRemove', {
+  schema: S.obj({ type: str, x: num, y: num, back: S.opt(S.bool()) }),
+  quiet: true,
+  run: (ctx, p, c) => {
+    const r = addRemovalPlan(ctx, p, c.x, c.y, !!c.back);
     return typeof r === 'string' ? r : { data: { planId: r.id } };
   },
 });

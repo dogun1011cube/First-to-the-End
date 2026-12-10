@@ -311,7 +311,8 @@ export class VillagePanel extends Panel {
     const list = planList(ctx);
     const box = h('div.village-plans', null, h('div.section-title', null, `⌂ ${t('village.plans')}`));
     const builders = settlers.filter((n) => !n.leaving && workPriority(n, 'build') > 0).length;
-    box.appendChild(h('div.kv', null, h('span', null, t('village.planCount', { n: list.length })), h('span.v', null, t('village.builders', { n: builders }))));
+    const removals = list.filter((p) => p.remove).length;
+    box.appendChild(h('div.kv', null, h('span', null, removals ? t('village.planCountRemove', { n: list.length - removals, r: removals }) : t('village.planCount', { n: list.length })), h('span.v', null, t('village.builders', { n: builders }))));
     if (list.length && !builders) box.appendChild(h('div.warn-note', null, t('village.noBuilder')));
     const missing = new Map<string, number>();
     let waiting = 0;

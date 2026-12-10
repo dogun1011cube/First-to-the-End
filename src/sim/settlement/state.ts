@@ -89,7 +89,7 @@ export interface NpcState {
   stayRoll?: number;
   immuneUntil?: number;
   hurtAt?: number;
-  stats: { harvested: number; hauled: number; kills: number; meals: number; festivals?: number; gifts?: number; built?: number };
+  stats: { harvested: number; hauled: number; kills: number; meals: number; festivals?: number; gifts?: number; built?: number; removed?: number };
   /** The personal goal being pursued (content/core/goals.json id), its counter at the start, and when it was taken up. */
   goal?: { id: string; base: number; since: number };
   /** Goals reached (latest last) and when the next may be taken up. */
@@ -139,7 +139,10 @@ export type PlanLayer = 'fg' | 'bg' | 'obj';
  */
 export interface PlanState {
   id: string;
+  /** The item that builds it; for a removal plan, what comes down (object def, tile or wall id). */
   item: string;
+  /** A removal (deconstruction) plan: builders take down what stands there and leave the drops. */
+  remove?: boolean;
   layer: PlanLayer;
   x: number;
   y: number;

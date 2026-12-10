@@ -27,6 +27,9 @@ import { LIQ_LAVA } from '../../sim/world/constants';
 import { beltAt } from '../../sim/world/belts';
 import { wrapDx } from '../../sim/world/constants';
 import type { NpcState, SettlementState } from '../../sim/settlement/state';
+
+/** Tools that mark things for taking down in plan mode (as in the scene's input). */
+const REMOVE_TOOLS: ReadonlySet<string> = new Set(['pickaxe', 'axe', 'shovel', 'drill', 'hammer']);
 import { getLang } from '../i18n';
 
 const near = (x: number, ref: number, width: number) => x + width * Math.round((ref - x) / width);
@@ -524,6 +527,7 @@ export class EntityRenderer {
   /**
    * Construction plans as blueprints: the item's look, faded and tinted, in a frame whose colour says
    * how it stands (blue: ready for a builder, amber: waiting for material, grey: waiting for support).
+   * Removal plans are a red frame crossed out over what is to come down.
    */
   private drawPlans(ctx: SimContext, refX: number, inView: (x: number, y: number, m?: number) => boolean): void {
     const W = ctx.world.width;
@@ -533,6 +537,16 @@ export class EntityRenderer {
     for (const pl of planList(ctx)) {
       const px = near(pl.x, refX, W);
       if (!inView(px, pl.y, 6)) continue;
+      if (pl.remove) {
+        const od = pl.layer === 'obj' ? ctx.content.maps.objects.get(pl.item) : undefined;
+        const [w, h] = od?.size ?? [1, 1];
+        const x0 = px * TS + 0.5, y0 = (pl.y - h + 1) * TS + 0.5, ww = w * TS - 1, hh = h * TS - 1;
+        const a = pl.layer === 'bg' ? 0.55 : 0.9;
+        g.fillStyle(0xff5a4a, pl.layer === 'bg' ? 0.08 : 0.16).fillRect(x0, y0, ww, hh);
+        g.lineStyle(1, 0xff5a4a, a).strokeRect(x0, y0, ww, hh);
+        g.lineBetween(x0, y0, x0 + ww, y0 + hh).lineBetween(x0 + ww, y0, x0, y0 + hh);
+        continue;
+      }
       const color = !pl.blocked ? 0x7fb0ff : pl.blocked === 'no_material' ? 0xffb050 : 0x9a9aa6;
       let img = this.planSprites.get(pl.id);
       if (!img) {
@@ -565,6 +579,18 @@ export class EntityRenderer {
     const stack = ctx.state.inventories[me.inventoryId]?.slots[me.selected];
     const def = stack ? ctx.content.maps.items.get(stack.item) : undefined;
     const vx = near(tx, refX, W);
+    const removeTool = cur.plan && def?.tool && REMOVE_TOOLS.has(def.tool.type) && !(stack && planLayerOf(ctx, stack.item));
+    if (removeTool) {
+      // Plan mode with a digging tool: outline what a click would mark for taking down.
+      const back = def!.tool!.type === 'hammer';
+      const o = back ? undefined : ctx.world.objectAt(wx, ty);
+      const od = o ? ctx.content.maps.objects.get(o.def) : undefined;
+      const has = back ? ctx.world.tiles.bg(wx, ty) !== 0 : !!o || ctx.world.tiles.fg(wx, ty) !== 0;
+      const [w, h] = od?.size ?? [1, 1];
+      const bx = o ? near(o.x, refX, W) : vx, by = o ? o.y : ty;
+      this.cursor.lineStyle(1, has ? 0xff6a5a : 0x9a9aa6, 0.95).strokeRect(bx * TS + 0.5, (by - h + 1) * TS + 0.5, w * TS - 1, h * TS - 1);
+      return;
+    }
     if (cur.plan && stack && planLayerOf(ctx, stack.item)) {
       // Plan mode: the blueprint goes where the item would, reach aside (builders do the walking).
       const layer = planLayerOf(ctx, stack.item)!;

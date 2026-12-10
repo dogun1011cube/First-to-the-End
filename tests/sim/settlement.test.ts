@@ -1169,6 +1169,49 @@ describe('construction plans', () => {
     sim.advance(2);
     expect(planList(ctx)).toHaveLength(0);
   });
+
+  it('removal plans: builders take things down from the top and bring what comes down to the stores', () => {
+    const v = village({ settler: true });
+    const { sim, x, gy } = v;
+    const { ctx } = sim;
+    const n = v.n!;
+    n.job = 'builder';
+    n.traits = [];
+    const store = v.put('storehouse', x + 20);
+    expect(new Transaction(ctx).add(store.inventoryId!, makeStack(ctx, 'hammer', 1)).commit().ok).toBe(true);
+    const w = sim.world;
+    const stone = w.reg.tid('stone');
+    for (const y of [gy - 2, gy - 1, gy]) w.tiles.setFg(x + 26, y, stone, META_PLACED);
+    w.tiles.setBg(x + 27, gy, w.reg.wallIndex.get('plank_wall')!);
+    const chair = v.put('chair', x + 29);
+    const other = placeObject(ctx, ctx.content.object('chair'), x + 32, gy, 'someone_else');
+    const mark = (tx: number, ty: number, back = false) => processCommand(ctx, v.p.id, { type: 'planRemove', x: tx + 0.5, y: ty + 0.5, back });
+    for (const y of [gy, gy - 1, gy - 2]) expect(mark(x + 26, y).ok).toBe(true); // marked bottom-up on purpose
+    expect(mark(x + 26, gy).error).toBe('occupied');
+    expect(mark(x + 27, gy, true).ok).toBe(true);
+    expect(mark(x + 29, gy - 1).ok).toBe(true); // anywhere on the chair marks the whole chair
+    expect(mark(x + 32, gy).error).toBe('not_yours');
+    expect(mark(x + 34, gy - 3).error).toBe('nothing_there');
+    expect(mark(x + 90, gy).error).toBe('too_far');
+    expect(planList(ctx).filter((p) => p.remove)).toHaveLength(5);
+    // A build plan waits behind the removals: builders clear first.
+    const order: number[] = [];
+    ctx.events.on('tile.broken', (e) => { if (e.x === w.wrap(x + 26)) order.push(e.y); }, { name: 'test.order' });
+    for (let i = 0; i < 600 && planList(ctx).length; i++) sim.advance(0.5);
+    expect(planList(ctx)).toHaveLength(0);
+    expect(order).toEqual([gy - 2, gy - 1, gy]); // from the top down
+    for (const y of [gy - 2, gy - 1, gy]) expect(w.tiles.fg(x + 26, y)).toBe(0);
+    expect(w.tiles.bg(x + 27, gy)).toBe(0);
+    expect(ctx.state.objects[chair.id]).toBeUndefined();
+    expect(ctx.state.objects[other.id]).toBeDefined();
+    expect(n.stats.removed).toBe(5);
+    // What came down is handed in at the storehouse (or still carried on the way there): nothing is lost.
+    for (let i = 0; i < 120 && countItem(getInventory(ctx, n.inventoryId), 'stone') > 0; i++) sim.advance(0.5);
+    const inStore = getInventory(ctx, store.inventoryId!);
+    expect(countItem(inStore, 'stone')).toBe(3);
+    expect(countItem(inStore, 'chair')).toBe(1);
+    expect(countItem(inStore, 'plank_wall')).toBe(1);
+  });
 });
 
 describe('routes', () => {

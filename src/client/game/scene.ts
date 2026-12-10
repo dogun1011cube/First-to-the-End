@@ -29,6 +29,9 @@ import { noticeText } from '../ui/format';
 import type { SimContext } from '../../sim/context';
 import type { PlayerState } from '../../sim/state';
 import { WorldgenStreamer } from './worldgen';
+
+/** Tools that mark things for taking down in plan mode (a hammer marks back walls). */
+const REMOVE_TOOLS: ReadonlySet<string> = new Set(['pickaxe', 'axe', 'shovel', 'drill', 'hammer']);
 import { planLayerOf } from '../../sim/settlement/construction';
 
 const near = (x: number, ref: number, width: number) => x + width * Math.round((ref - x) / width);
@@ -366,12 +369,17 @@ export class WorldScene extends Phaser.Scene {
     // Plan mode: a placeable item in hand paints plans (one per tile the cursor crosses), spending nothing.
     const held = ctx.state.inventories[me.inventoryId]?.slots[me.selected];
     const plannable = this.planMode && !!held && !!planLayerOf(ctx, held.item);
-    if (plannable && use) {
+    // A digging tool in hand marks things for taking down instead (a hammer: back walls).
+    const tool = this.planMode && held ? ctx.content.maps.items.get(held.item)?.tool?.type : undefined;
+    const removing = !plannable && !!tool && REMOVE_TOOLS.has(tool);
+    if ((plannable || removing) && use) {
       const tile = `${Math.floor(ctx.world.wrap(aimX))},${Math.floor(this.aim.y)}`;
       if (tile !== this.planBrush) {
         this.planBrush = tile;
-        const r = s.command({ type: 'planPlace', item: held!.item, x: aimX, y: this.aim.y });
-        if (!r.ok && r.error && r.error !== 'occupied') this.onPlanError(r.error);
+        const r = removing
+          ? s.command({ type: 'planRemove', x: aimX, y: this.aim.y, back: tool === 'hammer' })
+          : s.command({ type: 'planPlace', item: held!.item, x: aimX, y: this.aim.y });
+        if (!r.ok && r.error && r.error !== 'occupied' && r.error !== 'nothing_there') this.onPlanError(r.error);
       }
       use = false;
     } else this.planBrush = '';
