@@ -2,7 +2,8 @@
  * Vegetation over time: crops and saplings grow through stages (needing light, a tolerable
  * temperature and optionally water), saplings become trees, grass spreads over exposed soil and
  * wild plants regrow on grassland. Growth is computed from planting time so it also catches up
- * for crops in chunks that were not loaded.
+ * for crops in chunks that were not loaded. While loaded, crops on tilled farmland grow 50% faster,
+ * and any crop that is watered (rain today, rain now or water within a few tiles) another 35%.
  */
 import type { SimContext } from '../context';
 import type { TreeDef } from '../content/types';
@@ -10,13 +11,17 @@ import { DAY } from '../state';
 import { K_AIR } from '../content/tiles';
 import { CHUNK, CHUNK_SHIFT, META_PLACED, META_VAR_MASK, WORLD_HEIGHT } from './constants';
 import { baseTemperatureAt } from './geography';
-import { localTemperature } from './weather';
+import { localTemperature, precipitationAt, weatherAt } from './weather';
+
+export const FARMLAND_BONUS = 0.5;
+export const WATERED_BONUS = 0.35;
 
 /** Medium tier (1 s): advance planted crops and saplings. */
 export function updatePlants(ctx: SimContext, dt: number): void {
   const w = ctx.world;
   const reg = w.reg;
-  for (const [key, planted] of Object.entries(ctx.state.world.plants)) {
+  for (const [key, plantedAt] of Object.entries(ctx.state.world.plants)) {
+    let planted = plantedAt;
     const [xs, ys] = key.split(',');
     const x = Number(xs), y = Number(ys);
     if (!w.tiles.hasChunk(x >> CHUNK_SHIFT, y >> CHUNK_SHIFT)) continue;
@@ -40,6 +45,14 @@ export function updatePlants(ctx: SimContext, dt: number): void {
       continue;
     }
     const stages = Math.max(1, g.stages);
+    if (!g.tree) {
+      // Growth bonuses move the planting time back, so the stage maths below stays one formula.
+      const bonus = growthBonus(ctx, x, y);
+      if (bonus > 0 && (w.tiles.meta(x, y) & META_VAR_MASK) < stages - 1) {
+        planted -= dt * bonus;
+        ctx.state.world.plants[key] = planted;
+      }
+    }
     const progress = (ctx.now - planted) / (g.days * DAY);
     const stage = Math.min(stages - 1, Math.floor(progress * (stages - 1) + 1e-9));
     const meta = w.tiles.meta(x, y);
@@ -56,6 +69,22 @@ export function updatePlants(ctx: SimContext, dt: number): void {
       if (stage === stages - 1) ctx.events.emit('plant.grown', { x, y, plant: def.id, result: 'ripe' });
     }
   }
+}
+
+/** Extra growth rate for the crop at (x, y): tilled ground and watering (0 = none). */
+export function growthBonus(ctx: SimContext, x: number, y: number): number {
+  const w = ctx.world;
+  let bonus = 0;
+  if (w.reg.tileId(w.tiles.fg(x, y + 1)) === 'farmland') bonus += FARMLAND_BONUS;
+  if (isWatered(ctx, x, y)) bonus += WATERED_BONUS;
+  return bonus;
+}
+
+/** Rain today in this weather zone, rain falling here now, or fresh water close by. */
+export function isWatered(ctx: SimContext, x: number, y: number): boolean {
+  if (weatherAt(ctx, x).rainToday > 0) return true;
+  if (precipitationAt(ctx, x, y) === 'rain' && ctx.world.skyExposed(x, y, 48)) return true;
+  return nearWater(ctx, x, y);
 }
 
 function nearWater(ctx: SimContext, x: number, y: number): boolean {

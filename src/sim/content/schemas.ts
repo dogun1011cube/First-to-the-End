@@ -8,7 +8,7 @@ const stack = S.obj({ item: ID, count: S.num({ min: 0 }), chance: S.opt(S.num({ 
 const damageMap = S.rec(S.num());
 const attrMap = S.rec(S.num(), true);
 
-const TOOL_TYPES = ['axe', 'pickaxe', 'hammer', 'sickle', 'shovel', 'drill', 'scanner', 'knife'];
+const TOOL_TYPES = ['axe', 'pickaxe', 'hammer', 'sickle', 'shovel', 'drill', 'scanner', 'knife', 'hoe'];
 const rgb = S.arr(S.num({ min: 0, max: 2 }), { minItems: 3, maxItems: 3 });
 const art = S.obj({ style: S.str(), colors: S.arr(COLOR, { minItems: 1, maxItems: 8 }), accent: S.opt(S.arr(COLOR)) });
 const tool = S.obj({

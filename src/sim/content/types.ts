@@ -177,7 +177,7 @@ export interface ArtDef {
   accent?: string[];
 }
 
-export type ToolType = 'axe' | 'pickaxe' | 'hammer' | 'sickle' | 'shovel' | 'drill' | 'scanner' | 'knife';
+export type ToolType = 'axe' | 'pickaxe' | 'hammer' | 'sickle' | 'shovel' | 'drill' | 'scanner' | 'knife' | 'hoe';
 
 /**
  * Tile kinds decide collision and interaction:

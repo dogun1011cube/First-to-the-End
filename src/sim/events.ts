@@ -22,6 +22,7 @@ export interface GameEvents {
   'item.broken': { playerId: string; item: string };
   'item.picked': { playerId: string; item: string; count: number };
   'tile.broken': { x: number; y: number; tile: string; by: string };
+  'tile.tilled': { x: number; y: number; by: string };
   'wall.broken': { x: number; y: number; wall: string; by: string };
   'tree.felled': { x: number; y: number; logs: number; by: string };
   'block.placed': { playerId: string; item: string; x: number; y: number };

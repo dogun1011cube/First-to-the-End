@@ -1296,6 +1296,60 @@
   }
  },
  {
+  "id": "stone_hoe",
+  "category": "tools",
+  "inputs": [
+   {
+    "item": "stone",
+    "count": 2
+   },
+   {
+    "item": "stick",
+    "count": 2
+   },
+   {
+    "item": "rope",
+    "count": 1
+   }
+  ],
+  "outputs": [
+   {
+    "item": "stone_hoe",
+    "count": 1
+   }
+  ],
+  "time": 4,
+  "xp": 3
+ },
+ {
+  "id": "bronze_hoe",
+  "category": "tools",
+  "inputs": [
+   {
+    "item": "bronze_ingot",
+    "count": 2
+   },
+   {
+    "item": "stick",
+    "count": 2
+   }
+  ],
+  "outputs": [
+   {
+    "item": "bronze_hoe",
+    "count": 1
+   }
+  ],
+  "time": 7,
+  "station": "anvil",
+  "xp": 5,
+  "requires": {
+   "techs": [
+    "bronze_working"
+   ]
+  }
+ },
+ {
   "id": "sickle",
   "category": "tools",
   "inputs": [

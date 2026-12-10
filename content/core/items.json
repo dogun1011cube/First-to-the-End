@@ -1885,6 +1885,80 @@
   }
  },
  {
+  "id": "stone_hoe",
+  "name": {
+   "en": "Stone Hoe",
+   "ko": "돌 괭이"
+  },
+  "desc": {
+   "en": "Tills dirt and grass into farmland. Crops on farmland grow faster, and faster still when watered by rain or nearby water.",
+   "ko": "흙과 풀밭을 경작지로 만듭니다. 경작지의 작물은 더 빨리 자라고, 비나 근처의 물로 젖으면 더 빨리 자랍니다."
+  },
+  "category": "tool",
+  "material": "stone",
+  "stackSize": 1,
+  "weight": 2,
+  "volume": 2,
+  "value": 7,
+  "color": "#8a8a86",
+  "durability": 150,
+  "tool": {
+   "type": "hoe",
+   "tier": 1,
+   "power": 1,
+   "speed": 1
+  },
+  "equip": {
+   "slot": "mainhand"
+  },
+  "weapon": {
+   "kind": "melee",
+   "damage": {
+    "physical": 4
+   },
+   "range": 2,
+   "cooldown": 1,
+   "staminaCost": 7
+  }
+ },
+ {
+  "id": "bronze_hoe",
+  "name": {
+   "en": "Bronze Hoe",
+   "ko": "청동 괭이"
+  },
+  "desc": {
+   "en": "A sturdier hoe that tills quickly.",
+   "ko": "빠르게 땅을 일구는 튼튼한 괭이입니다."
+  },
+  "category": "tool",
+  "material": "bronze",
+  "stackSize": 1,
+  "weight": 1.8,
+  "volume": 2,
+  "value": 22,
+  "color": "#b0803c",
+  "durability": 360,
+  "tool": {
+   "type": "hoe",
+   "tier": 2,
+   "power": 1.5,
+   "speed": 1.6
+  },
+  "equip": {
+   "slot": "mainhand"
+  },
+  "weapon": {
+   "kind": "melee",
+   "damage": {
+    "physical": 6
+   },
+   "range": 2,
+   "cooldown": 0.9,
+   "staminaCost": 6
+  }
+ },
+ {
   "id": "shovel",
   "name": {
    "en": "Shovel",

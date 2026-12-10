@@ -1,6 +1,7 @@
 /**
  * Primary action ("use") driven by continuous input: what happens depends on the held item.
  *   tool / empty hand  → mine the aimed tile, object or (hammer) back wall
+ *   hoe                → till dirt or grass into farmland (otherwise mines like a tool)
  *   placeable item     → place its tile, wall or object at the aimed tile
  *   melee weapon       → swing (combat module resolves hits)
  *   ranged weapon      → fire a projectile (consumes ammo)
@@ -13,7 +14,7 @@ import { notify, type MiningState, type SimContext } from '../context';
 import type { ItemDef } from '../content/types';
 import type { ItemStack, PlayerState } from '../state';
 import { K_CROP, K_LEAVES, K_PLANT, K_TRUNK } from '../content/tiles';
-import { META_VAR_MASK, wrapDx } from '../world/constants';
+import { META_PLACED, META_VAR_MASK, wrapDx } from '../world/constants';
 import { breakTile, breakWall, placeTile, placeWall } from '../world/terrain';
 import { bodiesOverlap, canPlaceObject, placementOrigin, placeObject, removeObject } from '../world/objects';
 import { getInventory, Transaction } from './inventory';
@@ -68,6 +69,7 @@ export function miningRate(ctx: SimContext, p: PlayerState, tileIdx: number, def
   else if (tool.type === 'pickaxe' && want === 'shovel') match = true;
   else if (tool.type === 'axe' && (kind === K_TRUNK || kind === K_LEAVES || kind === K_PLANT)) match = true;
   else if (tool.type === 'sickle' && (kind === K_PLANT || kind === K_CROP || kind === K_LEAVES)) match = true;
+  else if (tool.type === 'hoe' && (kind === K_PLANT || kind === K_CROP)) match = true;
   const tier = match ? tool.tier : 0;
   if (t.minTier > tier) return { error: `need_tier:${t.minTier}` };
   let power = match ? tool.power * tool.speed : HAND.power;
@@ -113,7 +115,44 @@ export function updateUse(ctx: SimContext, dt: number): void {
       if (m.useCd <= 0) meleeSwing(ctx, p, def, inp.aimX, inp.aimY);
       continue;
     }
+    if (def?.tool?.type === 'hoe' && !tillError(ctx, tx, ty)) {
+      if (m.useCd <= 0) tillStep(ctx, p, def, tx, ty);
+      continue;
+    }
     mineStep(ctx, p, def, tx, ty, dt);
+  }
+}
+
+/** Soil a hoe turns into farmland. */
+const TILLABLE = new Set(['dirt', 'grass', 'jungle_grass', 'mud']);
+
+/** Why the tile at (x, y) cannot be tilled, or null when it can (soil with open space above). */
+export function tillError(ctx: SimContext, x: number, y: number): string | null {
+  const w = ctx.world;
+  if (!TILLABLE.has(w.reg.tileId(w.tiles.fg(x, y)))) return 'not_tillable';
+  if (w.reg.tileIndex.get('farmland') === undefined) return 'not_tillable';
+  const above = w.tiles.fg(x, y - 1);
+  if (above !== 0 && w.reg.kind[above] !== K_PLANT) return 'blocked';
+  if (w.objectAt(x, y - 1) || w.objectAt(x, y)) return 'blocked';
+  return null;
+}
+
+/** Till one tile: wild plants on top are cleared (dropping their yield), the soil becomes farmland. */
+function tillStep(ctx: SimContext, p: PlayerState, def: ItemDef, tx: number, ty: number): void {
+  const w = ctx.world;
+  const m = motionOf(ctx, p);
+  if (!inReach(ctx, p, tx, ty)) return;
+  const tool = def.tool!;
+  m.useCd = 0.45 / Math.max(0.3, tool.speed);
+  m.swing = Math.max(m.swing, 0.25);
+  m.swingDir = p.location.facing;
+  if (w.tiles.fg(tx, ty - 1) !== 0) breakTile(ctx, tx, ty - 1, { by: p.id });
+  w.tiles.setFg(tx, ty, w.reg.tileIndex.get('farmland')!, META_PLACED);
+  ctx.events.emit('tile.tilled', { x: tx & w.wmask, y: ty, by: p.id });
+  grantXp(ctx, p, 'gathering', 0.3, 'till');
+  if (p.status.mode !== 'creative') {
+    p.vitals.stamina = Math.max(0, p.vitals.stamina - 1.5);
+    wearHeld(ctx, p, 0.5 * stat(ctx, p, 'tool_wear'));
   }
 }
 
