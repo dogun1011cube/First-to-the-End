@@ -174,6 +174,33 @@ describe('logistics', () => {
     expect(has(end, 'log')).toBe(3);
   });
 
+  it('a merger belt takes a side line in only where the main line has a gap', () => {
+    const { sim, x, gy, put, has, away, p } = setup();
+    p.location.facing = 1;
+    // Main line on the floor: x … x+6 into a chest; a side line one row up (resting on the main
+    // belts) ends just before the merger at x+3.
+    for (let i = 0; i < 7; i++) if (i !== 3) put('conveyor_belt', i);
+    put('merger_belt', 3);
+    const chest = put('chest', 7);
+    for (const dx of [0, 1, 2]) put('conveyor_belt', dx, -1);
+    away();
+    // A dense main line and a side line of coal.
+    const main = ['log', 'log', 'log', 'log', 'log', 'log'].map((it, i) => onBelt(sim, it, x + 0.3 + i * BELT_GAP, gy));
+    const side = ['coal', 'coal', 'coal'].map((it, i) => onBelt(sim, it, x + 0.4 + i * 0.6, gy - 1));
+    let minGap = Infinity;
+    for (let t = 0; t < 80; t++) {
+      sim.advance(0.1);
+      const onMain = Object.values(sim.state.drops).filter((d) => d.y === gy && d.x > x && d.x < x + 7).sort((a, b) => a.x - b.x);
+      for (let i = 1; i < onMain.length; i++) minGap = Math.min(minGap, onMain[i]!.x - onMain[i - 1]!.x);
+    }
+    expect(main.every((d) => !sim.state.drops[d.id])).toBe(true);
+    expect(side.every((d) => !sim.state.drops[d.id])).toBe(true);
+    expect(has(chest, 'log')).toBe(6);
+    expect(has(chest, 'coal')).toBe(3);
+    // Items joined without crowding (the merge waits for room).
+    expect(minGap).toBeGreaterThanOrEqual(BELT_GAP - 0.05);
+  });
+
   it('belt items are not pulled toward a nearby player, only picked up by touch', () => {
     const { sim, p, x, gy, put } = setup();
     p.location.facing = 1;

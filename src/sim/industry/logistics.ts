@@ -18,6 +18,8 @@
  * needs no ramp: items fall off the end of a belt onto whatever is below.) Sorter belts carry items
  * like a belt, but an item matching the sorter's filter drops out through its bottom at the middle,
  * into the chest or machine below or onto the belt below; if nothing there takes it, it waits.
+ * Merger belts join lines: a belt line that ends right above a merger (one row up, the next column)
+ * drops its items into the merger's middle only where the line below has room, and waits otherwise.
  *
  * Direction (`state.dir`, 1 = right, -1 = left) is set from the placer's facing and flipped by
  * right-clicking a belt or with the inserter's panel. Everything persistent lives in object state
@@ -105,7 +107,7 @@ function storageAt(ctx: SimContext, x: number, y: number, self: string): ObjectS
 
 // ───────────────────────── belts ─────────────────────────
 
-type Exit = 'pass' | 'climb' | 'blocked' | 'consumed' | 'fall';
+type Exit = 'pass' | 'climb' | 'merge' | 'blocked' | 'consumed' | 'fall';
 
 /** Whether an item could be put down on a belt row at x without crowding another. */
 function beltEntryFree(ctx: SimContext, x: number, y: number): boolean {
@@ -144,6 +146,9 @@ function beltExit(ctx: SimContext, d: DropState, belt: ObjectState, dir: 1 | -1)
     return 'blocked';
   }
   if (w.solidAt(w.wrap(tx), row - 1)) return 'blocked';
+  // A merger just below the open end: drop in where the line below has a gap.
+  const down = w.objectAt(w.wrap(tx), row + 1);
+  if (down && down.y === row + 1 && ctx.content.fn(down.def, 'merger')) return beltEntryFree(ctx, tx + 0.5, row + 1) ? 'merge' : 'blocked';
   return 'fall';
 }
 
@@ -234,6 +239,13 @@ export function updateBelts(ctx: SimContext, dt: number): void {
         }
         // 'climb': once its centre is past the edge it is on the ramp, one row up.
         if (res === 'climb' && (nx - edgeLocal) * dir >= 0) d.y = belt.y - 1;
+        // 'merge': once its centre is past the edge it drops into the merger's middle, one row down.
+        if (res === 'merge' && (nx - edgeLocal) * dir >= 0) {
+          d.x = ctx.world.wrap(belt.x + dir + 0.5);
+          d.y = belt.y + 1;
+          d.vx = 0;
+          continue;
+        }
         // 'fall': keep going; once its centre passes the end, hop it clear of the belt so it does not
         // rest half on the edge, and let normal drop physics take over.
         if (res === 'fall' && (nx - edgeLocal) * dir > 0) {

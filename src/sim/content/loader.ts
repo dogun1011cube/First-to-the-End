@@ -256,7 +256,7 @@ function crossValidate(db: ContentDB): string[] {
           if (b.size[0] !== 1 || b.size[1] !== 1 || b.solid !== 'none') e.push(`object ${b.id}: a ramp conveyor must be 1×1 and not solid`);
         } else if (b.size[0] !== 1 || b.size[1] !== 1 || b.solid !== 'top') e.push(`object ${b.id}: a conveyor must be 1×1 with a solid top`);
       }
-      if (f.type === 'sorter' && !(b.functions ?? []).some((g) => g.type === 'conveyor' && !g.ramp)) e.push(`object ${b.id}: a sorter must also be a flat conveyor`);
+      if ((f.type === 'sorter' || f.type === 'merger') && !(b.functions ?? []).some((g) => g.type === 'conveyor' && !g.ramp)) e.push(`object ${b.id}: a ${f.type} must also be a flat conveyor`);
       if (f.type === 'inserter') {
         if (!(Number(f.rate) > 0)) e.push(`object ${b.id}: inserter needs rate`);
         if (b.size[0] !== 1 || b.size[1] !== 1) e.push(`object ${b.id}: an inserter must be 1×1`);

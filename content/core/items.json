@@ -4417,5 +4417,29 @@
   "art": {
    "shape": "object"
   }
+ },
+ {
+  "id": "merger_belt",
+  "name": {
+   "en": "Merger Belt",
+   "ko": "합류 벨트"
+  },
+  "desc": {
+   "en": "Place in the main line where a second line, one row up, ends.",
+   "ko": "한 줄 위의 다른 벨트 줄이 끝나는 자리 아래, 본선에 설치합니다."
+  },
+  "category": "placeable",
+  "material": "iron",
+  "stackSize": 99,
+  "weight": 1,
+  "volume": 2,
+  "value": 12,
+  "color": "#e0a040",
+  "place": {
+   "object": "merger_belt"
+  },
+  "art": {
+   "shape": "object"
+  }
  }
 ]

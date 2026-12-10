@@ -4048,5 +4048,37 @@
     "geothermal"
    ]
   }
+ },
+ {
+  "id": "merger_belt",
+  "category": "power",
+  "inputs": [
+   {
+    "item": "conveyor_belt",
+    "count": 1
+   },
+   {
+    "item": "gear",
+    "count": 1
+   },
+   {
+    "item": "iron_ingot",
+    "count": 1
+   }
+  ],
+  "outputs": [
+   {
+    "item": "merger_belt",
+    "count": 1
+   }
+  ],
+  "time": 4,
+  "xp": 4,
+  "station": "anvil",
+  "requires": {
+   "techs": [
+    "mechanics"
+   ]
+  }
  }
 ]

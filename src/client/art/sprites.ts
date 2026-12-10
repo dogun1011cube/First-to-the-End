@@ -344,6 +344,13 @@ const OBJ: Record<string, ObjPainter> = {
     }
     b.hline(0, W - 1, H - 1, p[0]!);
   },
+  merger(b, p, f, W, H) {
+    // A flat belt with a hopper mouth on top (where the line above drops in).
+    OBJ.belt!(b, p, f, W, H);
+    b.set(0, 0, p[3]!); b.set(W - 1, 0, p[3]!);
+    b.hline(1, W - 2, 0, shade(p[3]!, 0.6));
+    b.set(3, 0, p[0]!); b.set(4, 0, p[0]!);
+  },
   sorter(b, p, f, W, H) {
     // A flat belt with a trapdoor in the middle and a coloured gate post over it.
     OBJ.belt!(b, p, f, W, H);
@@ -456,7 +463,7 @@ const OBJ_FRAMES: Record<string, { n: number; fps: number }> = {
   // Machines animate only while running (see the object renderer); frame 0 is "off".
   generator: { n: 4, fps: 0.15 }, elamp: { n: 2, fps: 0 }, belt: { n: 4, fps: 0.1 }, inserter: { n: 5, fps: 0.16 }, battery: { n: 5, fps: 0 }, efurnace: { n: 4, fps: 0.2 }, autocrafter: { n: 4, fps: 0.25 },
   // Pipes: one frame per set of joined sides. Outlets: closed/open. Pumps and sprinklers run like machines.
-  ramp: { n: 4, fps: 0.1 }, sorter: { n: 4, fps: 0.1 }, steamengine: { n: 4, fps: 0.18 }, lavagen: { n: 4, fps: 0.3 },
+  ramp: { n: 4, fps: 0.1 }, sorter: { n: 4, fps: 0.1 }, merger: { n: 4, fps: 0.1 }, steamengine: { n: 4, fps: 0.18 }, lavagen: { n: 4, fps: 0.3 },
   pipe: { n: 16, fps: 0 }, pump: { n: 3, fps: 0.15 }, outlet: { n: 2, fps: 0 }, sprinkler: { n: 3, fps: 0.2 },
 };
 
