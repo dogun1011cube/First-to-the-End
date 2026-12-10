@@ -32,7 +32,7 @@ const equip = S.obj({
 
 const consumableEffect: Schema = S.obj({ type: S.str({ enum: ['vital', 'effect', 'cure', 'summon'] }), vital: S.opt(S.str()), amount: S.opt(S.num()), id: S.opt(ID), duration: S.opt(S.num()), ids: S.opt(S.arr(ID)), species: S.opt(ID), zones: S.opt(S.arr(S.str({ enum: ['sky', 'surface', 'underground', 'cavern', 'abyss'] }))) });
 
-const objectFunction: Schema = S.obj({ type: S.str({ enum: ['workstation', 'storage', 'bed', 'door', 'light', 'heat', 'research', 'comfort', 'loot', 'market', 'power', 'crafter', 'conveyor', 'inserter'] }) }, { additional: true });
+const objectFunction: Schema = S.obj({ type: S.str({ enum: ['workstation', 'storage', 'bed', 'door', 'light', 'heat', 'research', 'comfort', 'loot', 'market', 'power', 'crafter', 'conveyor', 'inserter', 'fluid', 'sorter'] }) }, { additional: true });
 
 export const CONTENT_SCHEMAS: Record<ContentKind, Schema> = {
   attributes: S.obj({ id: ID, name: S.text(), desc: S.text(true), base: S.num(), min: S.num(), max: S.num() }),

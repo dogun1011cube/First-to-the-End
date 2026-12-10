@@ -1,0 +1,224 @@
+/**
+ * Liquid networks: powered pumps draw from the world into pipes and tanks, outlets let it back out,
+ * sprinklers water crops, and liquid is moved (never made) — including when a pipe is taken away.
+ */
+import { describe, expect, it } from 'vitest';
+import { makeSim, makePlayer } from '../helpers';
+import type { Simulation } from '../../src/sim/sim';
+import type { ObjectState, PlayerState } from '../../src/sim/state';
+import { Transaction } from '../../src/sim/actor/inventory';
+import { placeObject, removeObject } from '../../src/sim/world/objects';
+import { fluidNetworkOf, fluidNetworks, sprinklerWaters, updateFluids } from '../../src/sim/industry/fluids';
+import { networkOf } from '../../src/sim/industry/power';
+import { LIQ_FULL, LIQ_LAVA, LIQ_WATER, META_PLACED } from '../../src/sim/world/constants';
+import { Simulation as Sim } from '../../src/sim/sim';
+
+interface Rig {
+  sim: Simulation;
+  p: PlayerState;
+  x: number;
+  gy: number;
+  put: (def: string, dx: number, dy?: number) => ObjectState;
+  stone: (dx: number, dy: number) => void;
+  water: (dx: number, dy: number, amount?: number, type?: number) => void;
+  /** Liquid of one kind lying in the world around the rig. */
+  worldLiquid: (type?: number) => number;
+}
+
+/** Flat stone floor with open sky; returns the row objects stand on. */
+function setup(): Rig {
+  const sim = makeSim();
+  const p = makePlayer(sim);
+  sim.advance(0.5);
+  const x = Math.floor(p.location.x) + 6;
+  const wd = sim.world;
+  let gy = 150;
+  while (!wd.solidAt(x, gy + 1)) gy++;
+  for (let xx = x - 10; xx <= x + 24; xx++) {
+    for (let y = gy - 40; y <= gy; y++) { wd.tiles.setFg(xx, y, 0, 0); wd.tiles.setLiquid(xx, y, 0, 0); }
+    wd.tiles.setFg(xx, gy + 1, wd.reg.tid('stone'), META_PLACED);
+  }
+  p.location.x = x - 8;
+  p.location.y = gy + 1;
+  const put = (def: string, dx: number, dy = 0) => placeObject(sim.ctx, sim.ctx.content.object(def), x + dx, gy + dy, p.id);
+  const stone = (dx: number, dy: number) => wd.tiles.setFg(x + dx, gy + dy, wd.reg.tid('stone'), META_PLACED);
+  const water = (dx: number, dy: number, amount = LIQ_FULL, type = LIQ_WATER) => wd.tiles.setLiquid(x + dx, gy + dy, amount, type);
+  const worldLiquid = (type = LIQ_WATER) => {
+    let n = 0;
+    for (let xx = x - 10; xx <= x + 24; xx++) for (let y = gy - 40; y <= gy; y++) if (wd.tiles.liqType(xx, y) === type) n += wd.tiles.liq(xx, y);
+    return n;
+  };
+  return { sim, p, x, gy, put, stone, water, worldLiquid };
+}
+
+/** A walled pool (x..x+3, two rows deep), a pump in it, and a pipe up over the wall to a tank. */
+function poolRig(r: Rig, powered = true) {
+  for (let dy = -3; dy <= 0; dy++) { r.stone(-1, dy); r.stone(4, dy); }
+  for (let dx = 0; dx <= 3; dx++) { r.water(dx, 0); r.water(dx, -1); }
+  const pump = r.put('electric_pump', 1);
+  const pipes = [r.put('pipe', 1, -2), r.put('pipe', 1, -3)];
+  for (let dx = 2; dx <= 7; dx++) pipes.push(r.put('pipe', dx, -3));
+  pipes.push(r.put('pipe', 7, -2));
+  const tank = r.put('fluid_tank', 8);
+  let gen: ObjectState | undefined;
+  if (powered) {
+    gen = r.put('burner_generator', -7);
+    r.put('power_pole', -4);
+    const tx = new Transaction(r.sim.ctx);
+    tx.addItem(gen.inventoryId!, 'coal', 20);
+    expect(tx.commit().ok).toBe(true);
+  }
+  return { pump, pipes, tank, gen };
+}
+
+const netAmount = (sim: Simulation, o: ObjectState) => fluidNetworkOf(sim.ctx, o.id)?.amount ?? 0;
+const allInNetworks = (sim: Simulation) => fluidNetworks(sim.ctx).reduce((s, n) => {
+  let a = 0;
+  for (const id of n.members) a += Number(sim.state.objects[id]?.state.liq ?? 0);
+  return s + a;
+}, 0);
+
+describe('liquid networks', () => {
+  it('a powered pump draws a pool up into pipes and a tank, moving liquid without making any', () => {
+    const r = setup();
+    const { pump, pipes, tank, gen } = poolRig(r);
+    // Everything touching joins one network.
+    const net = fluidNetworkOf(r.sim.ctx, tank.id)!;
+    expect(net.members).toHaveLength(pipes.length + 2);
+    expect(fluidNetworkOf(r.sim.ctx, pump.id)).toBe(net);
+    const pool = r.worldLiquid();
+    expect(pool).toBe(8 * LIQ_FULL);
+
+    r.sim.advance(1.2);
+    expect(pump.state.status).toBe('working');
+    expect(netAmount(r.sim, tank)).toBeGreaterThan(0);
+    expect(fluidNetworkOf(r.sim.ctx, tank.id)!.type).toBe(LIQ_WATER);
+
+    // One fluid step on its own: what leaves the world is exactly what the network gains.
+    const before = r.worldLiquid() + allInNetworks(r.sim);
+    updateFluids(r.sim.ctx, 0.25);
+    expect(r.worldLiquid() + allInNetworks(r.sim)).toBe(before);
+
+    // Over time the pool ends up in the tank (thin films left in the pool may soak away).
+    r.sim.advance(14);
+    const held = netAmount(r.sim, tank);
+    expect(held).toBeGreaterThan(pool * 0.75);
+    expect(held + r.worldLiquid()).toBeLessThanOrEqual(pool);
+    // Contents are spread by capacity: the tank and a pipe are about as full as each other.
+    const tankFill = Number(tank.state.liq) / 10200, pipeFill = Number(pipes[3]!.state.liq ?? 0) / 50;
+    expect(Math.abs(tankFill - pipeFill)).toBeLessThan(0.05);
+    // Nothing left to pump: the pump idles and stops asking the grid for power.
+    r.sim.advance(3);
+    expect(['no_liquid', 'full']).toContain(pump.state.status);
+    expect(networkOf(r.sim.ctx, gen!.id)!.demand).toBe(0);
+  });
+
+  it('needs power, and keeps to one liquid per network', () => {
+    const r = setup();
+    const { pump, tank } = poolRig(r, false);
+    r.sim.advance(2);
+    expect(pump.state.status).toBe('no_power');
+    expect(netAmount(r.sim, tank)).toBe(0);
+    expect(r.worldLiquid()).toBe(8 * LIQ_FULL);
+
+    // A network already holding water will not take lava.
+    tank.state.liq = 500;
+    tank.state.liqType = LIQ_WATER;
+    for (let dx = 0; dx <= 3; dx++) { r.water(dx, 0, 0, 0); r.water(dx, -1, 0, 0); }
+    r.water(0, 0, LIQ_FULL, LIQ_LAVA);
+    r.water(2, 0, LIQ_FULL, LIQ_LAVA);
+    const gen = r.put('burner_generator', -7);
+    r.put('power_pole', -4);
+    const tx = new Transaction(r.sim.ctx);
+    tx.addItem(gen.inventoryId!, 'coal', 5);
+    expect(tx.commit().ok).toBe(true);
+    r.sim.advance(1.5);
+    expect(pump.state.status).toBe('no_liquid');
+    expect(fluidNetworkOf(r.sim.ctx, tank.id)!.type).toBe(LIQ_WATER);
+    expect(netAmount(r.sim, tank)).toBe(500);
+    // With nothing to do the pump draws no power.
+    expect(networkOf(r.sim.ctx, gen.id)!.demand).toBe(0);
+  });
+
+  it('outlets let liquid out until closed', () => {
+    const r = setup();
+    const tank = r.put('fluid_tank', 0);
+    r.put('pipe', 2, -1);
+    r.put('pipe', 3, -1);
+    const outlet = r.put('outlet', 4, -1);
+    tank.state.liq = 3000;
+    tank.state.liqType = LIQ_WATER;
+    r.p.location.x = r.x + 1.5;
+    // Wrong commands are refused; closing works for the owner.
+    expect(r.sim.command(r.p.id, { type: 'fluidToggle', objectId: tank.id }).error).toBe('not_a_machine');
+
+    const total = () => netAmount(r.sim, tank) + r.worldLiquid();
+    r.sim.advance(2);
+    expect(outlet.state.running).toBe(true);
+    const out = 3000 - netAmount(r.sim, tank);
+    expect(out).toBeGreaterThan(200);
+    expect(total()).toBeLessThanOrEqual(3000);
+    expect(r.worldLiquid()).toBeGreaterThan(0);
+
+    expect(r.sim.command(r.p.id, { type: 'fluidToggle', objectId: outlet.id }).ok).toBe(true);
+    expect(outlet.state.closed).toBe(true);
+    r.sim.advance(0.5);
+    const held = netAmount(r.sim, tank);
+    r.sim.advance(2);
+    expect(netAmount(r.sim, tank)).toBe(held);
+    expect(outlet.state.running).toBe(false);
+  });
+
+  it('sprinklers water crops around them only while they have water', () => {
+    const r = setup();
+    const tank = r.put('fluid_tank', 0);
+    r.put('pipe', 2, 0);
+    const spr = r.put('sprinkler', 3);
+    expect(sprinklerWaters(r.sim.ctx, r.x + 6, r.gy)).toBe(false);
+    tank.state.liq = 30;
+    tank.state.liqType = LIQ_WATER;
+    r.sim.advance(1);
+    expect(spr.state.watering).toBe(true);
+    r.sim.advance(2.5);
+    expect(sprinklerWaters(r.sim.ctx, r.x + 6, r.gy)).toBe(true);
+    expect(sprinklerWaters(r.sim.ctx, r.x + 3 + 7, r.gy)).toBe(false);
+    // It uses its water up, then stops.
+    r.sim.advance(10);
+    expect(netAmount(r.sim, tank)).toBe(0);
+    expect(spr.state.watering).toBe(false);
+    r.sim.advance(2.5);
+    expect(sprinklerWaters(r.sim.ctx, r.x + 6, r.gy)).toBe(false);
+  });
+
+  it('taking a pipe away splits the network and spills what it held; contents survive a save', async () => {
+    const r = setup();
+    const a = r.put('fluid_tank', 0);
+    const mid = [r.put('pipe', 2, 0), r.put('pipe', 3, 0), r.put('pipe', 4, 0)];
+    const b = r.put('fluid_tank', 5);
+    a.state.liq = 4000;
+    a.state.liqType = LIQ_WATER;
+    r.sim.advance(0.5);
+    expect(fluidNetworkOf(r.sim.ctx, a.id)).toBe(fluidNetworkOf(r.sim.ctx, b.id));
+    expect(Number(b.state.liq)).toBeGreaterThan(1900);
+
+    const before = allInNetworks(r.sim) + r.worldLiquid();
+    const inPipe = Number(mid[1]!.state.liq);
+    expect(inPipe).toBeGreaterThan(0);
+    removeObject(r.sim.ctx, mid[1]!, 'test', { drop: false });
+    expect(r.sim.world.tiles.liq(r.x + 3, r.gy)).toBe(inPipe);
+    expect(allInNetworks(r.sim) + r.worldLiquid()).toBe(before);
+    expect(fluidNetworkOf(r.sim.ctx, a.id)).not.toBe(fluidNetworkOf(r.sim.ctx, b.id));
+
+    const { makeBundle, loadGame, validateChunks } = await import('../../src/sim/persistence');
+    const exported = r.sim.world.tiles.exportChunks();
+    const bundle = JSON.parse(JSON.stringify(makeBundle(r.sim.state, { palette: exported.palette, chunks: exported.chunks }, 'test')));
+    const loaded = loadGame(bundle.envelope, r.sim.ctx.content);
+    const chunks = validateChunks(bundle.chunks);
+    expect(loaded.ok && chunks).toBeTruthy();
+    if (!loaded.ok || !loaded.state || !chunks) return;
+    const sim2 = new Sim(loaded.state, r.sim.ctx.content, { chunks });
+    expect(fluidNetworkOf(sim2.ctx, a.id)!.amount).toBe(netAmount(r.sim, a));
+    expect(fluidNetworkOf(sim2.ctx, b.id)!.amount).toBe(netAmount(r.sim, b));
+    expect(fluidNetworkOf(sim2.ctx, b.id)!.type).toBe(LIQ_WATER);
+  });
+});

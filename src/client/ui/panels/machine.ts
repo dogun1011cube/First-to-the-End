@@ -1,8 +1,9 @@
 /**
- * Machine UI for objects on the power grid: the network's supply, demand and stored energy, a
+ * Machine UI for objects on the power grid and in liquid networks: the network's supply, demand and stored energy, a
  * generator's output and fuel, a battery's charge, an inserter's direction and filter, and for
  * automatic crafters the recipe picker (only recipes this player can run on this machine), the
- * batch progress and why it is stopped. The section sits in the container panel for machines with
+ * batch progress and why it is stopped; for pumps, pipes, tanks, outlets and sprinklers the liquid
+ * network's contents, a pump's state and an outlet's or sprinkler's switch. The section sits in the container panel for machines with
  * storage, and in its own `MachinePanel` for the rest (inserters, batteries, lamps, poles, solar).
  * Structural changes rebuild it (see `machineSignature`); progress and wattage update in place.
  */
@@ -18,20 +19,25 @@ import { FUEL_JOULES, crafterFn, crafterRecipes, networkOf, powerFn } from '../.
 import { recipeLock } from '../../../sim/actor/crafting';
 import { inserterFn, inserterSource, dirOf } from '../../../sim/industry/logistics';
 import { canUseObject } from '../../../sim/world/objects';
+import { fluidFn, fluidNetworkOf, liquidName } from '../../../sim/industry/fluids';
+import { LIQ_FULL } from '../../../sim/world/constants';
 
 export function isMachine(session: Session, o: ObjectState | undefined): boolean {
-  return !!o && !!powerFn(session.sim.ctx, o.def);
+  return !!o && (!!powerFn(session.sim.ctx, o.def) || !!fluidFn(session.sim.ctx, o.def));
 }
 
 export function machineSignature(session: Session, o: ObjectState): string {
   const st = o.state;
-  return `${st.recipe ?? ''}|${st.status ?? ''}|${st.powered ?? ''}|${st.running ?? ''}|${st.dir ?? ''}|${st.filter ?? ''}|${networkOf(session.sim.ctx, o.id)?.members.length ?? 0}`;
+  const fl = fluidFn(session.sim.ctx, o.def) ? fluidNetworkOf(session.sim.ctx, o.id) : undefined;
+  return `${st.recipe ?? ''}|${st.status ?? ''}|${st.powered ?? ''}|${st.running ?? ''}|${st.dir ?? ''}|${st.filter ?? ''}|${networkOf(session.sim.ctx, o.id)?.members.length ?? 0}|${st.closed ?? ''}|${fl?.members.length ?? ''}`;
 }
 
 export interface MachineActions {
   setRecipe(id: string | null): void;
   rotate(): void;
   setFilter(item: string | null): void;
+  /** Open/close an outlet, switch a sprinkler. */
+  toggle(): void;
 }
 
 const kj = (j: number) => fmt(Math.round(j / 100) / 10);
@@ -44,7 +50,7 @@ export interface MachineSection {
 
 export function machineSection(session: Session, o: ObjectState, act: MachineActions): MachineSection {
   const ctx = session.sim.ctx;
-  const f = powerFn(ctx, o.def)!;
+  const f = powerFn(ctx, o.def);
   const cr = crafterFn(ctx, o.def);
   const p = session.player;
   const el = h('div.machine');
@@ -52,7 +58,7 @@ export function machineSection(session: Session, o: ObjectState, act: MachineAct
 
   // Network line.
   const net = h('div.machine-net');
-  live.push(() => {
+  if (f) live.push(() => {
     const n = networkOf(ctx, o.id);
     const linked = (n?.members.length ?? 1) > 1;
     if (!n || (!linked && f.role === 'sink')) net.textContent = t('machine.noGrid');
@@ -64,9 +70,9 @@ export function machineSection(session: Session, o: ObjectState, act: MachineAct
     }
     net.classList.toggle('bad', !!n && n.demand > 0 && n.satisfaction < 1);
   });
-  el.appendChild(net);
+  if (f) el.appendChild(net);
 
-  if (f.role === 'source') {
+  if (f?.role === 'source') {
     const out = h('div');
     const fuel = h('div.dim');
     live.push(() => {
@@ -82,9 +88,9 @@ export function machineSection(session: Session, o: ObjectState, act: MachineAct
     });
     el.append(out, fuel);
     if (f.source !== 'solar') el.appendChild(h('div.hint', null, t('machine.fuelHint', { kj: fmt(FUEL_JOULES / 1000) })));
-  } else if (f.role === 'sink') {
+  } else if (f?.role === 'sink') {
     el.appendChild(h('div', null, t('machine.draw', { n: fmt(f.watts ?? 0) })));
-  } else if (f.role === 'battery') {
+  } else if (f?.role === 'battery') {
     const max = f.store ?? 1;
     const fill = h('div.progress-fill.battery');
     const txt = h('span');
@@ -96,6 +102,47 @@ export function machineSection(session: Session, o: ObjectState, act: MachineAct
       txt.textContent = t('machine.battery', { p: Math.round((c / max) * 100), kj: kj(c), max: kj(max) });
       flow.textContent = w > 0 ? t('machine.charging', { n: fmt(w) }) : w < 0 ? t('machine.discharging', { n: fmt(-w) }) : t('machine.batteryIdle');
     });
+  }
+
+  const fl = fluidFn(ctx, o.def);
+  if (fl) {
+    const tiles = (u: number) => fmt(Math.round((u / LIQ_FULL) * 10) / 10);
+    const fill = h('div.progress-fill.fluid');
+    const txt = h('span');
+    const info = h('div.dim');
+    el.append(h('div.machine-net', null, t('fluid.network')), h('div.progress', null, fill, txt), info);
+    live.push(() => {
+      const n = fluidNetworkOf(ctx, o.id);
+      const amount = n?.amount ?? 0, cap = Math.max(1, n?.capacity ?? fl.capacity);
+      const kind = liquidName(n?.type ?? 0);
+      fill.style.width = `${Math.min(100, (amount / cap) * 100).toFixed(1)}%`;
+      fill.classList.toggle('lava', kind === 'lava');
+      txt.textContent = amount > 0
+        ? t('fluid.contents', { liquid: t(`fluid.${kind}`), n: tiles(amount), max: tiles(cap) })
+        : t('fluid.empty', { max: tiles(cap) });
+      info.textContent = t('fluid.members', { n: n?.members.length ?? 1 });
+    });
+    const status = h('div.machine-status');
+    if (fl.role === 'pump') {
+      live.push(() => {
+        const s = String(o.state.status ?? 'idle');
+        status.textContent = hasKey(`fluid.status.${s}`) ? t(`fluid.status.${s}`) : s;
+        status.classList.toggle('bad', s !== 'working');
+      });
+      el.append(status, h('div.hint', null, t('fluid.pumpHint', { n: tiles(fl.rate ?? LIQ_FULL) })));
+    } else if (fl.role === 'outlet' || fl.role === 'sprinkler') {
+      const open = !o.state.closed;
+      el.appendChild(h('div.machine-pick', null,
+        h('span', null, fl.role === 'outlet' ? t(open ? 'fluid.open' : 'fluid.closed') : t(open ? 'fluid.on' : 'fluid.off')),
+        button(fl.role === 'outlet' ? t(open ? 'fluid.close' : 'fluid.openIt') : t(open ? 'fluid.turnOff' : 'fluid.turnOn'), () => act.toggle(), 'small')));
+      if (fl.role === 'sprinkler') {
+        live.push(() => {
+          status.textContent = o.state.watering ? t('fluid.watering') : o.state.closed ? '' : t('fluid.noWater');
+          status.classList.toggle('bad', !o.state.watering && !o.state.closed);
+        });
+        el.append(status, h('div.hint', null, t('fluid.sprinklerHint', { r: fl.radius ?? 6 })));
+      } else el.appendChild(h('div.hint', null, t('fluid.outletHint')));
+    } else el.appendChild(h('div.hint', null, t(fl.role === 'tank' ? 'fluid.tankHint' : 'fluid.pipeHint')));
   }
 
   if (inserterFn(ctx, o.def)) {
@@ -160,7 +207,7 @@ export function machineSection(session: Session, o: ObjectState, act: MachineAct
   return { el, refresh };
 }
 
-/** Panel for grid machines without storage: inserters, batteries, lamps, poles, solar panels. */
+/** Panel for machines without storage: inserters, batteries, lamps, poles, solar panels, liquid networks. */
 export class MachinePanel extends Panel {
   objectId = '';
   private section: MachineSection | null = null;
@@ -202,6 +249,7 @@ export class MachinePanel extends Panel {
       setRecipe: (recipe) => { this.cmd({ type: 'setRecipe', objectId: o.id, ...(recipe ? { recipe } : {}) }, false); this.invalidate(); },
       rotate: () => { this.cmd({ type: 'rotate', objectId: o.id }, false); this.invalidate(); },
       setFilter: (item) => { this.cmd({ type: 'setFilter', objectId: o.id, ...(item ? { item } : {}) }, false); this.invalidate(); },
+      toggle: () => { this.cmd({ type: 'fluidToggle', objectId: o.id }, false); this.invalidate(); },
     });
     this.body.appendChild(this.section.el);
   }

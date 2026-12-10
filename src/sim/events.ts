@@ -32,6 +32,8 @@ export interface GameEvents {
   'plan.built': { planId: string; npcId: string; item: string; layer: string; x: number; y: number };
   'structure.collapsed': { x: number; y: number };
   'object.placed': { objectId: string; def: string; owner: string; x: number; y: number };
+  /** Just before an object leaves the world (its state can still be read). */
+  'object.removing': { objectId: string; def: string; cause: string };
   'object.removed': { objectId: string; def: string; cause: string; owner: string; x: number; y: number };
   'door.toggled': { objectId: string; open: boolean };
   'door.broken': { objectId: string; def: string; x: number; y: number; by?: string };

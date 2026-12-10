@@ -330,6 +330,67 @@ const OBJ: Record<string, ObjPainter> = {
       b.rect(gx, y + 1, gw, bar - 1, i < f ? p[3]! : shade(p[3]!, 0.18));
     }
   },
+  pipe(b, p, f) {
+    // Frame = which sides join a neighbour (1 up, 2 right, 4 down, 8 left). A 4-px pipe with a
+    // 2-px dark bore (the renderer paints liquid into it), a hub, and flanges at joined edges.
+    const run = (x0: number, y0: number, w: number, hgt: number, horiz: boolean) => {
+      b.rect(x0, y0, w, hgt, p[1]!);
+      if (horiz) { b.hline(x0, x0 + w - 1, y0, p[2]!); b.hline(x0, x0 + w - 1, y0 + hgt - 1, p[0]!); }
+      else { b.vline(x0, y0, y0 + hgt - 1, p[2]!); b.vline(x0 + w - 1, y0, y0 + hgt - 1, p[0]!); }
+    };
+    if (f & 1) run(2, 0, 4, 4, false);
+    if (f & 4) run(2, 4, 4, 4, false);
+    if (f & 2) run(4, 2, 4, 4, true);
+    if (f & 8) run(0, 2, 4, 4, true);
+    if (!f) { run(1, 2, 6, 4, true); }
+    b.rect(2, 2, 4, 4, p[1]!); b.hline(2, 5, 2, p[2]!); b.vline(5, 2, 5, p[0]!); b.hline(2, 5, 5, p[0]!);
+    b.rect(3, 3, 2, 2, p[0]!);
+    if (f & 1) { b.rect(3, 0, 2, 3, p[0]!); b.hline(1, 6, 0, p[3]!); }
+    if (f & 4) { b.rect(3, 5, 2, 3, p[0]!); b.hline(1, 6, 7, p[3]!); }
+    if (f & 2) { b.rect(5, 3, 3, 2, p[0]!); b.vline(7, 1, 6, p[3]!); }
+    if (f & 8) { b.rect(0, 3, 3, 2, p[0]!); b.vline(0, 1, 6, p[3]!); }
+  },
+  pump(b, p, f, W, H) {
+    // Motor housing on top, a pipe stub out of each side, intake grille at the foot; the impeller
+    // stripe turns while running (frame 0 = off).
+    b.rect(1, 1, W - 2, 7, p[1]!); b.hline(1, W - 2, 1, p[2]!); b.vline(W - 2, 1, 7, p[0]!);
+    b.rect(2, 3, W - 4, 3, p[0]!);
+    if (f > 0) { const k = (f - 1) % 2; b.hline(2 + k, 2 + k + 1, 4, p[3]!); b.set(W - 3 - k, 3 + k * 2, p[3]!); }
+    else b.set(3, 4, shade(p[3]!, 0.35));
+    b.rect(2, 8, W - 4, H - 10, p[1]!); b.vline(2, 8, H - 3, p[2]!);
+    b.rect(0, 9, W, 3, p[1]!); b.hline(0, W - 1, 9, p[2]!); b.rect(0, 10, 1, 1, p[0]!); b.rect(W - 1, 10, 1, 1, p[0]!);
+    b.rect(1, H - 3, W - 2, 3, p[0]!);
+    for (let x = 1; x < W - 1; x += 2) b.set(x, H - 2, p[2]!);
+  },
+  tank(b, p, _f, W, H) {
+    // Riveted drum on legs with a tall window (the renderer fills it to the network's level).
+    b.rect(1, 2, W - 2, H - 4, p[1]!);
+    b.hline(2, W - 3, 1, p[2]!); b.hline(1, W - 2, 2, p[2]!);
+    b.vline(1, 2, H - 3, p[2]!); b.vline(W - 2, 2, H - 3, p[0]!);
+    b.hline(1, W - 2, H - 3, p[0]!);
+    for (const y of [4, Math.floor(H / 2), H - 5]) { b.hline(1, W - 2, y, shade(p[1]!, 0.8)); for (let x = 2; x < W - 2; x += 3) b.set(x, y, p[3]!); }
+    b.rect(5, 5, W - 10, H - 11, p[0]!);
+    b.vline(5, 5, H - 7, shade(p[0]!, 0.7));
+    b.rect(2, H - 2, 2, 2, p[0]!); b.rect(W - 4, H - 2, 2, 2, p[0]!);
+  },
+  outlet(b, p, f, W, H) {
+    // A short spout with a red valve wheel; open (frame 1) shows the mouth.
+    b.rect(2, 0, 4, 4, p[1]!); b.vline(2, 0, 3, p[2]!); b.vline(5, 0, 3, p[0]!);
+    b.rect(1, 4, 6, 2, p[1]!); b.hline(1, 6, 4, p[2]!);
+    b.rect(2, 6, 4, 2, p[1]!); b.hline(2, 5, H - 1, f ? hex('#101418') : p[0]!);
+    b.hline(1, 6, 2, p[3]!); b.vline(W - 4, 1, 3, p[3]!);
+    if (f) { b.set(3, H - 1, withAlpha(hex('#000000'), 255)); b.set(4, H - 1, withAlpha(hex('#000000'), 255)); }
+  },
+  sprinkler(b, p, f, W, H) {
+    // Riser on a small base with a rotating head; frames 1–2 throw spray to alternate sides.
+    b.rect(1, H - 2, W - 2, 2, p[0]!); b.hline(2, W - 3, H - 2, p[1]!);
+    b.rect(3, 3, 2, H - 5, p[1]!); b.vline(3, 3, H - 3, p[2]!);
+    b.rect(2, 2, 4, 2, p[2]!); b.hline(2, 5, 2, p[3]!);
+    if (f > 0) {
+      const d = f === 1 ? -1 : 1, c = withAlpha(p[3]!, 200), c2 = withAlpha(p[3]!, 120);
+      b.set(4 + d * 2, 1, c); b.set(4 + d * 3, 0, c2); b.set(4 - d * 2, 2, c2); b.set(4 + d, 0, c);
+    }
+  },
   terminal(b, p, f, W, H) {
     b.rect(2, 4, W - 4, H - 4, p[1]!);
     b.rect(0, H - 3, W, 3, p[0]!);
@@ -346,6 +407,8 @@ const OBJ_FRAMES: Record<string, { n: number; fps: number }> = {
   chest: { n: 2, fps: 0 }, storehouse: { n: 2, fps: 0 }, door: { n: 2, fps: 0 },
   // Machines animate only while running (see the object renderer); frame 0 is "off".
   generator: { n: 4, fps: 0.15 }, elamp: { n: 2, fps: 0 }, belt: { n: 4, fps: 0.1 }, inserter: { n: 5, fps: 0.16 }, battery: { n: 5, fps: 0 }, efurnace: { n: 4, fps: 0.2 }, autocrafter: { n: 4, fps: 0.25 },
+  // Pipes: one frame per set of joined sides. Outlets: closed/open. Pumps and sprinklers run like machines.
+  pipe: { n: 16, fps: 0 }, pump: { n: 3, fps: 0.15 }, outlet: { n: 2, fps: 0 }, sprinkler: { n: 3, fps: 0.2 },
 };
 
 export function paintObject(def: ObjectDef): SpriteFrames {

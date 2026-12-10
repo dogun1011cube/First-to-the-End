@@ -12,6 +12,7 @@ import { K_AIR } from '../content/tiles';
 import { CHUNK, CHUNK_SHIFT, META_PLACED, META_VAR_MASK, WORLD_HEIGHT } from './constants';
 import { baseTemperatureAt } from './geography';
 import { localTemperature, precipitationAt, weatherAt } from './weather';
+import { sprinklerWaters } from '../industry/fluids';
 
 export const FARMLAND_BONUS = 0.5;
 export const WATERED_BONUS = 0.35;
@@ -84,7 +85,7 @@ export function growthBonus(ctx: SimContext, x: number, y: number): number {
 export function isWatered(ctx: SimContext, x: number, y: number): boolean {
   if (weatherAt(ctx, x).rainToday > 0) return true;
   if (precipitationAt(ctx, x, y) === 'rain' && ctx.world.skyExposed(x, y, 48)) return true;
-  return nearWater(ctx, x, y);
+  return nearWater(ctx, x, y) || sprinklerWaters(ctx, x, y);
 }
 
 function nearWater(ctx: SimContext, x: number, y: number): boolean {

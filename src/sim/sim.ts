@@ -32,6 +32,7 @@ import { applyEffect } from './actor/effects';
 import { disturbHabitat, ecologyDay, updateCreatures, updateSpawning } from './ecology/creatures';
 import { marketsDay, registerMarketListeners } from './economy/market';
 import { registerPowerListeners, updatePower } from './industry/power';
+import { registerFluidListeners, updateFluids } from './industry/fluids';
 import { registerLogisticsListeners, updateBelts, updateInserters } from './industry/logistics';
 import { settlementModule } from './settlement';
 
@@ -85,6 +86,7 @@ export class Simulation {
     registerMarketListeners(ctx);
     registerPowerListeners(ctx);
     registerLogisticsListeners(ctx);
+    registerFluidListeners(ctx);
     registerPlayerListeners(ctx);
     this.registerCore();
     for (const m of MODULES) m(this);
@@ -122,6 +124,7 @@ export class Simulation {
     this.system({ id: 'spawning', tier: 'fast', update: (c) => updateSpawning(c) });
     this.system({ id: 'exploration', tier: 'fast', update: (c) => updateExploration(c) });
     this.system({ id: 'inserters', tier: 'fast', update: (c, dt) => updateInserters(c, dt) });
+    this.system({ id: 'fluids', tier: 'fast', update: (c, dt) => updateFluids(c, dt) });
     this.system({ id: 'calendar', tier: 'medium', update: (c) => this.calendar(c) });
     this.system({ id: 'weather', tier: 'medium', dependsOn: ['calendar'], update: (c) => updateWeather(c) });
     this.system({ id: 'plants', tier: 'medium', update: (c, dt) => updatePlants(c, dt) });

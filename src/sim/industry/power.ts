@@ -263,7 +263,19 @@ function completeBatch(ctx: SimContext, o: ObjectState, r: RecipeDef): boolean {
 // ───────────────────────── the system ─────────────────────────
 
 /** Whether a consumer has work this second (and so draws power). */
+/** Other systems' say on whether a sink of theirs has work (undefined: not theirs). */
+type SinkDemand = (ctx: SimContext, o: ObjectState) => boolean | undefined;
+const SINK_DEMAND: SinkDemand[] = [];
+
+export function registerSinkDemand(fn: SinkDemand): void {
+  if (!SINK_DEMAND.includes(fn)) SINK_DEMAND.push(fn);
+}
+
 function sinkWants(ctx: SimContext, o: ObjectState): boolean {
+  for (const fn of SINK_DEMAND) {
+    const w = fn(ctx, o);
+    if (w !== undefined) return w;
+  }
   const cr = crafterFn(ctx, o.def);
   if (cr) {
     const r = typeof o.state.recipe === 'string' ? ctx.content.maps.recipes.get(o.state.recipe) : undefined;

@@ -257,6 +257,7 @@ export class ContainerPanel extends SlotPanel {
         setRecipe: (recipe) => { this.cmd({ type: 'setRecipe', objectId: o.id, ...(recipe ? { recipe } : {}) }, false); this.invalidate(); },
         rotate: () => { this.cmd({ type: 'rotate', objectId: o.id }, false); this.invalidate(); },
         setFilter: (item) => { this.cmd({ type: 'setFilter', objectId: o.id, ...(item ? { item } : {}) }, false); this.invalidate(); },
+        toggle: () => { this.cmd({ type: 'fluidToggle', objectId: o.id }, false); this.invalidate(); },
       })
       : null;
     if (this.machine) this.body.appendChild(this.machine.el);

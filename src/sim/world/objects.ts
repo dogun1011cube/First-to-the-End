@@ -130,6 +130,7 @@ export function removeObject(ctx: SimContext, o: ObjectState, cause: string, opt
   const def = ctx.content.maps.objects.get(o.def);
   const w = ctx.world;
   const cx = o.x + (def ? def.size[0] / 2 : 0.5), cy = o.y - (def ? def.size[1] / 2 : 0.5) + 0.5;
+  ctx.events.emit('object.removing', { objectId: o.id, def: o.def, cause });
   if (def) w.unindexObject(o, def);
   delete ctx.state.objects[o.id];
   if (o.wg) ctx.state.world.removedWg[o.wg] = 1;

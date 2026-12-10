@@ -1577,7 +1577,7 @@
   "outputs": [
    {
     "item": "pipe",
-    "count": 1
+    "count": 2
    }
   ],
   "time": 8,
@@ -3762,5 +3762,158 @@
   "time": 2,
   "xp": 2,
   "station": "cooking"
+ },
+ {
+  "id": "copper_pipe",
+  "category": "power",
+  "inputs": [
+   {
+    "item": "copper_ingot",
+    "count": 2
+   }
+  ],
+  "outputs": [
+   {
+    "item": "pipe",
+    "count": 2
+   }
+  ],
+  "time": 4,
+  "xp": 4,
+  "station": "anvil",
+  "requires": {
+   "techs": [
+    "mechanics"
+   ]
+  }
+ },
+ {
+  "id": "electric_pump",
+  "category": "power",
+  "inputs": [
+   {
+    "item": "iron_ingot",
+    "count": 4
+   },
+   {
+    "item": "gear",
+    "count": 2
+   },
+   {
+    "item": "wire",
+    "count": 4
+   },
+   {
+    "item": "pipe",
+    "count": 2
+   }
+  ],
+  "outputs": [
+   {
+    "item": "electric_pump",
+    "count": 1
+   }
+  ],
+  "time": 6,
+  "xp": 6,
+  "station": "anvil",
+  "requires": {
+   "techs": [
+    "electricity",
+    "mechanics"
+   ]
+  }
+ },
+ {
+  "id": "fluid_tank",
+  "category": "power",
+  "inputs": [
+   {
+    "item": "iron_ingot",
+    "count": 10
+   },
+   {
+    "item": "glass",
+    "count": 2
+   },
+   {
+    "item": "pipe",
+    "count": 2
+   }
+  ],
+  "outputs": [
+   {
+    "item": "fluid_tank",
+    "count": 1
+   }
+  ],
+  "time": 8,
+  "xp": 8,
+  "station": "anvil",
+  "requires": {
+   "techs": [
+    "mechanics"
+   ]
+  }
+ },
+ {
+  "id": "outlet",
+  "category": "power",
+  "inputs": [
+   {
+    "item": "pipe",
+    "count": 1
+   },
+   {
+    "item": "iron_ingot",
+    "count": 1
+   },
+   {
+    "item": "gear",
+    "count": 1
+   }
+  ],
+  "outputs": [
+   {
+    "item": "outlet",
+    "count": 1
+   }
+  ],
+  "time": 3,
+  "xp": 3,
+  "station": "anvil",
+  "requires": {
+   "techs": [
+    "mechanics"
+   ]
+  }
+ },
+ {
+  "id": "sprinkler",
+  "category": "power",
+  "inputs": [
+   {
+    "item": "pipe",
+    "count": 1
+   },
+   {
+    "item": "copper_ingot",
+    "count": 2
+   }
+  ],
+  "outputs": [
+   {
+    "item": "sprinkler",
+    "count": 1
+   }
+  ],
+  "time": 3,
+  "xp": 3,
+  "station": "anvil",
+  "requires": {
+   "techs": [
+    "mechanics"
+   ]
+  }
  }
 ]

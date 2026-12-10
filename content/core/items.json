@@ -712,12 +712,19 @@
   },
   "category": "component",
   "material": "iron",
-  "stackSize": 50,
+  "stackSize": 99,
   "weight": 2,
   "volume": 1,
   "value": 18,
   "color": "#787c80",
-  "icon": "⏸"
+  "icon": "⏸",
+  "desc": {
+   "en": "A crafting part, and the pipe of liquid networks when placed: it joins the pumps, tanks and outlets it touches.",
+   "ko": "제작 부품이자, 설치하면 액체 관망의 파이프가 됩니다. 맞닿은 펌프·탱크·배출구를 잇습니다."
+  },
+  "place": {
+   "object": "pipe"
+  }
  },
  {
   "id": "wire",
@@ -4217,6 +4224,102 @@
   "color": "#c4ecfc",
   "art": {
    "shape": "flask"
+  }
+ },
+ {
+  "id": "electric_pump",
+  "name": {
+   "en": "Electric Pump",
+   "ko": "전기 펌프"
+  },
+  "desc": {
+   "en": "Place in or beside water or lava, touching a pipe.",
+   "ko": "물이나 용암 안이나 옆에, 파이프에 닿게 설치합니다."
+  },
+  "category": "placeable",
+  "material": "iron",
+  "stackSize": 20,
+  "weight": 8,
+  "volume": 4,
+  "value": 40,
+  "color": "#4ab0e0",
+  "place": {
+   "object": "electric_pump"
+  },
+  "art": {
+   "shape": "object"
+  }
+ },
+ {
+  "id": "fluid_tank",
+  "name": {
+   "en": "Fluid Tank",
+   "ko": "액체 탱크"
+  },
+  "desc": {
+   "en": "Stores liquid for the pipes it touches.",
+   "ko": "맞닿은 파이프의 액체를 저장합니다."
+  },
+  "category": "placeable",
+  "material": "iron",
+  "stackSize": 10,
+  "weight": 20,
+  "volume": 4,
+  "value": 45,
+  "color": "#a8b4c0",
+  "place": {
+   "object": "fluid_tank"
+  },
+  "art": {
+   "shape": "object"
+  }
+ },
+ {
+  "id": "outlet",
+  "name": {
+   "en": "Outlet",
+   "ko": "배출구"
+  },
+  "desc": {
+   "en": "Place at the end of a pipe where the liquid should come out.",
+   "ko": "액체가 나올 자리, 파이프 끝에 설치합니다."
+  },
+  "category": "placeable",
+  "material": "iron",
+  "stackSize": 50,
+  "weight": 2,
+  "volume": 4,
+  "value": 22,
+  "color": "#c84a3a",
+  "place": {
+   "object": "outlet"
+  },
+  "art": {
+   "shape": "object"
+  }
+ },
+ {
+  "id": "sprinkler",
+  "name": {
+   "en": "Sprinkler",
+   "ko": "스프링클러"
+  },
+  "desc": {
+   "en": "Place among crops, joined to a water pipe.",
+   "ko": "작물 사이에, 물 파이프에 이어 설치합니다."
+  },
+  "category": "placeable",
+  "material": "iron",
+  "stackSize": 50,
+  "weight": 2,
+  "volume": 4,
+  "value": 24,
+  "color": "#7ac8f0",
+  "place": {
+   "object": "sprinkler"
+  },
+  "art": {
+   "shape": "object"
   }
  }
 ]

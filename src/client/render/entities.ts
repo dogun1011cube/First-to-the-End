@@ -11,7 +11,7 @@ import { planAt, planLayerOf, planList } from '../../sim/settlement/construction
 import { doorMaxHp } from '../../sim/world/doors';
 import Phaser from 'phaser';
 import type { SimContext } from '../../sim/context';
-import type { PlayerState } from '../../sim/state';
+import type { ObjectState, PlayerState } from '../../sim/state';
 import { TS } from '../art/tileart';
 import { PF, PLAYER_FH, handOffset, CREATURE_FRAMES } from '../art/sprites';
 import type { ArtLibrary } from './art';
@@ -22,6 +22,8 @@ import { canPlaceObject, placementOrigin } from '../../sim/world/objects';
 import { canPlaceTileAt } from '../../sim/world/terrain';
 import { inReach, tillError } from '../../sim/actor/use';
 import { powerLinks } from '../../sim/industry/power';
+import { fluidFn, fluidNetworkOf } from '../../sim/industry/fluids';
+import { LIQ_LAVA } from '../../sim/world/constants';
 import { beltAt } from '../../sim/world/belts';
 import { wrapDx } from '../../sim/world/constants';
 import type { NpcState, SettlementState } from '../../sim/settlement/state';
@@ -76,6 +78,8 @@ export class EntityRenderer {
   private doorMarks: Phaser.GameObjects.Graphics;
   private planSprites = new Map<string, Phaser.GameObjects.Image>();
   private planMarks: Phaser.GameObjects.Graphics;
+  /** Liquid seen in pipes and tank windows. */
+  private fluidMarks: Phaser.GameObjects.Graphics;
   private seen = new Set<string>();
   time = 0;
 
@@ -107,6 +111,8 @@ export class EntityRenderer {
     layers.overlay.add(this.doorMarks);
     this.planMarks = scene.add.graphics();
     layers.overlay.add(this.planMarks);
+    this.fluidMarks = scene.add.graphics();
+    layers.objects.add(this.fluidMarks);
   }
 
   /** Sagging wires from poles to what they connect, and a blinking bolt over unpowered machines. */
@@ -164,6 +170,7 @@ export class EntityRenderer {
     // ── objects ──
     this.seen.clear();
     this.doorMarks.clear();
+    this.fluidMarks.clear();
     for (const o of Object.values(ctx.state.objects)) {
       const def = ctx.content.maps.objects.get(o.def);
       if (!def) continue;
@@ -181,7 +188,11 @@ export class EntityRenderer {
       let frame = 0;
       const st = o.state as { open?: boolean; running?: boolean; status?: string; lit?: boolean; dir?: number; charge?: number };
       const power = ctx.content.fn(o.def, 'power');
-      if (ctx.content.fn(o.def, 'conveyor')) {
+      const fluid = fluidFn(ctx, o.def);
+      if (fluid && fluid.role !== 'pump') {
+        frame = this.fluidFrame(ctx, o, fluid.role, spr.frames.length, spr.fps);
+        this.drawFluid(ctx, o, fluid.role, x, def.size);
+      } else if (ctx.content.fn(o.def, 'conveyor')) {
         // Belts run in one phase so the chevrons flow across tile joins.
         frame = Math.floor(this.time / spr.fps) % spr.frames.length;
       } else if (power?.role === 'battery') {
@@ -212,6 +223,7 @@ export class EntityRenderer {
       }
     }
     for (const [id, s] of this.objects) if (!this.seen.has(id)) { s.destroy(); this.objects.delete(id); }
+    this.layers.objects.bringToTop(this.fluidMarks);
     this.drawPower(ctx, refX, inView);
 
     // ── drops ──
@@ -458,6 +470,51 @@ export class EntityRenderer {
     }
   }
 
+  /** Pipes pick the frame for the sides they join; outlets show open/closed; sprinklers spray while watering. */
+  private fluidFrame(ctx: SimContext, o: ObjectState, role: string, n: number, fps: number): number {
+    if (role === 'pipe') {
+      let mask = 0;
+      const sides: Array<[number, number, number]> = [[0, -1, 1], [1, 0, 2], [0, 1, 4], [-1, 0, 8]];
+      for (const [dx, dy, bit] of sides) {
+        const nb = ctx.world.objectAt(o.x + dx, o.y + dy);
+        if (nb && nb.id !== o.id && fluidFn(ctx, nb.def)) mask |= bit;
+      }
+      return mask % n;
+    }
+    if (role === 'outlet') return o.state.closed ? 0 : 1;
+    if (role === 'sprinkler' && o.state.watering && fps > 0) return 1 + (Math.floor(this.time / fps + o.x * 0.37) % (n - 1));
+    return 0;
+  }
+
+  /** Liquid in a pipe's bore and a tank's window (the tank shows how full its whole network is). */
+  private drawFluid(ctx: SimContext, o: ObjectState, role: string, x: number, size: [number, number]): void {
+    const liq = Number(o.state.liq ?? 0);
+    if (liq <= 0 && role !== 'tank') return;
+    const color = Number(o.state.liqType) === LIQ_LAVA ? 0xff7a28 : 0x3a8ae8;
+    const g = this.fluidMarks;
+    const left = x * TS, bottom = (o.y + 1) * TS;
+    if (role === 'pipe') {
+      const f = fluidFn(ctx, o.def)!;
+      g.fillStyle(color, 0.45 + 0.55 * Math.min(1, liq / f.capacity));
+      g.fillRect(left + 3, bottom - 5, 2, 2);
+      const mask = this.fluidFrame(ctx, o, 'pipe', 16, 0);
+      if (mask & 1) g.fillRect(left + 3, bottom - 8, 2, 3);
+      if (mask & 4) g.fillRect(left + 3, bottom - 3, 2, 3);
+      if (mask & 2) g.fillRect(left + 5, bottom - 5, 3, 2);
+      if (mask & 8) g.fillRect(left, bottom - 5, 3, 2);
+    } else if (role === 'tank') {
+      const n = fluidNetworkOf(ctx, o.id);
+      const frac = n && n.capacity > 0 ? Math.min(1, n.amount / n.capacity) : 0;
+      // Window: x 5..W-6, y 5..H-7 in the sprite (see the tank painter).
+      const wx = left + 5, ww = size[0] * TS - 10, wTop = bottom - size[1] * TS + 5, wh = size[1] * TS - 11;
+      const fh = Math.round(wh * frac);
+      if (fh > 0) {
+        g.fillStyle(Number(n?.type) === LIQ_LAVA ? 0xff7a28 : 0x3a8ae8, 0.9).fillRect(wx, wTop + wh - fh, ww, fh);
+        g.fillStyle(0xffffff, 0.35).fillRect(wx, wTop + wh - fh, ww, 1);
+      }
+    }
+  }
+
   /**
    * Construction plans as blueprints: the item's look, faded and tinted, in a frame whose colour says
    * how it stands (blue: ready for a builder, amber: waiting for material, grey: waiting for support).
@@ -556,7 +613,7 @@ export class EntityRenderer {
     for (const v of this.players.values()) { v.body.destroy(); v.held.destroy(); v.name?.destroy(); }
     for (const v of this.npcs.values()) this.destroyNpc(v);
     this.objects.clear(); this.creatures.clear(); this.drops.clear(); this.projectiles.clear(); this.players.clear(); this.npcs.clear();
-    this.crack.destroy(); this.cursor.destroy(); this.ghost.destroy(); this.planMarks.destroy();
+    this.crack.destroy(); this.cursor.destroy(); this.ghost.destroy(); this.planMarks.destroy(); this.fluidMarks.destroy();
     for (const img of this.planSprites.values()) img.destroy();
     this.planSprites.clear();
   }

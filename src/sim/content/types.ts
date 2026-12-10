@@ -263,7 +263,13 @@ export type ObjectFunction =
   /** Moves items from the storage behind it to the belt or storage in front, `rate` items/s (needs power). */
   | { type: 'inserter'; rate: number }
   /** Automatic crafting machine: runs a chosen recipe of these station tags while powered. */
-  | { type: 'crafter'; tags: string[]; speed?: number };
+  | { type: 'crafter'; tags: string[]; speed?: number }
+  /**
+   * Liquid network member (joined to fluid objects it touches edge to edge). `capacity` in liquid
+   * units (255 = one full tile); pumps draw and outlets release up to `rate` units/s; sprinklers
+   * use `rate` units/s of water to water crops within `radius`.
+   */
+  | { type: 'fluid'; role: 'pipe' | 'pump' | 'tank' | 'outlet' | 'sprinkler'; capacity: number; rate?: number; radius?: number };
 
 export interface ObjectDef {
   id: string;
