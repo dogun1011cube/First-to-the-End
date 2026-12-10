@@ -14,7 +14,9 @@ import { primaryFaction } from '../../sim/research/research';
 import { PLAYER_H, PLAYER_W, motionOf } from '../../sim/actor/physics';
 import { settlement } from '../../sim/settlement/state';
 import { updateVillage } from '../../sim/settlement/village';
-import { currentMerchant, updateMerchant } from '../../sim/settlement/merchant';
+import { currentMerchant, updateMerchant, villageCentre } from '../../sim/settlement/merchant';
+import { director, startFestival, startRaid, startSickness, startVisitor } from '../../sim/settlement/director';
+import { settlers } from '../../sim/settlement/npcs';
 import { dayFraction } from '../../sim/world/weather';
 
 export interface DebugTools {
@@ -46,6 +48,8 @@ export interface DebugTools {
   merchantNow(): string | null;
   /** Remove every creature within `r` tiles of the local player (bosses too). Returns how many went. */
   clearCreatures(r: number): number;
+  /** Start a village event now (the director's own functions). Returns the npc id, raider count or true; null without a village. */
+  eventNow(kind: 'raid' | 'visitor' | 'festival' | 'sickness'): string | number | boolean | null;
 }
 
 export function debugTools(scene: WorldScene): DebugTools {
@@ -173,6 +177,20 @@ export function debugTools(scene: WorldScene): DebugTools {
       if (f < 0.3 || f > 0.6) c.state.meta.time = Math.floor(c.state.meta.time / DAY) * DAY + DAY * 0.35;
       updateMerchant(c);
       return currentMerchant(c)?.id ?? null;
+    },
+    eventNow(kind) {
+      const c = ctx();
+      const centre = c ? villageCentre(c) : null;
+      if (!c || !centre) return null;
+      const d = director(c);
+      d.last[kind] = c.now;
+      switch (kind) {
+        case 'visitor': return startVisitor(c, centre).id;
+        case 'festival': startFestival(c, d, centre); return true;
+        case 'sickness': return startSickness(c, settlers(c))?.id ?? null;
+        case 'raid': startRaid(c, d, centre, settlers(c)); return d.raid?.ids.length ?? null;
+      }
+      return null;
     },
     clearCreatures(r) {
       const c = ctx();

@@ -11,6 +11,7 @@ import { NEED_SPAN, npcTargetProvider, remember, updateNeeds } from './npcs';
 import { motionOfNpc, updateNpcs } from './ai';
 import { updateMerchant } from './merchant';
 import { houseGone, recheckHousesNear, updateVillage } from './village';
+import { raidKilled, updateDirector } from './director';
 import './commands';
 
 export function settlementModule(sim: Simulation): void {
@@ -23,6 +24,7 @@ export function settlementModule(sim: Simulation): void {
       if (!c.authority) return;
       updateVillage(c);
       updateMerchant(c);
+      updateDirector(c);
     },
   });
   // Beds become houses at once; furniture, lights and doors re-judge the houses around them.
@@ -39,6 +41,9 @@ export function settlementModule(sim: Simulation): void {
     if (h) houseGone(ctx, h);
     recheckHousesNear(ctx, e.x, e.y);
   }, { name: 'settlement.objectRemoved' });
+  ctx.events.on('entity.died', (e) => {
+    if (ctx.authority && e.kind === 'creature' && ctx.state.ext.settlement) raidKilled(ctx, e.entityId);
+  }, { name: 'settlement.raidKill' });
   ctx.events.on('time.skipped', (e) => sleptThrough(ctx, e.seconds), { name: 'settlement.sleep' });
 }
 

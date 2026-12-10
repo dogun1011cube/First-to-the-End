@@ -11,6 +11,7 @@ import { K_CROP } from '../content/tiles';
 import { META_VAR_MASK, wrapDx } from '../world/constants';
 import { npcAt } from '../settlement/state';
 import { checkHouse } from '../settlement/housing';
+import { breakUpBrawl } from '../settlement/social';
 import { bodiesOverlap, canUseObject, rollLoot } from '../world/objects';
 import { breakTile } from '../world/terrain';
 import { getInventory, Transaction } from './inventory';
@@ -41,6 +42,8 @@ export function interact(ctx: SimContext, p: PlayerState, x: number, y: number):
   if (!inReach(ctx, p, tx, ty, 0.5)) return 'too_far';
   const n = npcAt(ctx, x, y);
   if (n && !n.leaving && Math.hypot(wrapDx(p.location.x, n.x, w.width), p.location.y - n.y) <= PERSON_REACH) {
+    // A fist fight stops when a player steps in.
+    breakUpBrawl(ctx, n);
     // Someone idling or strolling stops and turns to the player while they talk or trade.
     if (n.task.kind === 'wander' || n.task.kind === 'visit' || n.task.kind === 'guard' && !n.task.target) {
       n.task = { kind: 'wander', x: n.x, y: n.y, since: ctx.now, until: ctx.now + 10 };

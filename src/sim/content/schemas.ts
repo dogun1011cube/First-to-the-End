@@ -143,6 +143,7 @@ export const CONTENT_SCHEMAS: Record<ContentKind, Schema> = {
     hunger: S.opt(S.num({ min: 0, max: 5 })), rest: S.opt(S.num({ min: 0, max: 5 })), social: S.opt(S.num({ min: 0, max: 5 })),
     mealMood: S.opt(S.num({ min: 0, max: 5 })), brave: S.bool(true), fear: S.opt(S.num({ min: 0, max: 5 })), health: S.opt(S.num({ min: 0.1, max: 5 })),
     skills: S.opt(S.rec(S.num({ min: -10, max: 10 }))), opposes: S.opt(S.arr(ID)),
+    argue: S.opt(S.num({ min: 0, max: 10 })), charm: S.opt(S.num({ min: 0, max: 5 })),
   }),
   cultures: S.obj({
     id: ID, name: S.text(),

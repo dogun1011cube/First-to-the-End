@@ -74,6 +74,7 @@ export function resolveParams(content: ContentDB, params: Record<string, string 
   if (typeof params.mode === 'string') out.mode = hasKey(`mode.${params.mode}`) ? t(`mode.${params.mode}`) : params.mode;
   // People are named per language; house verdicts and traits are translated.
   if (typeof params.nameKo === 'string' || typeof params.nameEn === 'string') out.name = String(getLang() === 'ko' ? params.nameKo ?? params.nameEn : params.nameEn ?? params.nameKo);
+  if (typeof params.otherKo === 'string' || typeof params.otherEn === 'string') out.other = String(getLang() === 'ko' ? params.otherKo ?? params.otherEn : params.otherEn ?? params.otherKo);
   if (typeof params.reason === 'string' && hasKey(`house.reason.${params.reason}`)) out.reason = t(`house.reason.${params.reason}`);
   if (typeof params.trait === 'string') {
     const tr = content.maps.traits.get(params.trait);

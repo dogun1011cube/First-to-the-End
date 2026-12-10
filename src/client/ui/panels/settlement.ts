@@ -1,22 +1,25 @@
 /**
  * Settlement panels.
  *
- * SettlerPanel (right-click a settler): who they are (traits), how they feel (mood with every part
- * that makes it up, needs), what they do (job buttons, current task, skills, what they carry),
- * their home and opinion of you, and Talk / Give buttons that run the real commands.
+ * SettlerPanel (right-click a settler or a traveller): who they are (traits), how they feel (mood
+ * with every part that makes it up, needs, a fever), what they do (job buttons, current task,
+ * skills, what they carry), their home and opinion of you, relationships, and Talk / Give buttons
+ * that run the real commands.
  *
  * VillagePanel (N): every house with its verdict and occupant, every settler with mood and job (a
- * click opens their panel), the merchant's visit, and the village news from the chronicle.
+ * click opens their panel), the merchant's visit, what the event director has under way (raids,
+ * festivals, travellers, fevers), the village news from the chronicle, and the work-priority grid
+ * (each cell runs the npcWork command: click 1 → 2 → 3 → off, right-click backwards).
  */
 import { Panel, invSig, type UiHost } from './base';
 import { h } from '../dom';
 import { bar, button, setBar, slotEl, fillSlot } from '../widgets';
 import { getLang, L, t } from '../../i18n';
-import { errorText, fmt, resolveParams } from '../format';
+import { clockText, errorText, fmt, resolveParams } from '../format';
 import { bindItemTip } from '../tooltip';
 import { audio } from '../../audio';
 import { DAY } from '../../../sim/state';
-import { JOBS, npcName, type NpcState, type SettlementState } from '../../../sim/settlement/state';
+import { JOBS, MAX_PRIORITY, npcName, relationOf, WORK_TYPES, workPriority, type NpcState, type SettlementState, type WorkType } from '../../../sim/settlement/state';
 import { moodLabel, moodParts } from '../../../sim/settlement/npcs';
 import { TALK_RANGE } from '../../../sim/settlement/commands';
 import { wrapDx } from '../../../sim/world/constants';
@@ -41,7 +44,7 @@ export class SettlerPanel extends Panel {
 
   protected signature(): string {
     const n = this.npc();
-    if (!n || n.role !== 'settler') {
+    if (!n || n.role === 'merchant') {
       queueMicrotask(() => this.host.close(this.id));
       return 'gone';
     }
@@ -52,6 +55,8 @@ export class SettlerPanel extends Panel {
       n.job, n.task.kind, Math.round(n.mood), Math.round(n.hp), n.memories.map((m) => `${m.id}${m.mood}`).join(','),
       Math.round(n.needs.hunger / 5), Math.round(n.needs.rest / 5), Math.round(n.needs.social / 5), invSig(inv?.slots), n.leaving ? 1 : 0,
       house ? `${house.ok}${house.reason ?? ''}${house.comfort}` : '-', p ? n.opinion[p.id] ?? 0 : 0, JSON.stringify(n.stats), JSON.stringify(n.skills), getLang(),
+      Object.values(village(this.host)?.npcs ?? {}).map((o) => `${o.id}:${Math.round(n.opinion[o.id] ?? 0)}`).join(','),
+      n.role, n.sickUntil !== undefined ? Math.ceil((n.sickUntil - this.session.sim.ctx.now) / (DAY / 24)) : '-', n.departAt ?? '-',
     ].join('|');
   }
 
@@ -76,8 +81,10 @@ export class SettlerPanel extends Panel {
     const ctx = this.session.sim.ctx;
     const p = this.player;
     const lang = getLang();
-    this.titleEl.textContent = `${t('panel.settler')} — ${npcName(n, lang)}`;
+    const visitor = n.role === 'visitor';
+    this.titleEl.textContent = `${t(visitor ? 'panel.visitor' : 'panel.settler')} — ${npcName(n, lang)}`;
     const label = moodLabel(n.mood);
+    const sickHours = n.sickUntil !== undefined && n.sickUntil > ctx.now ? Math.max(1, Math.ceil((n.sickUntil - ctx.now) / (DAY / 24))) : 0;
 
     // ── who ──
     const traits = h('div.chips', null, ...n.traits.map((id) => {
@@ -91,10 +98,11 @@ export class SettlerPanel extends Panel {
     const day = Math.floor(n.arrivedAt / DAY) + 1;
     const head = h('div.char-head', null,
       h('div.char-name', null, npcName(n, lang)),
-      h('div.dim', null, `${t('settler.arrived', { d: day })} · ${t('settler.doing', { task: t(`task.${n.task.kind}`) })}`),
+      h('div.dim', null, `${visitor ? t('settler.visitor', { when: clockText(n.departAt ?? ctx.now) }) : t('settler.arrived', { d: day })} · ${t('settler.doing', { task: t(`task.${n.task.kind}`) })}`),
       h('div.section-title', null, t('settler.traits')), traits,
       moodBar.root, hpBar.root,
-      n.leaving || n.unhappySince !== undefined ? h('div.warn-note', null, t('settler.leaving')) : null,
+      sickHours ? h('div.warn-note', null, `🤒 ${t('settler.sick', { h: sickHours })}`) : null,
+      !visitor && (n.leaving || n.unhappySince !== undefined) ? h('div.warn-note', null, t('settler.leaving')) : null,
     );
 
     // ── feelings ──
@@ -114,11 +122,14 @@ export class SettlerPanel extends Panel {
 
     // ── work ──
     const work = h('div.char-col', null, h('div.section-title', null, t('settler.job')));
-    work.appendChild(h('div.chips', null, ...JOBS.map((j) => {
-      const el = h('button.chip', { class: `chip${n.job === j ? ' on' : ''}`, 'data-tip': t(`job.${j}.d`), onclick: () => this.setJob(j) }, t(`job.${j}`));
-      return el;
-    })));
-    work.appendChild(h('div.dim', null, t(`job.${n.job}.d`)));
+    if (visitor) work.appendChild(h('div.dim', null, t('settler.visitorNote')));
+    else {
+      work.appendChild(h('div.chips', null, ...JOBS.map((j) => {
+        const el = h('button.chip', { class: `chip${n.job === j ? ' on' : ''}`, 'data-tip': t(`job.${j}.d`), onclick: () => this.setJob(j) }, t(`job.${j}`));
+        return el;
+      })));
+      work.appendChild(h('div.dim', null, t(`job.${n.job}.d`)));
+    }
     work.appendChild(h('div.section-title', null, t('settler.skills')));
     for (const k of ['farming', 'hauling', 'combat'] as const) work.appendChild(h('div.kv', null, h('span', null, t(`npcskill.${k}`)), h('span.v', null, fmt(n.skills[k], 1))));
     work.appendChild(h('div.dim', null, t('settler.stats', { h: n.stats.harvested, c: n.stats.hauled, k: n.stats.kills, m: n.stats.meals })));
@@ -139,17 +150,31 @@ export class SettlerPanel extends Panel {
     // ── home and you ──
     const sv = village(this.host);
     const house = n.home ? sv?.houses[n.home] : undefined;
-    const homeText = !house ? t('settler.homeless') : house.ok ? t('settler.homeOk', { n: fmt(house.comfort, 1) }) : t('settler.homeBad', { reason: t(`house.reason.${house.reason ?? 'not_enclosed'}`) });
+    const homeText = visitor ? t('settler.visiting') : !house ? t('settler.homeless') : house.ok ? t('settler.homeOk', { n: fmt(house.comfort, 1) }) : t('settler.homeBad', { reason: t(`house.reason.${house.reason ?? 'not_enclosed'}`) });
     const near = p ? Math.hypot(wrapDx(p.location.x, n.x, ctx.world.width), p.location.y - n.y) <= TALK_RANGE : false;
     const talk = button(t('settler.talk'), () => this.run('npcTalk'), 'primary');
     const gift = button(t('settler.gift'), () => this.run('npcGift'));
     gift.dataset.tip = t('settler.giftHint');
     talk.disabled = gift.disabled = !near || !!n.leaving;
     if (!near) talk.dataset.tip = errorText('too_far');
+    // Relationships with the other settlers, warmest first.
+    const others = Object.values(sv?.npcs ?? {}).filter((o) => o.id !== n.id && o.role === 'settler' && !o.leaving)
+      .sort((a, b) => (n.opinion[b.id] ?? 0) - (n.opinion[a.id] ?? 0) || (a.id < b.id ? -1 : 1));
+    const rel = h('div.rel-list', null, h('div.section-title', null, t('settler.relations')));
+    if (!others.length) rel.appendChild(h('div.dim', null, t('settler.noRelations')));
+    const REL_COLOR = { friend: 'var(--good)', rival: 'var(--bad)', neutral: 'var(--text-dim, #9aa)' };
+    for (const o of others) {
+      const r = relationOf(n, o.id);
+      const v = Math.round(n.opinion[o.id] ?? 0);
+      rel.appendChild(h('div.kv.clickable', { onclick: () => { this.npcId = o.id; this.invalidate(); } },
+        h('span', null, `${npcName(o, lang)} · ${t(`rel.${r}`)}`),
+        h('span.v', { style: `color:${REL_COLOR[r]}` }, `${v > 0 ? '+' : ''}${v}`)));
+    }
     const you = h('div.settler-foot', null,
-      h('div.kv', null, h('span', null, t('settler.home')), h('span.v', { style: `color:${house?.ok ? 'var(--good)' : 'var(--bad)'}` }, homeText)),
+      h('div.kv', null, h('span', null, t('settler.home')), h('span.v', { style: `color:${house?.ok || visitor ? 'var(--good)' : 'var(--bad)'}` }, homeText)),
       p ? h('div.kv', null, h('span', null, t('settler.opinion', { n: Math.round(n.opinion[p.id] ?? 0) })), h('span.v', null, '')) : null,
       h('div.row', null, talk, gift),
+      rel,
     );
     this.body.append(head, h('div.char-layout', null, feel, work, h('div.char-col', null, you)));
   }
@@ -164,9 +189,13 @@ export class VillagePanel extends Panel {
   protected signature(): string {
     const s = village(this.host);
     if (!s) return `none|${getLang()}`;
-    const npcs = Object.values(s.npcs).map((n) => `${n.id}${n.job}${Math.round(n.mood)}${n.home ?? ''}${n.task.kind}`).join(',');
+    const npcs = Object.values(s.npcs).map((n) => `${n.id}${n.role}${n.job}${JSON.stringify(n.work ?? {})}${Math.round(n.mood)}${n.home ?? ''}${n.task.kind}`).join(',');
     const houses = Object.values(s.houses).map((hs) => `${hs.bed}${hs.ok}${hs.reason ?? ''}${hs.owner ?? ''}${hs.comfort}`).join(',');
-    return `${npcs}|${houses}|${s.incoming ?? ''}|${s.merchant.nextVisit}|${this.session.sim.state.history.length}|${getLang()}`;
+    const now = this.session.sim.ctx.now;
+    const d = s.director;
+    const ev = d ? [d.pending?.warned ? 'w' : '', d.raid ? d.raid.ids.filter((id) => this.session.sim.state.creatures[id]).length : '-', d.festival ? Math.ceil((d.festival.until - now) / 10) : '-'].join(':') : '';
+    const sick = Object.values(s.npcs).filter((n) => (n.sickUntil ?? 0) > now).map((n) => n.id).join(',');
+    return `${npcs}|${houses}|${s.incoming ?? ''}|${s.merchant.nextVisit}|${this.session.sim.state.history.length}|${ev}|${sick}|${getLang()}`;
   }
 
   protected render(): void {
@@ -191,6 +220,7 @@ export class VillagePanel extends Panel {
     const m = Object.values(s.npcs).find((n) => n.role === 'merchant');
     people.appendChild(h('div.section-title', null, `⚖ ${t('village.merchant')}`));
     people.appendChild(h('div.dim', null, m ? t('village.merchantHere', { name: npcName(m, lang) }) : t('village.merchantNext', { d: Math.floor(Math.max(s.merchant.nextVisit, ctx.now) / DAY) + 1 })));
+    people.appendChild(this.events(s));
 
     const homes = h('div.char-col', null, h('div.section-title', null, t('village.houses')));
     const houses = Object.values(s.houses).sort((a, b) => (a.bed < b.bed ? -1 : 1));
@@ -205,10 +235,66 @@ export class VillagePanel extends Panel {
     }
 
     const news = h('div.char-col', null, h('div.section-title', null, t('village.news')));
-    const items = this.session.sim.state.history.filter((e) => e.kind === 'settler' || e.kind === 'merchant').slice(-12).reverse();
+    const items = this.session.sim.state.history.filter((e) => e.kind === 'settler' || e.kind === 'merchant' || e.kind === 'event').slice(-12).reverse();
     if (!items.length) news.appendChild(h('div.dim', null, t('village.noNews')));
     for (const e of items) news.appendChild(h('div.kv', null, h('span', null, t(e.text, resolveParams(this.content, e.data ?? {}))), h('span.v.dim', null, t('village.day', { d: e.day + 1 }))));
 
-    this.body.append(h('div.char-layout', null, people, homes, news));
+    this.body.append(h('div.char-layout', null, people, homes, news), this.priorities(settlers));
+  }
+
+  private setWork(npc: string, work: WorkType, level: number): void {
+    const r = this.cmd({ type: 'npcWork', npc, work, level });
+    if (!r.ok) this.host.toast(errorText(r.error ?? 'failed'), 'warn');
+    else audio.play('click');
+    this.invalidate();
+  }
+
+  /** Who does what first: one row per settler, one cycling button per kind of work. */
+  private priorities(settlers: NpcState[]): HTMLElement {
+    const lang = getLang();
+    const box = h('div.prio-box', null, h('div.section-title', null, t('village.priorities')), h('div.dim', null, t('village.prioHint')));
+    const list = settlers.filter((n) => !n.leaving);
+    if (!list.length) return box;
+    const head = h('tr', null, h('th', null, ''), ...WORK_TYPES.map((w) => h('th', { 'data-tip': t(`work.${w}.d`) }, t(`work.${w}`))), h('th', null, t('village.prioJob')));
+    const rows = list.map((n) => h('tr', null,
+      h('td.clickable', { onclick: () => this.host.open('settler', { npcId: n.id }) }, npcName(n, lang)),
+      ...WORK_TYPES.map((w) => {
+        const p = workPriority(n, w);
+        const next = p === 0 ? 1 : p >= MAX_PRIORITY ? 0 : p + 1;
+        const prev = p === 0 ? MAX_PRIORITY : p - 1;
+        return h('td', null, h('button.prio', {
+          class: `prio p${p}`, 'data-work': w, 'data-npc': n.id,
+          'data-tip': t('village.prioCell', { name: npcName(n, lang), work: t(`work.${w}`), skill: fmt(n.skills[w === 'farm' ? 'farming' : w === 'haul' ? 'hauling' : 'combat'], 1) }),
+          onclick: () => this.setWork(n.id, w, next),
+          oncontextmenu: ((e: Event) => { e.preventDefault(); this.setWork(n.id, w, prev); }) as EventListener,
+        }, p ? String(p) : '–'));
+      }),
+      h('td.dim', null, t(`job.${n.job}`)),
+    ));
+    box.appendChild(h('table.prio-grid', null, h('thead', null, head), h('tbody', null, ...rows)));
+    return box;
+  }
+
+  /** What the event director has going on: only what the village could know (an announced raid, not a surprise). */
+  private events(s: SettlementState): HTMLElement {
+    const ctx = this.session.sim.ctx;
+    const lang = getLang();
+    const box = h('div.village-events', null, h('div.section-title', null, `📅 ${t('village.events')}`));
+    const d = s.director;
+    const lines: HTMLElement[] = [];
+    if (d?.pending?.kind === 'raid' && d.pending.warned) lines.push(h('div.warn-note', null, `⚔ ${t('village.raidSoon')}`));
+    if (d?.raid) {
+      const left = d.raid.ids.filter((id) => ctx.state.creatures[id]).length;
+      const sp = this.content.maps.species.get(d.raid.species);
+      lines.push(h('div.warn-note', null, `⚔ ${t('village.raidOn', { name: sp ? L(sp.name, sp.id) : d.raid.species, n: left, m: d.raid.size })}`));
+    }
+    if (d?.festival && d.festival.until > ctx.now) lines.push(h('div.good-note', null, `♪ ${t('village.festivalOn', { s: Math.ceil(d.festival.until - ctx.now) })}`));
+    const v = Object.values(s.npcs).find((n) => n.role === 'visitor' && !n.leaving);
+    if (v) lines.push(h('div.kv.clickable', { onclick: () => this.host.open('settler', { npcId: v.id }) }, h('span', null, `🎒 ${t('village.visitorHere', { name: npcName(v, lang) })}`), h('span.v', null, clockText(v.departAt ?? ctx.now))));
+    const sick = Object.values(s.npcs).filter((n) => n.role === 'settler' && (n.sickUntil ?? 0) > ctx.now);
+    if (sick.length) lines.push(h('div.dim', null, `🤒 ${t('village.sick', { names: sick.map((n) => npcName(n, lang)).join(', ') })}`));
+    if (!lines.length) lines.push(h('div.dim', null, t('village.quiet')));
+    box.append(...lines);
+    return box;
   }
 }

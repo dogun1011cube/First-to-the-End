@@ -27,8 +27,10 @@ import { dayFraction } from '../world/weather';
 import { findStandSpot } from '../world/spawn';
 import { rollStacks, spawnDrop } from '../world/drops';
 import { breakTile, placeTile, tileDropDefs } from '../world/terrain';
-import { settlement, type NpcState, type NpcTask } from './state';
+import { does, settlement, workOrder, type NpcState, type NpcTask } from './state';
 import { findRoute, SPAN, type Waypoint } from './path';
+import { brawlFoe, brawlStep, chatPartner, finishChat, startBrawl } from './social';
+import { attend, festivalOn } from './director';
 import {
   eatFromSlot, feed, foodValue, isBrave, killNpc, NPC_H, NPC_W, practise, remember, removeNpc, workSpeed,
 } from './npcs';
@@ -242,7 +244,7 @@ function deliverable(ctx: SimContext, n: NpcState): number {
   const seedsSeen: Record<string, number> = {};
   for (const st of inv.slots) {
     if (!st) continue;
-    if (n.job === 'farmer' && ctx.content.maps.items.get(st.item)?.place?.tile) {
+    if (does(n, 'farm') && ctx.content.maps.items.get(st.item)?.place?.tile) {
       const kept = seedsSeen[st.item] ?? 0;
       const keep = Math.max(0, Math.min(st.count, SEEDS_KEPT - kept));
       seedsSeen[st.item] = kept + keep;
@@ -286,13 +288,15 @@ export function decide(ctx: SimContext, n: NpcState, m: NpcMotion, loaded: boole
   if (n.leaving) return;
   if (!loaded) return abstractLife(ctx, n);
   if (n.role === 'merchant') return decideMerchant(ctx, n);
+  if (n.role === 'visitor') return decideVisitor(ctx, n, m);
   const night = isNight(ctx.now);
   // ── threat ──
-  const threat = hostileNear(ctx, n.x, n.y - 1.3, t.kind === 'sleep' ? 6 : n.job === 'guard' ? GUARD_R : THREAT_R);
+  const guard = does(n, 'guard');
+  const threat = hostileNear(ctx, n.x, n.y - 1.3, t.kind === 'sleep' ? 6 : guard ? GUARD_R : THREAT_R);
   if (threat) {
     // Caught (bitten just now, the monster at arm's length): running is hopeless, fight back.
     const cornered = threat.d < 2.4 && ctx.now - (n.hurtAt ?? -1e9) < 4;
-    if (n.job === 'guard' || isBrave(ctx, n) || cornered) {
+    if (guard || isBrave(ctx, n) || cornered) {
       if (t.kind !== 'guard' || t.target !== threat.id) setTask(ctx, n, { kind: 'guard', x: n.x, y: n.y, target: threat.id });
     } else {
       if (t.kind !== 'flee') remember(ctx, n, 'saw_monster', undefined, traitsFear(ctx, n));
@@ -324,8 +328,16 @@ export function decide(ctx: SimContext, n: NpcState, m: NpcMotion, loaded: boole
     setTask(ctx, n, { kind: 'sleep', x: n.x, y: n.y });
     return;
   }
-  // Keep working on a started job.
-  if ((t.kind === 'eat' || t.kind === 'harvest' || t.kind === 'pick' || t.kind === 'deliver' || t.kind === 'chat' || t.kind === 'go_home') && stillValid(ctx, n, m)) return;
+  // ── festival: everyone who can, comes ──
+  if (joinFestival(ctx, n)) return;
+  // Keep working on a started job (or fight).
+  if ((t.kind === 'eat' || t.kind === 'harvest' || t.kind === 'pick' || t.kind === 'deliver' || t.kind === 'chat' || t.kind === 'go_home' || t.kind === 'brawl') && stillValid(ctx, n, m)) return;
+  // ── grudges: two rivals in a foul mood can come to blows ──
+  const foe = brawlFoe(ctx, n);
+  if (foe && ctx.rng(`brawl:${n.id}`).chance(0.03)) {
+    startBrawl(ctx, n, foe);
+    return;
+  }
   // ── eat ──
   if (n.needs.hunger < 40) {
     const slot = ownFoodSlot(ctx, n);
@@ -345,43 +357,41 @@ export function decide(ctx: SimContext, n: NpcState, m: NpcMotion, loaded: boole
   }
   // ── chat ──
   if (n.needs.social < 50 && ctx.now - (n.lastChat ?? -1e9) > 120) {
-    const friend = Object.values(settlement(ctx).npcs).find((o) => o.id !== n.id && o.role === 'settler' && !o.leaving && (o.task.kind === 'wander' || o.task.kind === 'guard' && !o.task.target)
-      && distTo(ctx, n.x, n.y, o.x, o.y) < 14 && ctx.now - (o.lastChat ?? -1e9) > 60);
+    const friend = chatPartner(ctx, n, 14);
     if (friend) {
       setTask(ctx, n, { kind: 'chat', x: friend.x, y: friend.y, target: friend.id, progress: 0 });
       setTask(ctx, friend, { kind: 'chat', x: n.x, y: n.y, target: n.id, progress: 0 });
       return;
     }
   }
-  // ── job ──
-  if (n.job === 'farmer' || n.job === 'hauler') {
-    const full = stacksUsed(ctx, n) >= getInventory(ctx, n.inventoryId).slots.length;
-    const toHand = deliverable(ctx, n);
-    if (toHand >= DELIVER_AT || full && toHand > 0) {
-      if (startDeliver(ctx, n, m)) return;
-    }
-    if (!full) {
-      if (n.job === 'farmer') {
-        const c = ripeCrop(ctx, n, m);
-        if (c) {
-          setTask(ctx, n, { kind: 'harvest', x: c.x + 0.5, y: c.y + 1, target: c.key, progress: 0 });
-          return;
-        }
-      } else {
-        const d = looseDrop(ctx, n, m);
-        if (d) {
-          setTask(ctx, n, { kind: 'pick', x: d.x, y: d.y, target: d.id, progress: 0 });
-          return;
-        }
+  // ── work, most urgent first: each kind is tried in turn until one has something to do ──
+  const order = workOrder(n);
+  const carries = order.includes('farm') || order.includes('haul');
+  const full = carries && stacksUsed(ctx, n) >= getInventory(ctx, n.inventoryId).slots.length;
+  const toHand = carries ? deliverable(ctx, n) : 0;
+  if (carries && (toHand >= DELIVER_AT || full && toHand > 0) && startDeliver(ctx, n, m)) return;
+  for (const w of order) {
+    if (w === 'farm' && !full) {
+      const c = ripeCrop(ctx, n, m);
+      if (c) {
+        setTask(ctx, n, { kind: 'harvest', x: c.x + 0.5, y: c.y + 1, target: c.key, progress: 0 });
+        return;
       }
+    } else if (w === 'haul' && !full) {
+      const d = looseDrop(ctx, n, m);
+      if (d) {
+        setTask(ctx, n, { kind: 'pick', x: d.x, y: d.y, target: d.id, progress: 0 });
+        return;
+      }
+    } else if (w === 'guard') {
+      // Patrolling always has something to do: lower priorities wait.
+      if (toHand > 0 && startDeliver(ctx, n, m)) return;
+      patrol(ctx, n, 12);
+      return;
     }
-    if (toHand > 0 && startDeliver(ctx, n, m)) return;
-    if (full && toHand > 0 && onceADay(ctx, n, 'nochest')) notify(ctx, undefined, 'msg.settlerNoChest', { nameKo: n.name.ko, nameEn: n.name.en }, 'warn');
   }
-  if (n.job === 'guard') {
-    patrol(ctx, n, 12);
-    return;
-  }
+  if (toHand > 0 && startDeliver(ctx, n, m)) return;
+  if (full && toHand > 0 && onceADay(ctx, n, 'nochest')) notify(ctx, undefined, 'msg.settlerNoChest', { nameKo: n.name.ko, nameEn: n.name.en }, 'warn');
   wander(ctx, n, 10, m);
 }
 
@@ -423,6 +433,10 @@ function stillValid(ctx: SimContext, n: NpcState, m: NpcMotion): boolean {
       const o = t.target ? settlement(ctx).npcs[t.target] : undefined;
       return !!o && o.task.kind === 'chat' && o.task.target === n.id;
     }
+    case 'brawl': {
+      const o = t.target ? settlement(ctx).npcs[t.target] : undefined;
+      return !!o && o.task.kind === 'brawl' && o.task.target === n.id;
+    }
     default: return false;
   }
 }
@@ -461,6 +475,43 @@ function patrol(ctx: SimContext, n: NpcState, range: number): void {
   setTask(ctx, n, { kind: 'guard', x: ctx.world.wrap(a.x + side * rng.range(range * 0.5, range)), y: n.y, until: ctx.now + rng.range(5, 10) });
 }
 
+/** Head for (or stay at) the festival, if one is on. */
+function joinFestival(ctx: SimContext, n: NpcState): boolean {
+  const fe = festivalOn(ctx);
+  if (!fe) return false;
+  if (n.task.kind === 'party') return true;
+  if (n.task.kind === 'brawl' || n.task.kind === 'eat' && n.needs.hunger < 20) return false;
+  const rng = ctx.rng(`party:${n.id}`);
+  setTask(ctx, n, { kind: 'party', x: ctx.world.wrap(fe.x + rng.range(-4, 4)), y: fe.y });
+  return true;
+}
+
+/** A visitor: settle near the spot they were shown, chat with the locals, enjoy any festival. */
+function decideVisitor(ctx: SimContext, n: NpcState, m: NpcMotion): void {
+  const threat = hostileNear(ctx, n.x, n.y - 1.3, THREAT_R);
+  if (threat) {
+    setTask(ctx, n, { kind: 'flee', x: ctx.world.wrap(n.x - Math.sign(threat.dx || 1) * 12), y: n.y, target: threat.id, until: ctx.now + 4 });
+    return;
+  }
+  if (n.task.kind === 'flee' && (n.task.until ?? 0) > ctx.now) return;
+  if (joinFestival(ctx, n)) return;
+  if (n.task.kind === 'chat' && stillValid(ctx, n, m)) return;
+  const post = n.post ?? { x: n.x, y: n.y };
+  if (Math.abs(wrapDx(n.x, post.x, ctx.world.width)) > 8) {
+    if (n.task.kind !== 'visit') setTask(ctx, n, { kind: 'visit', x: post.x, y: post.y });
+    return;
+  }
+  if (n.needs.social < 70 && ctx.now - (n.lastChat ?? -1e9) > 90) {
+    const o = chatPartner(ctx, n, 14);
+    if (o) {
+      setTask(ctx, n, { kind: 'chat', x: o.x, y: o.y, target: o.id, progress: 0 });
+      setTask(ctx, o, { kind: 'chat', x: n.x, y: n.y, target: n.id, progress: 0 });
+      return;
+    }
+  }
+  wander(ctx, n, 6, m);
+}
+
 function decideMerchant(ctx: SimContext, n: NpcState): void {
   const threat = hostileNear(ctx, n.x, n.y - 1.3, THREAT_R);
   if (threat) {
@@ -485,7 +536,7 @@ function decideMerchant(ctx: SimContext, n: NpcState): void {
 
 /** Life away from players: eat from chests near home, sleep at night (no walking, no field work). */
 function abstractLife(ctx: SimContext, n: NpcState): void {
-  if (n.role === 'merchant') return;
+  if (n.role === 'merchant' || n.role === 'visitor') return;
   const night = isNight(ctx.now);
   if (n.task.kind === 'sleep') {
     if (!night && n.needs.rest > 60) wake(ctx, n);
@@ -577,13 +628,18 @@ function work(ctx: SimContext, n: NpcState, m: NpcMotion, dt: number): void {
       if (!arrived(ctx, n, 2)) return;
       t.progress = (t.progress ?? 0) + dt;
       if (t.progress < 4) return;
-      for (const [a, b] of [[n, o], [o, n]] as const) {
-        a.needs.social = Math.min(100, a.needs.social + 20);
-        a.opinion[b.id] = Math.min(100, (a.opinion[b.id] ?? 0) + 2);
-        a.lastChat = ctx.now;
-        remember(ctx, a, 'chatted', b.id);
-        setTask(ctx, a, { kind: 'wander', x: a.x, y: a.y, until: ctx.now + 2 });
-      }
+      finishChat(ctx, n, o);
+      for (const a of [n, o]) setTask(ctx, a, { kind: 'wander', x: a.x, y: a.y, until: ctx.now + 2 });
+      return;
+    }
+    case 'party': {
+      if (!festivalOn(ctx)) { setTask(ctx, n, { kind: 'wander', x: n.x, y: n.y, until: ctx.now + 1 }); return; }
+      if (arrived(ctx, n, 1.5)) attend(ctx, n, dt);
+      return;
+    }
+    case 'brawl': {
+      const o = t.target ? settlement(ctx).npcs[t.target] : undefined;
+      brawlStep(ctx, n, dt, !!o && Math.abs(wrapDx(n.x, o.x, ctx.world.width)) < 1.6 && Math.abs(o.y - n.y) < 1.5);
       return;
     }
     case 'guard': {
@@ -604,7 +660,7 @@ function work(ctx: SimContext, n: NpcState, m: NpcMotion, dt: number): void {
         m.hitCd = 0.9;
         n.facing = dx >= 0 ? 1 : -1;
         // Guards hit properly; anyone else defending themselves, bare-handed, less so.
-        const dmg = (6 + 1.5 * n.skills.combat) * (n.job === 'guard' ? 1 : 0.6);
+        const dmg = (6 + 1.5 * n.skills.combat) * (does(n, 'guard') ? 1 : 0.6);
         damageCreature(ctx, c, { physical: dmg }, n.id, { dir: n.facing, power: 6 }, false);
         practise(n, 'combat', 0.03);
         if (!ctx.state.creatures[c.id]) {
@@ -666,7 +722,7 @@ function deliver(ctx: SimContext, n: NpcState, chestId: string): boolean {
     const st = inv.slots[i];
     if (!st) continue;
     let count = st.count;
-    if (n.job === 'farmer' && ctx.content.maps.items.get(st.item)?.place?.tile) {
+    if (does(n, 'farm') && ctx.content.maps.items.get(st.item)?.place?.tile) {
       const kept = keptSeeds[st.item] ?? 0;
       const keep = Math.max(0, Math.min(st.count, SEEDS_KEPT - kept));
       keptSeeds[st.item] = kept + keep;
@@ -753,7 +809,8 @@ export function updateNpcs(ctx: SimContext, dt: number): void {
     // ── steer: toward the next waypoint of the route (or straight at the task) ──
     const goal = nextWaypoint(ctx, n, m, budget);
     const dx = wrapDx(n.x, goal.x, w.width);
-    const stand = n.task.kind === 'eat' || n.task.kind === 'harvest' || n.task.kind === 'deliver' || n.task.kind === 'chat' ? arrived(ctx, n, n.task.kind === 'chat' ? 1.6 : n.task.kind === 'harvest' ? 1.2 : 0.8) : false;
+    const k = n.task.kind;
+    const stand = k === 'eat' || k === 'harvest' || k === 'deliver' || k === 'chat' || k === 'brawl' || k === 'party' ? arrived(ctx, n, k === 'chat' ? 1.6 : k === 'harvest' || k === 'brawl' || k === 'party' ? 1.2 : 0.8) : false;
     let dir = stand || Math.abs(dx) < 0.35 ? 0 : Math.sign(dx);
     if (n.task.kind === 'guard' && n.task.target) {
       const c = ctx.state.creatures[n.task.target];

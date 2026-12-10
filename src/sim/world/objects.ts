@@ -150,12 +150,11 @@ export function removeObject(ctx: SimContext, o: ObjectState, cause: string, opt
 }
 
 /** Fill a worldgen container from its loot table the first time it is opened (or broken). */
-export function rollLoot(ctx: SimContext, o: ObjectState): void {
-  if (!o.state.loot || o.state.looted || !o.inventoryId) return;
-  o.state.looted = true;
-  const table = ctx.content.maps.loot.get(String(o.state.loot));
-  if (!table) return;
-  const rng = ctx.rng(`loot:${o.id}`);
+/** Roll a loot table: the stacks it gives (unknown items left out) and its coins. */
+export function rollLootTable(ctx: SimContext, tableId: string, rngKey: string): { picks: Array<{ item: string; count: number }>; coins: number } {
+  const table = ctx.content.maps.loot.get(tableId);
+  if (!table) return { picks: [], coins: 0 };
+  const rng = ctx.rng(rngKey);
   const picks: Array<{ item: string; count: number }> = [...(table.guaranteed ?? []).map((g) => ({ item: g.item, count: g.count }))];
   const rolls = rng.int(table.rolls[0], table.rolls[1]);
   const total = table.entries.reduce((s, e) => s + e.weight, 0);
@@ -169,14 +168,23 @@ export function rollLoot(ctx: SimContext, o: ObjectState): void {
       }
     }
   }
+  const coins = table.coins ? Math.round(rng.range(table.coins[0], table.coins[1])) : 0;
+  return { picks: picks.filter((pk) => ctx.content.maps.items.has(pk.item)), coins };
+}
+
+export function rollLoot(ctx: SimContext, o: ObjectState): void {
+  if (!o.state.loot || o.state.looted || !o.inventoryId) return;
+  o.state.looted = true;
+  const table = ctx.content.maps.loot.get(String(o.state.loot));
+  if (!table) return;
+  const { picks, coins } = rollLootTable(ctx, table.id, `loot:${o.id}`);
   // Add one by one so a full container never loses the rest; overflow spills on the floor.
   const def = ctx.content.maps.objects.get(o.def);
   for (const pk of picks) {
-    if (!ctx.content.maps.items.has(pk.item)) continue;
     const ok = new Transaction(ctx).addItem(o.inventoryId, pk.item, pk.count).commit().ok;
     if (!ok) spawnDrop(ctx, makeStack(ctx, pk.item, pk.count), o.x + (def?.size[0] ?? 1) / 2, o.y - 0.5);
   }
-  if (table.coins) o.state.coins = Math.round(rng.range(table.coins[0], table.coins[1]));
+  if (table.coins) o.state.coins = coins;
 }
 
 /** Instantiate worldgen objects for a freshly generated chunk (authority only). */

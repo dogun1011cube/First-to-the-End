@@ -15,7 +15,7 @@ import { DAY } from '../state';
 import { createInventory, getInventory } from '../actor/inventory';
 import { spawnDrop } from '../world/drops';
 import { wrapDx } from '../world/constants';
-import { JOBS, settlement, type Memory, type NeedId, type NpcJob, type NpcState, type SettlementState, type SkillId } from './state';
+import { FRIEND_AT, JOBS, relationOf, settlement, type Memory, type NeedId, type NpcJob, type NpcState, type SettlementState, type SkillId } from './state';
 
 /** Body size (same as players, so doors, beds and rooms fit both). */
 export const NPC_W = 1.25;
@@ -45,14 +45,23 @@ export const THOUGHTS: Record<string, ThoughtDef> = {
   house_lost: { mood: -12, days: 1 },
   talked: { mood: 5, days: 1 },
   chatted: { mood: 3, days: 0.5 },
+  chatted_friend: { mood: 5, days: 0.5 },
+  argued: { mood: -5, days: 0.5 },
+  brawled: { mood: -8, days: 1 },
   gift: { mood: 8, days: 1 },
   attacked: { mood: -10, days: 1 },
   saw_monster: { mood: -4, days: 0.5 },
   defended: { mood: 6, days: 1 },
   friend_died: { mood: -14, days: 2 },
+  settler_died: { mood: -4, days: 1 },
   friend_left: { mood: -5, days: 1 },
   good_work: { mood: 2, days: 0.5 },
   hungry_no_food: { mood: -6, days: 0.5 },
+  festival: { mood: 10, days: 2 },
+  raid_repelled: { mood: 5, days: 1 },
+  raid_lost: { mood: -6, days: 1 },
+  fell_sick: { mood: -3, days: 1 },
+  cured: { mood: 6, days: 1 },
 };
 const MAX_MEMORIES = 14;
 
@@ -75,9 +84,35 @@ export function isBrave(ctx: SimContext, n: NpcState): boolean {
   return traitsOf(ctx, n).some((t) => t.brave);
 }
 
-/** Work speed: traits times skill (each skill level +5 %). */
+/** Work speed: traits times skill (each skill level +5 %), halved while sick. */
 export function workSpeed(ctx: SimContext, n: NpcState, skill: SkillId): number {
-  return traitProduct(ctx, n, 'work') * (1 + n.skills[skill] * 0.05);
+  return traitProduct(ctx, n, 'work') * (1 + n.skills[skill] * 0.05) * (isSick(ctx, n) ? 0.5 : 1);
+}
+
+// ───────────── sickness ─────────────
+
+export function isSick(ctx: SimContext, n: NpcState): boolean {
+  return n.sickUntil !== undefined && n.sickUntil > ctx.now;
+}
+
+/** Medicine for a fever: anything that cures a cold or poison (herbal tea, a medkit). */
+export function isMedicine(def: ItemDef | undefined): boolean {
+  return !!def?.consumable?.effects?.some((e) => e.type === 'cure' && (e.ids ?? []).some((id) => id === 'cold' || id === 'poisoned'));
+}
+
+/** Fall ill (unless immune or already ill). */
+export function fallSick(ctx: SimContext, n: NpcState, days = 1.5): boolean {
+  if (n.role !== 'settler' || isSick(ctx, n) || (n.immuneUntil ?? 0) > ctx.now) return false;
+  n.sickUntil = ctx.now + days * DAY;
+  return true;
+}
+
+/** Get better (by medicine or by time): immune for a few days. */
+export function recover(ctx: SimContext, n: NpcState, cured: boolean): void {
+  if (n.sickUntil === undefined) return;
+  delete n.sickUntil;
+  n.immuneUntil = ctx.now + 4 * DAY;
+  notify(ctx, undefined, cured ? 'msg.cured' : 'msg.recovered', { nameKo: n.name.ko, nameEn: n.name.en }, 'good');
 }
 
 export function practise(n: NpcState, skill: SkillId, amount: number): void {
@@ -105,7 +140,7 @@ function rollTraits(ctx: SimContext, stream: string): string[] {
 }
 
 export interface NpcSpawn {
-  role: 'settler' | 'merchant';
+  role: 'settler' | 'merchant' | 'visitor';
   culture?: string;
   x: number;
   y: number;
@@ -155,7 +190,7 @@ export function createNpc(ctx: SimContext, opts: NpcSpawn): NpcState {
 }
 
 /** The job a new settler starts with: whatever they are best at (idle if nothing stands out). */
-function bestJob(n: NpcState): NpcJob {
+export function bestJob(n: NpcState): NpcJob {
   const ranked: Array<[NpcJob, number]> = [['farmer', n.skills.farming], ['hauler', n.skills.hauling], ['guard', n.skills.combat]];
   ranked.sort((a, b) => b[1] - a[1]);
   return ranked[0]![1] >= 2 ? ranked[0]![0] : 'hauler';
@@ -201,12 +236,23 @@ export function moodParts(ctx: SimContext, n: NpcState): MoodPart[] {
   const parts: MoodPart[] = [];
   for (const t of traitsOf(ctx, n)) if (t.mood) parts.push({ key: 'mood.trait', value: t.mood, params: { trait: t.id } });
   for (const m of n.memories) if (m.until > ctx.now) parts.push({ key: `thought.${m.id}`, value: m.mood });
+  if (isSick(ctx, n)) parts.push({ key: 'mood.sick', value: -8 });
   const h = n.needs.hunger, r = n.needs.rest, so = n.needs.social;
   if (h < 10) parts.push({ key: 'mood.starving', value: -18 });
   else if (h < 30) parts.push({ key: 'mood.hungry', value: -8 });
   if (r < 25) parts.push({ key: 'mood.tired', value: -6 });
   if (so < 25) parts.push({ key: 'mood.lonely', value: -5 });
   if (n.role === 'settler') {
+    // Friends and rivals living in the same village.
+    let friends = 0, rivals = 0;
+    for (const o of Object.values(settlement(ctx).npcs)) {
+      if (o.id === n.id || o.role !== 'settler' || o.leaving) continue;
+      const rel = relationOf(n, o.id);
+      if (rel === 'friend') friends++;
+      else if (rel === 'rival') rivals++;
+    }
+    if (friends) parts.push({ key: 'mood.friends', value: Math.min(6, friends * 3), params: { n: friends } });
+    if (rivals) parts.push({ key: 'mood.rivals', value: -Math.min(8, rivals * 4), params: { n: rivals } });
     const house = n.home ? settlement(ctx).houses[n.home] : undefined;
     if (!house?.ok) parts.push({ key: 'mood.homeless', value: -8 });
     else parts.push({ key: 'mood.comfort', value: Math.min(8, Math.round(house.comfort * 0.6 * 10) / 10) });
@@ -230,14 +276,19 @@ export function updateNeeds(ctx: SimContext, dt: number): void {
   for (const n of Object.values(s.npcs)) {
     const sleeping = n.task.kind === 'sleep';
     n.needs.hunger = Math.max(0, n.needs.hunger - (100 / NEED_SPAN.hunger) * traitProduct(ctx, n, 'hunger') * dt * (sleeping ? 0.5 : 1));
-    if (sleeping) {
-      const inBed = n.home && settlement(ctx).houses[n.home]?.ok && n.task.target === n.home;
-      n.needs.rest = Math.min(100, n.needs.rest + (inBed ? 0.3 : 0.15) * dt);
-    } else n.needs.rest = Math.max(0, n.needs.rest - (100 / NEED_SPAN.rest) * traitProduct(ctx, n, 'rest') * dt);
+    const sick = isSick(ctx, n);
+    const inBed = sleeping && !!n.home && !!settlement(ctx).houses[n.home]?.ok && n.task.target === n.home;
+    if (sleeping) n.needs.rest = Math.min(100, n.needs.rest + (inBed ? 0.3 : 0.15) * dt);
+    else n.needs.rest = Math.max(0, n.needs.rest - (100 / NEED_SPAN.rest) * traitProduct(ctx, n, 'rest') * (sick ? 1.5 : 1) * dt);
+    // A fever runs its course, twice as fast in a proper bed.
+    if (n.sickUntil !== undefined) {
+      if (inBed) n.sickUntil -= dt;
+      if (n.sickUntil <= ctx.now) recover(ctx, n, false);
+    }
     n.needs.social = Math.max(0, n.needs.social - (100 / NEED_SPAN.social) * traitProduct(ctx, n, 'social') * dt);
     if (n.memories.some((m) => m.until <= ctx.now)) n.memories = n.memories.filter((m) => m.until > ctx.now);
     // Slow healing while not starving.
-    if (n.hp < n.maxHp && n.needs.hunger > 20 && (n.hurtAt === undefined || ctx.now - n.hurtAt > 10)) n.hp = Math.min(n.maxHp, n.hp + (sleeping ? 1 : 0.25) * dt);
+    if (n.hp < n.maxHp && !sick && n.needs.hunger > 20 && (n.hurtAt === undefined || ctx.now - n.hurtAt > 10)) n.hp = Math.min(n.maxHp, n.hp + (sleeping ? 1 : 0.25) * dt);
     n.mood = computeMood(ctx, n);
     if (n.role !== 'settler' || n.leaving) continue;
     if (n.mood < LEAVE_MOOD) {
@@ -270,15 +321,16 @@ function releaseHome(ctx: SimContext, n: NpcState): void {
 }
 
 /** A settler packs up: leaves what they carry by their house and walks off the map edge. */
-export function startLeaving(ctx: SimContext, n: NpcState, why: 'unhappy' | 'merchant'): void {
+export function startLeaving(ctx: SimContext, n: NpcState, why: 'unhappy' | 'merchant' | 'visitor'): void {
   if (n.leaving) return;
   n.leaving = true;
-  if (why !== 'merchant') {
+  if (why === 'unhappy') {
     spillInventory(ctx, n);
     releaseHome(ctx, n);
     notify(ctx, undefined, 'msg.settlerLeft', { nameKo: n.name.ko, nameEn: n.name.en }, 'bad');
     ctx.events.emit('history.recorded', { kind: 'settler', text: 'hist.settlerLeft', data: { nameKo: n.name.ko, nameEn: n.name.en }, importance: 0.6 });
-    for (const o of Object.values(settlement(ctx).npcs)) if (o.id !== n.id && o.role === 'settler' && !o.leaving) remember(ctx, o, 'friend_left', n.id);
+    // Only friends miss them.
+    for (const o of Object.values(settlement(ctx).npcs)) if (o.id !== n.id && o.role === 'settler' && !o.leaving && relationOf(o, n.id) === 'friend') remember(ctx, o, 'friend_left', n.id);
   }
   const dir = n.facing;
   n.task = { kind: 'leave', x: ctx.world.wrap(n.x + dir * 90), y: n.y, since: ctx.now };
@@ -324,7 +376,14 @@ export function killNpc(ctx: SimContext, n: NpcState, killer?: string): void {
   if (n.role === 'settler') {
     notify(ctx, undefined, 'msg.settlerDied', { nameKo: n.name.ko, nameEn: n.name.en }, 'bad');
     ctx.events.emit('history.recorded', { kind: 'settler', text: 'hist.settlerDied', data: { nameKo: n.name.ko, nameEn: n.name.en }, importance: 0.8 });
-    for (const o of Object.values(s.npcs)) if (o.id !== n.id && o.role === 'settler') remember(ctx, o, 'friend_died', n.id);
+    // Grief follows fondness: a friend is hit hard (harder the closer they were), others a little,
+    // a rival not at all.
+    for (const o of Object.values(s.npcs)) {
+      if (o.id === n.id || o.role !== 'settler') continue;
+      const op = o.opinion[n.id] ?? 0;
+      if (op >= FRIEND_AT) remember(ctx, o, 'friend_died', n.id, Math.min(1.5, op / 60));
+      else if (relationOf(o, n.id) !== 'rival') remember(ctx, o, 'settler_died', n.id);
+    }
   }
   if (n.marketId) closeNpcMarketHook?.(ctx, n);
   removeNpc(ctx, n);

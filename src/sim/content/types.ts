@@ -427,6 +427,10 @@ export interface TraitDef {
   skills?: Record<string, number>;
   /** Traits that cannot be combined with this one. */
   opposes?: string[];
+  /** Multiplier for how often a chat with them turns into an argument. */
+  argue?: number;
+  /** Multiplier for how much others warm to them in a good chat. */
+  charm?: number;
 }
 
 /** A naming culture for generated people: name syllables and appearance palettes. */

@@ -5,7 +5,8 @@
  * craft a workbench and place it, open every panel, fight a creature, trade at the trader camp
  * (sell logs, buy a torch), smelt iron in a generator-powered electric furnace,
  * carry the ingots away with a filtered inserter and a belt, build a house that a settler moves
- * into (talk to them, open the village panel, buy from the walking merchant), save and quit to the title,
+ * into (talk to them, open the village panel with a traveller and a fever on, change a work
+ * priority, buy from the walking merchant), save and quit to the title,
  * continue, check the world came back, and look at the night. Also checks that terrain chunks come
  * from the worldgen Web Worker. Fails on any step error or uncaught
  * console error. Screenshots go to SMOKE_OUT (default smoke-output/); SMOKE_DPR sets their scale.
@@ -375,6 +376,21 @@ try {
     const name = await page.evaluate((id) => { const n = window.__ftte.scene.session.sim.state.ext.settlement.npcs[id]; return [n.name.ko, n.name.en]; }, id);
     const text = await page.textContent('.panel-village');
     if (!name.some((x) => text.includes(x))) throw new Error('village panel does not list the settler');
+    // A traveller and a fever (the event director's own functions): both show in the panel.
+    const visitor = await page.evaluate(() => window.__ftte.debug.eventNow('visitor'));
+    const sick = await page.evaluate(() => window.__ftte.debug.eventNow('sickness'));
+    if (!visitor || !sick) throw new Error('village events did not start');
+    await page.waitForTimeout(1200);
+    const events = await page.textContent('.panel-village .village-events');
+    if (!/나그네|traveller/i.test(events) || !/열병|Fever/.test(events)) throw new Error('village panel does not show the events');
+    // Work priorities: a click on the haul cell moves it one step (1 → 2 → 3 → off → 1).
+    const cell = page.locator(`.panel-village button.prio[data-npc="${id}"][data-work="haul"]`);
+    const shown = (await cell.textContent()).trim();
+    const was = shown === '–' ? 0 : Number(shown);
+    await cell.click();
+    await page.waitForTimeout(300);
+    const haul = await page.evaluate((id) => window.__ftte.scene.session.sim.state.ext.settlement.npcs[id].work?.haul ?? 0, id);
+    if (haul !== (was === 0 ? 1 : was >= 3 ? 0 : was + 1)) throw new Error(`priority cell went ${was} → ${haul}`);
     await shot('08h-village');
     await page.keyboard.press('Escape');
     // The merchant: bring them over and trade through their market.

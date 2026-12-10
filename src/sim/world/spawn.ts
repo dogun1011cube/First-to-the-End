@@ -21,6 +21,27 @@ export function canStand(ctx: SimContext, x: number, footY: number, w = 1.25, h 
   return support;
 }
 
+/**
+ * The standing spot closest to (x, y) in height: for each column outward, the nearest level above
+ * or below (so a spot beside a house is the ground, not its roof). Falls back to findStandSpot.
+ */
+export function nearestStandSpot(ctx: SimContext, x: number, y: number, w = 1.25, h = 2.75, maxDy = 12): { x: number; y: number } {
+  const W = ctx.world;
+  const bx = Math.floor(x), by = Math.floor(y);
+  for (let off = 0; off <= 24; off++) {
+    for (const sgn of off === 0 ? [1] : [1, -1]) {
+      const fx = bx + off * sgn + 0.5;
+      for (let d = 0; d <= maxDy; d++) {
+        for (const fy of d === 0 ? [by] : [by + d, by - d]) {
+          if (fy < 4 || fy >= WORLD_HEIGHT - 1) continue;
+          if (canStand(ctx, fx, fy, w, h)) return { x: W.wrap(fx), y: fy };
+        }
+      }
+    }
+  }
+  return findStandSpot(ctx, x, y, w, h);
+}
+
 /** Find the nearest standing spot around (x, y), searching sideways then vertically. */
 export function findStandSpot(ctx: SimContext, x: number, y: number, w = 1.25, h = 2.75): { x: number; y: number } {
   const W = ctx.world;

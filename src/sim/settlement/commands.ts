@@ -1,7 +1,8 @@
 /**
  * Player commands for settlers: set a job, talk (once a quarter day per player: company and a
- * line about how they are doing), and give the selected item (food is eaten if they are hungry,
- * anything else is carried; better gifts raise opinion more).
+ * line about how they are doing), and give the selected item (medicine cures a fever, food is
+ * eaten if they are hungry, anything else is carried; better gifts raise opinion more). Visitors
+ * can be talked to and given things too, not given jobs.
  */
 import { S } from '../../core/schema';
 import { registerCommand } from '../commands';
@@ -10,8 +11,8 @@ import type { PlayerState } from '../state';
 import { DAY, HOTBAR } from '../state';
 import { capacityFor, getInventory, Transaction } from '../actor/inventory';
 import { wrapDx } from '../world/constants';
-import { settlement, type NpcState } from './state';
-import { feed, foodValue, isJob, moodLabel, remember } from './npcs';
+import { jobOfWork, MAX_PRIORITY, settlement, WORK_TYPES, workPriority, type NpcState, type WorkType } from './state';
+import { feed, foodValue, isJob, isMedicine, isSick, moodLabel, recover, remember } from './npcs';
 
 export const TALK_RANGE = 6;
 export const TALK_COOLDOWN = DAY / 4;
@@ -23,10 +24,10 @@ function near(ctx: SimContext, p: PlayerState, n: NpcState, r: number): boolean 
   return Math.hypot(wrapDx(p.location.x, n.x, ctx.world.width), p.location.y - n.y) <= r;
 }
 
-function settlerFor(ctx: SimContext, id: string): NpcState | string {
+function settlerFor(ctx: SimContext, id: string, visitorsToo = false): NpcState | string {
   const n = settlement(ctx).npcs[id];
   if (!n || n.hp <= 0) return 'no_npc';
-  if (n.role !== 'settler') return 'not_settler';
+  if (n.role !== 'settler' && !(visitorsToo && n.role === 'visitor')) return 'not_settler';
   if (n.leaving) return 'npc_leaving';
   return n;
 }
@@ -35,6 +36,8 @@ function settlerFor(ctx: SimContext, id: string): NpcState | string {
 export function talkLine(ctx: SimContext, n: NpcState): string {
   const homeOk = !!(n.home && settlement(ctx).houses[n.home]?.ok);
   if (n.hurtAt !== undefined && ctx.now - n.hurtAt < 60) return 'talk.hurt';
+  if (isSick(ctx, n)) return 'talk.sick';
+  if (n.role === 'visitor') return 'talk.visitor';
   if (n.needs.hunger < 30) return 'talk.hungry';
   if (!homeOk) return 'talk.homeless';
   if (n.needs.rest < 25) return 'talk.tired';
@@ -45,7 +48,7 @@ export function talkLine(ctx: SimContext, n: NpcState): string {
 }
 
 export function talkTo(ctx: SimContext, p: PlayerState, npcId: string): string | { data: unknown } {
-  const n = settlerFor(ctx, npcId);
+  const n = settlerFor(ctx, npcId, true);
   if (typeof n === 'string') return n;
   if (!near(ctx, p, n, TALK_RANGE)) return 'too_far';
   const line = talkLine(ctx, n);
@@ -61,7 +64,7 @@ export function talkTo(ctx: SimContext, p: PlayerState, npcId: string): string |
 }
 
 export function giftTo(ctx: SimContext, p: PlayerState, npcId: string, slot: number): string | null {
-  const n = settlerFor(ctx, npcId);
+  const n = settlerFor(ctx, npcId, true);
   if (typeof n === 'string') return n;
   if (!near(ctx, p, n, TALK_RANGE)) return 'too_far';
   const inv = getInventory(ctx, p.inventoryId);
@@ -72,6 +75,13 @@ export function giftTo(ctx: SimContext, p: PlayerState, npcId: string, slot: num
   if (!def) return 'bad_item';
   const food = foodValue(def);
   const item = st.item;
+  if (isMedicine(def) && isSick(ctx, n)) {
+    if (!new Transaction(ctx).removeSlot(inv.id, slot, 1).commit().ok) return 'bad_slot';
+    recover(ctx, n, true);
+    remember(ctx, n, 'cured', p.id);
+    n.opinion[p.id] = Math.min(100, (n.opinion[p.id] ?? 0) + 10);
+    return null;
+  }
   if (food > 0 && n.needs.hunger < 90) {
     if (!new Transaction(ctx).removeSlot(inv.id, slot, 1).commit().ok) return 'bad_slot';
     feed(ctx, n, item, food);
@@ -92,11 +102,32 @@ export function setJob(ctx: SimContext, npcId: string, job: string): string | nu
   if (typeof n === 'string') return n;
   if (!isJob(job)) return 'bad_job';
   n.job = job;
+  // Picking a job is the simple mode: it replaces any custom priorities.
+  delete n.work;
   n.task = { kind: 'wander', x: n.x, y: n.y, since: ctx.now };
   return null;
 }
 
+/** Set one work priority (1 = first, MAX_PRIORITY = last, 0 = never); the job follows the first work. */
+export function setWork(ctx: SimContext, npcId: string, work: string, level: number): string | null {
+  const n = settlerFor(ctx, npcId);
+  if (typeof n === 'string') return n;
+  if (!(WORK_TYPES as readonly string[]).includes(work)) return 'bad_work';
+  if (!Number.isInteger(level) || level < 0 || level > MAX_PRIORITY) return 'bad_priority';
+  const w: Partial<Record<WorkType, number>> = {};
+  for (const k of WORK_TYPES) w[k] = workPriority(n, k);
+  w[work as WorkType] = level;
+  n.work = w;
+  const job = jobOfWork(n);
+  if (job !== n.job) {
+    n.job = job;
+    if (n.task.kind === 'harvest' || n.task.kind === 'pick' || n.task.kind === 'guard' && !n.task.target) n.task = { kind: 'wander', x: n.x, y: n.y, since: ctx.now };
+  }
+  return null;
+}
+
 registerCommand('npcJob', { schema: S.obj({ type: str, npc: str, job: str }), run: (ctx, _p, c) => setJob(ctx, c.npc, c.job) });
+registerCommand('npcWork', { schema: S.obj({ type: str, npc: str, work: str, level: int }), run: (ctx, _p, c) => setWork(ctx, c.npc, c.work, c.level) });
 registerCommand('npcTalk', { schema: S.obj({ type: str, npc: str }), run: (ctx, p, c) => talkTo(ctx, p, c.npc) });
 registerCommand('npcGift', {
   schema: S.obj({ type: str, npc: str, slot: S.opt(int) }),

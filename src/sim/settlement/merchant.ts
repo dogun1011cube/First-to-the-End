@@ -11,7 +11,7 @@ import { DAY } from '../state';
 import { burn, ensureGood, goodPrice, marketFn, mint } from '../economy/market';
 import { wrapDx } from '../world/constants';
 import { dayFraction } from '../world/weather';
-import { findStandSpot } from '../world/spawn';
+import { findStandSpot, nearestStandSpot } from '../world/spawn';
 import { settlement, type NpcState } from './state';
 import { createNpc, NPC_H, NPC_W, onNpcMarketClosed, settlers, startLeaving } from './npcs';
 import { anchorOf } from './ai';
@@ -97,7 +97,7 @@ export function updateMerchant(ctx: SimContext): void {
   const rng = ctx.rng('merchant.visit');
   const side = rng.chance(0.5) ? 1 : -1;
   const from = findStandSpot(ctx, ctx.world.wrap(centre.x + side * 40), ctx.world.surfaceY(ctx.world.wrap(centre.x + side * 40)) - 4, NPC_W, NPC_H);
-  const post = findStandSpot(ctx, ctx.world.wrap(centre.x + side * 7), centre.y - 2, NPC_W, NPC_H);
+  const post = nearestStandSpot(ctx, ctx.world.wrap(centre.x + side * 7), centre.y, NPC_W, NPC_H);
   const n = createNpc(ctx, { role: 'merchant', culture: 'wanderer', x: from.x, y: from.y });
   n.post = post;
   n.task = { kind: 'visit', x: post.x, y: post.y, since: ctx.now };

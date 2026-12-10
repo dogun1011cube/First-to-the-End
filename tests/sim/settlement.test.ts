@@ -5,7 +5,9 @@
  * guards kill monsters and monsters hurt settlers (who fight back when caught); routes over
  * steps, ledges and through doors, and a settler who cannot get home sleeps outside and says so;
  * a miserable settler leaves; players talk to and give gifts to settlers; a merchant visits,
- * trades through a real market and leaves with the ledger balanced; the village survives a save/load round trip and runs deterministically.
+ * trades through a real market and leaves with the ledger balanced; settlers make friends and
+ * rivals; the event director's raids, travellers, festivals and fevers play out; the village
+ * survives a save/load round trip and runs deterministically.
  */
 import { describe, expect, it } from 'vitest';
 import { makeSim, makePlayer, give, itemTotals } from '../helpers';
@@ -20,11 +22,16 @@ import { spawnCreature, regionIndex } from '../../src/sim/ecology/creatures';
 import { ledger, moneySupply } from '../../src/sim/economy/market';
 import { processCommand } from '../../src/sim/commands';
 import { checkHouse } from '../../src/sim/settlement/housing';
-import { settlement, type NpcState } from '../../src/sim/settlement/state';
-import { createNpc, computeMood, LEAVE_AFTER } from '../../src/sim/settlement/npcs';
+import { createNpc, computeMood, killNpc, LEAVE_AFTER, moodParts } from '../../src/sim/settlement/npcs';
 import { ARRIVAL_DELAY, moveIn } from '../../src/sim/settlement/village';
 import { currentMerchant, npcMarketId } from '../../src/sim/settlement/merchant';
 import { findRoute } from '../../src/sim/settlement/path';
+import { argueChance, finishChat, startBrawl } from '../../src/sim/settlement/social';
+import { director, eventAllowed, FESTIVAL_LENGTH, raidSize, startFestival, startRaid, startSickness, startVisitor, visitorWouldStay } from '../../src/sim/settlement/director';
+import { villageCentre } from '../../src/sim/settlement/merchant';
+import { isSick, remember, workSpeed } from '../../src/sim/settlement/npcs';
+import { damageCreature } from '../../src/sim/combat/combat';
+import { FRIEND_AT, RIVAL_AT, settlement, workOrder, workPriority, type NpcState } from '../../src/sim/settlement/state';
 
 const unaccounted = (sim: Simulation) => {
   const l = ledger(sim.ctx);
@@ -387,6 +394,372 @@ describe('settlers', () => {
     const x0 = n.x;
     sim.advance(3);
     expect(Math.abs(n.x - x0)).toBeLessThan(0.5);
+  });
+});
+
+describe('work priorities', () => {
+  /** A ripe crop west of the house and a loose stack east of it, a chest by the door. */
+  const chores = () => {
+    const v = village({ settler: true });
+    const { sim, gy, x } = v;
+    const wd = sim.world;
+    const crop = wd.reg.tid('wheat_crop');
+    const cx = x - 8;
+    wd.tiles.setFg(cx, gy + 1, wd.reg.tid('farmland'), META_PLACED);
+    wd.tiles.setFg(cx, gy, crop, META_PLACED | (wd.reg.tiles[crop]!.grow!.stages - 1));
+    sim.state.world.plants[`${wd.wrap(cx)},${gy}`] = sim.ctx.now - DAY * 10;
+    // The player stands well away so they do not pick the stack up themselves.
+    v.p.location.x = x + 44;
+    const drop = spawnDrop(sim.ctx, { item: 'log', count: 3 }, x + 22, gy, { vx: 0, vy: 0 })!;
+    drop.t -= 60;
+    v.put('chest', x - 4);
+    const n = v.n!;
+    n.x = x + 5.5;
+    n.y = gy + 1;
+    n.task = { kind: 'wander', x: n.x, y: n.y, since: sim.ctx.now };
+    return { ...v, n, drop };
+  };
+  const firstChore = (v: ReturnType<typeof chores>) => {
+    for (let i = 0; i < 20; i++) {
+      v.sim.advance(0.5);
+      const k = v.n.task.kind;
+      if (k === 'harvest' || k === 'pick' || k === 'guard') return k;
+    }
+    return v.n.task.kind;
+  };
+
+  it('without custom priorities the job is the only work', () => {
+    const v = chores();
+    v.n.job = 'hauler';
+    expect(workOrder(v.n)).toEqual(['haul']);
+    expect(workPriority(v.n, 'farm')).toBe(0);
+    expect(firstChore(v)).toBe('pick');
+  });
+
+  it('the most urgent work with something to do comes first', () => {
+    const v = chores();
+    const run = (work: Record<string, number>) => {
+      for (const [w, level] of Object.entries(work)) expect(processCommand(v.sim.ctx, v.p.id, { type: 'npcWork', npc: v.n.id, work: w, level }).ok).toBe(true);
+    };
+    run({ farm: 2, haul: 1, guard: 0 });
+    expect(workOrder(v.n)).toEqual(['haul', 'farm']);
+    expect(v.n.job).toBe('hauler');
+    expect(firstChore(v)).toBe('pick');
+    // Nothing left to haul: on to the next priority.
+    v.sim.advance(30);
+    expect(v.n.stats.hauled + countItem(getInventory(v.sim.ctx, v.n.inventoryId), 'log')).toBe(3);
+    expect(v.n.stats.harvested).toBe(1);
+    // Farming first now.
+    run({ farm: 1, haul: 2 });
+    expect(v.n.job).toBe('farmer');
+  });
+
+  it('guarding first leaves no time for lower work; picking a job resets the priorities', () => {
+    const v = chores();
+    for (const [w, level] of [['guard', 1], ['farm', 2], ['haul', 3]] as const) processCommand(v.sim.ctx, v.p.id, { type: 'npcWork', npc: v.n.id, work: w, level });
+    expect(v.n.job).toBe('guard');
+    expect(firstChore(v)).toBe('guard');
+    v.sim.advance(20);
+    expect(v.n.stats.harvested).toBe(0);
+    expect(processCommand(v.sim.ctx, v.p.id, { type: 'npcWork', npc: v.n.id, work: 'cook', level: 1 }).error).toBe('bad_work');
+    expect(processCommand(v.sim.ctx, v.p.id, { type: 'npcWork', npc: v.n.id, work: 'farm', level: 7 }).error).toBe('bad_priority');
+    // Everything off: idle.
+    for (const w of ['guard', 'farm', 'haul']) processCommand(v.sim.ctx, v.p.id, { type: 'npcWork', npc: v.n.id, work: w, level: 0 });
+    expect(v.n.job).toBe('idle');
+    expect(processCommand(v.sim.ctx, v.p.id, { type: 'npcJob', npc: v.n.id, job: 'farmer' }).ok).toBe(true);
+    expect(v.n.work).toBeUndefined();
+    expect(workOrder(v.n)).toEqual(['farm']);
+  });
+});
+
+describe('relationships', () => {
+  const pair = (v: Village, traits: string[]) => {
+    const a = createNpc(v.sim.ctx, { role: 'settler', x: v.x + 4.5, y: v.gy + 1, job: 'idle' });
+    const b = createNpc(v.sim.ctx, { role: 'settler', x: v.x + 6.5, y: v.gy + 1, job: 'idle' });
+    a.traits = [...traits];
+    b.traits = [...traits];
+    return [a, b] as const;
+  };
+
+  it("chats make friends (kind people quarrel least), and friends lift each other's mood", () => {
+    const v = village();
+    const [a, b] = pair(v, ['kind']);
+    const [c, d] = pair(v, ['abrasive']);
+    expect(argueChance(v.sim.ctx, a, b)).toBeLessThan(argueChance(v.sim.ctx, c, d));
+    a.mood = b.mood = 70;
+    for (let i = 0; i < 30 && (a.opinion[b.id] ?? 0) < FRIEND_AT; i++) finishChat(v.sim.ctx, a, b);
+    expect(a.opinion[b.id]).toBeGreaterThanOrEqual(FRIEND_AT);
+    expect(b.opinion[a.id]).toBeGreaterThanOrEqual(FRIEND_AT);
+    expect(v.sim.ctx.transient.notices.some((n) => n.key === 'msg.becameFriends')).toBe(true);
+    expect(v.sim.state.history.some((h) => h.text === 'hist.friends')).toBe(true);
+    expect(moodParts(v.sim.ctx, a).some((p) => p.key === 'mood.friends' && p.value > 0)).toBe(true);
+    // Friends argue less than strangers; rivals more.
+    const before = argueChance(v.sim.ctx, c, d);
+    c.opinion[d.id] = d.opinion[c.id] = RIVAL_AT - 5;
+    expect(argueChance(v.sim.ctx, c, d)).toBeGreaterThan(before);
+    expect(moodParts(v.sim.ctx, c).some((p) => p.key === 'mood.rivals' && p.value < 0)).toBe(true);
+  });
+
+  it('settlers chat with friends first and never seek out a rival', () => {
+    const v = village();
+    const [a, b] = pair(v, []);
+    const c = createNpc(v.sim.ctx, { role: 'settler', x: v.x + 5.5, y: v.gy + 1, job: 'idle' });
+    a.opinion[c.id] = RIVAL_AT - 10;
+    a.opinion[b.id] = 30;
+    for (const n of [a, b, c]) n.task = { kind: 'wander', x: n.x, y: n.y, since: v.sim.ctx.now, until: v.sim.ctx.now + 60 };
+    a.needs.social = 10;
+    for (let i = 0; i < 6 && a.task.kind !== 'chat'; i++) v.sim.advance(0.5);
+    expect(a.task).toMatchObject({ kind: 'chat', target: b.id });
+  });
+
+  it('rivals in a foul mood come to blows; the fight is not lethal, and a player can break it up', () => {
+    const v = village();
+    const [a, b] = pair(v, ['abrasive']);
+    a.opinion[b.id] = b.opinion[a.id] = -80;
+    for (const n of [a, b]) {
+      n.needs.hunger = 5; n.needs.rest = 30; n.needs.social = 10;
+      n.task = { kind: 'wander', x: n.x, y: n.y, since: v.sim.ctx.now, until: v.sim.ctx.now + 600 };
+    }
+    let fought = false;
+    for (let i = 0; i < 160 && !fought; i++) {
+      v.sim.advance(0.5);
+      fought = a.task.kind === 'brawl' || b.task.kind === 'brawl';
+    }
+    expect(fought).toBe(true);
+    expect(v.sim.ctx.transient.notices.some((n) => n.key === 'msg.brawl')).toBe(true);
+    v.sim.advance(12);
+    expect(a.task.kind).not.toBe('brawl');
+    expect(Math.min(a.hp, b.hp)).toBeGreaterThan(0);
+    expect(a.hp).toBeGreaterThanOrEqual(a.maxHp * 0.35 - 1e-6);
+    expect(b.hp).toBeGreaterThanOrEqual(b.maxHp * 0.35 - 1e-6);
+    expect(a.memories.some((m) => m.id === 'brawled' && m.about === b.id)).toBe(true);
+    expect(v.sim.state.history.some((h) => h.text === 'hist.brawl')).toBe(true);
+    // Another fight, stopped by a word from the player.
+    a.hp = a.maxHp; b.hp = b.maxHp;
+    startBrawl(v.sim.ctx, a, b);
+    v.p.location.x = a.x + 2;
+    v.p.location.y = a.y;
+    const r = processCommand(v.sim.ctx, v.p.id, { type: 'interact', x: a.x, y: a.y - 1.5 });
+    expect(r.ok).toBe(true);
+    expect(a.task.kind).not.toBe('brawl');
+    expect(b.task.kind).not.toBe('brawl');
+    expect(v.sim.ctx.transient.notices.some((n) => n.key === 'msg.brawlStopped')).toBe(true);
+  });
+
+  it('a death grieves friends most, neighbours a little, rivals not at all', () => {
+    const v = village();
+    const [dead, friend] = pair(v, []);
+    const rival = createNpc(v.sim.ctx, { role: 'settler', x: v.x + 8.5, y: v.gy + 1, job: 'idle' });
+    const neighbour = createNpc(v.sim.ctx, { role: 'settler', x: v.x + 9.5, y: v.gy + 1, job: 'idle' });
+    friend.opinion[dead.id] = 70;
+    rival.opinion[dead.id] = -60;
+    killNpc(v.sim.ctx, dead);
+    expect(friend.memories.find((m) => m.id === 'friend_died')?.mood).toBeLessThan(-14);
+    expect(neighbour.memories.some((m) => m.id === 'settler_died')).toBe(true);
+    expect(rival.memories.some((m) => m.id === 'friend_died' || m.id === 'settler_died')).toBe(false);
+  });
+});
+
+describe('events', () => {
+  /** A village of `count` settlers (the first in the house), all cheerful and idle. */
+  const town = (count: number) => {
+    const v = village({ settler: true });
+    const list = [v.n!];
+    for (let i = 1; i < count; i++) list.push(createNpc(v.sim.ctx, { role: 'settler', x: v.x + 3.5 + i, y: v.gy + 1, job: 'idle' }));
+    for (const n of list) {
+      n.traits = [];
+      n.needs = { hunger: 90, rest: 90, social: 80 };
+    }
+    return { ...v, list };
+  };
+  const noticed = (v: Village, key: string) => v.sim.ctx.transient.notices.some((n) => n.key === key);
+
+  it('each kind of event has its own conditions and cool-down', () => {
+    const v = town(3);
+    const { ctx } = v.sim;
+    const d = director(ctx);
+    expect(eventAllowed(ctx, d, 'raid', v.list)).toBe(false); // enemies off
+    v.sim.state.meta.settings.enemies.enabled = true;
+    expect(eventAllowed(ctx, d, 'raid', v.list)).toBe(true);
+    expect(eventAllowed(ctx, d, 'raid', v.list.slice(0, 1))).toBe(false);
+    d.last.raid = ctx.now - DAY;
+    expect(eventAllowed(ctx, d, 'raid', v.list)).toBe(false);
+    for (const n of v.list) n.mood = 50;
+    expect(eventAllowed(ctx, d, 'festival', v.list)).toBe(false);
+    for (const n of v.list) n.mood = 70;
+    expect(eventAllowed(ctx, d, 'festival', v.list)).toBe(true);
+    expect(eventAllowed(ctx, d, 'visitor', v.list)).toBe(true);
+    expect(raidSize(ctx, 8)).toBeGreaterThan(raidSize(ctx, 2));
+    // The director picks one when due, while a player watches.
+    d.last = { raid: ctx.now };
+    d.next = ctx.now;
+    v.sim.advance(11);
+    expect(d.pending).toBeDefined();
+    expect(['visitor', 'festival', 'sickness']).toContain(d.pending!.kind);
+    expect(d.next).toBeGreaterThan(ctx.now + 0.8 * DAY);
+  });
+
+  it('a raid is announced, attacks at nightfall and is fought off', () => {
+    const v = town(2);
+    const { sim } = v;
+    sim.state.meta.settings.enemies.enabled = true;
+    const d = director(sim.ctx);
+    d.next = sim.ctx.now + DAY;
+    d.pending = { kind: 'raid', at: sim.ctx.now + 30 };
+    sim.advance(11);
+    expect(noticed(v, 'msg.raidWarning')).toBe(true);
+    sim.advance(30);
+    expect(d.raid).toBeDefined();
+    expect(noticed(v, 'msg.raidStarted')).toBe(true);
+    const r = d.raid!;
+    expect(r.ids.length).toBe(r.size);
+    const centre = villageCentre(sim.ctx)!;
+    for (const id of r.ids) {
+      const c = sim.state.creatures[id]!;
+      expect(sim.ctx.content.maps.species.get(c.species)?.hostile).toBe(true);
+      expect(c.ai.homeX).toBeCloseTo(centre.x, 0);
+    }
+    for (const id of r.ids) {
+      const c = sim.state.creatures[id];
+      if (c) damageCreature(sim.ctx, c, { physical: 1e4 }, v.p.id, undefined, false);
+    }
+    sim.advance(11);
+    expect(d.raid).toBeUndefined();
+    expect(noticed(v, 'msg.raidRepelled')).toBe(true);
+    expect(sim.state.history.some((h) => h.text === 'hist.raidRepelled')).toBe(true);
+    for (const n of v.list) expect(n.memories.some((m) => m.id === 'raid_repelled')).toBe(true);
+  });
+
+  it('raiders still standing at dawn slink off, and the village feels it', () => {
+    const v = town(2);
+    const { sim } = v;
+    sim.state.meta.settings.enemies.enabled = true;
+    const d = director(sim.ctx);
+    d.next = sim.ctx.now + DAY;
+    startRaid(sim.ctx, d, villageCentre(sim.ctx)!, v.list);
+    const ids = [...d.raid!.ids];
+    // Keep the settlers out of it: the test is about the director, not the fight.
+    for (const n of v.list) n.maxHp = n.hp = 1e6;
+    d.raid!.started = sim.ctx.now - 120;
+    sim.advance(11);
+    expect(d.raid).toBeUndefined();
+    expect(noticed(v, 'msg.raidOver')).toBe(true);
+    expect(v.list[0].memories.some((m) => m.id === 'raid_lost')).toBe(true);
+    const centre = villageCentre(sim.ctx)!;
+    for (const id of ids) {
+      const c = sim.state.creatures[id];
+      if (c) expect(Math.abs(c.ai.homeX - centre.x)).toBeGreaterThan(60);
+    }
+  });
+
+  it('a traveller visits, chats, can be talked to but not put to work, and leaves a gift', () => {
+    const v = town(1);
+    const { sim, p } = v;
+    const t = startVisitor(sim.ctx, villageCentre(sim.ctx)!);
+    expect(t.role).toBe('visitor');
+    expect(noticed(v, 'msg.visitorArrived')).toBe(true);
+    const gift = getInventory(sim.ctx, t.inventoryId).slots.filter((st) => !!st).length;
+    expect(gift).toBeGreaterThan(0);
+    expect(visitorWouldStay(sim.ctx, t)).toBe(false); // no free house
+    p.location.x = t.x + 2;
+    p.location.y = t.y;
+    expect(processCommand(sim.ctx, p.id, { type: 'npcTalk', npc: t.id }).data).toEqual({ line: 'talk.visitor' });
+    expect(processCommand(sim.ctx, p.id, { type: 'npcJob', npc: t.id, job: 'farmer' }).error).toBe('not_settler');
+    const drops = Object.keys(sim.state.drops).length;
+    t.departAt = sim.ctx.now;
+    sim.advance(11);
+    expect(t.leaving).toBe(true);
+    expect(noticed(v, 'msg.visitorGift')).toBe(true);
+    expect(Object.keys(sim.state.drops).length).toBeGreaterThan(drops);
+  });
+
+  it('a traveller who likes the village moves into a free house', () => {
+    const v = town(1);
+    const { sim } = v;
+    // A second, empty house next door.
+    const h2 = buildHouse(sim, v.p.id, v.x - 22, v.gy);
+    sim.advance(0.2);
+    remember(sim.ctx, v.n!, 'festival');
+    sim.advance(1.2);
+    expect(v.n!.mood).toBeGreaterThanOrEqual(55);
+    let stays: NpcState | undefined;
+    for (let i = 0; i < 12 && !stays; i++) {
+      const t = startVisitor(sim.ctx, villageCentre(sim.ctx)!);
+      if (visitorWouldStay(sim.ctx, t)) stays = t;
+      else delete settlement(sim.ctx).npcs[t.id];
+    }
+    expect(stays).toBeDefined();
+    stays!.departAt = sim.ctx.now;
+    sim.advance(11);
+    expect(stays!.role).toBe('settler');
+    expect(stays!.home).toBe(h2.bed.id);
+    expect(settlement(sim.ctx).houses[h2.bed.id]?.owner).toBe(stays!.id);
+    expect(noticed(v, 'msg.visitorStays')).toBe(true);
+  });
+
+  it('a festival gathers the village, and those who came remember it fondly', () => {
+    const v = town(3);
+    const { sim } = v;
+    const d = director(sim.ctx);
+    d.next = sim.ctx.now + DAY;
+    startFestival(sim.ctx, d, villageCentre(sim.ctx)!);
+    expect(noticed(v, 'msg.festivalStarted')).toBe(true);
+    sim.advance(5);
+    for (const n of v.list) expect(n.task.kind).toBe('party');
+    sim.advance(FESTIVAL_LENGTH + 10);
+    expect(d.festival).toBeUndefined();
+    expect(noticed(v, 'msg.festivalEnded')).toBe(true);
+    expect(sim.state.history.some((h) => h.text === 'hist.festival')).toBe(true);
+    for (const n of v.list) {
+      expect(n.memories.some((m) => m.id === 'festival')).toBe(true);
+      for (const o of v.list) if (o.id !== n.id) expect(n.opinion[o.id] ?? 0).toBeGreaterThanOrEqual(3);
+      expect(n.task.kind).not.toBe('party');
+    }
+  });
+
+  it('a fever slows work, spreads in conversation, and medicine cures it', () => {
+    const v = town(2);
+    const { sim, p } = v;
+    const [a, b] = v.list;
+    const fast = workSpeed(sim.ctx, a, 'farming');
+    const sick = startSickness(sim.ctx, [a])!;
+    expect(sick.id).toBe(a.id);
+    expect(isSick(sim.ctx, a)).toBe(true);
+    expect(noticed(v, 'msg.settlerSick')).toBe(true);
+    expect(workSpeed(sim.ctx, a, 'farming')).toBeCloseTo(fast / 2, 5);
+    expect(moodParts(sim.ctx, a).some((m) => m.key === 'mood.sick')).toBe(true);
+    for (let i = 0; i < 40 && !isSick(sim.ctx, b); i++) finishChat(sim.ctx, a, b);
+    expect(isSick(sim.ctx, b)).toBe(true);
+    expect(noticed(v, 'msg.sickSpread')).toBe(true);
+    // Herbal tea cures; the cured are immune for a while.
+    give(sim, p, { herbal_tea: 1 });
+    const slot = getInventory(sim.ctx, p.inventoryId).slots.findIndex((st) => st?.item === 'herbal_tea');
+    p.location.x = a.x + 1;
+    p.location.y = a.y;
+    expect(processCommand(sim.ctx, p.id, { type: 'npcGift', npc: a.id, slot }).ok).toBe(true);
+    expect(isSick(sim.ctx, a)).toBe(false);
+    expect(a.immuneUntil).toBeGreaterThan(sim.ctx.now + DAY);
+    expect(noticed(v, 'msg.cured')).toBe(true);
+    expect(startSickness(sim.ctx, [a])).toBeUndefined();
+    // Without medicine it runs its course.
+    b.sickUntil = sim.ctx.now + 1;
+    sim.advance(2.5);
+    expect(isSick(sim.ctx, b)).toBe(false);
+    expect(noticed(v, 'msg.recovered')).toBe(true);
+  });
+
+  it('the director runs the same way twice', () => {
+    const run = () => {
+      const v = town(3);
+      v.sim.state.meta.settings.enemies.enabled = true;
+      const d = director(v.sim.ctx);
+      d.next = v.sim.ctx.now;
+      v.sim.advance(11);
+      if (d.pending) d.pending.at = v.sim.ctx.now + 5;
+      v.sim.advance(40);
+      return JSON.stringify({ s: v.sim.state.ext.settlement, c: Object.keys(v.sim.state.creatures).sort() });
+    };
+    expect(run()).toBe(run());
   });
 });
 

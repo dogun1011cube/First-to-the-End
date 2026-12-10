@@ -5,9 +5,15 @@
  */
 import { ext, type SimContext } from '../context';
 
-export type NpcRole = 'settler' | 'merchant';
+export type NpcRole = 'settler' | 'merchant' | 'visitor';
 export type NpcJob = 'idle' | 'farmer' | 'hauler' | 'guard';
 export const JOBS: readonly NpcJob[] = ['idle', 'farmer', 'hauler', 'guard'];
+/** Kinds of work a settler can be given, each with a priority (1 = first, 3 = last, 0 = never). */
+export type WorkType = 'farm' | 'haul' | 'guard';
+export const WORK_TYPES: readonly WorkType[] = ['farm', 'haul', 'guard'];
+export const MAX_PRIORITY = 3;
+const JOB_WORK: Record<NpcJob, WorkType | null> = { idle: null, farmer: 'farm', hauler: 'haul', guard: 'guard' };
+const WORK_JOB: Record<WorkType, NpcJob> = { farm: 'farmer', haul: 'hauler', guard: 'guard' };
 export type NeedId = 'hunger' | 'rest' | 'social';
 export type SkillId = 'farming' | 'hauling' | 'combat';
 
@@ -22,7 +28,7 @@ export interface Memory {
 }
 
 export interface NpcTask {
-  kind: 'wander' | 'go_home' | 'sleep' | 'eat' | 'harvest' | 'pick' | 'deliver' | 'guard' | 'flee' | 'leave' | 'visit' | 'chat';
+  kind: 'wander' | 'go_home' | 'sleep' | 'eat' | 'harvest' | 'pick' | 'deliver' | 'guard' | 'flee' | 'leave' | 'visit' | 'chat' | 'brawl' | 'party';
   x: number;
   y: number;
   /** Object, drop, creature or npc id the task is about. */
@@ -55,6 +61,8 @@ export interface NpcState {
   /** Opinion of players and other settlers (-100..100). */
   opinion: Record<string, number>;
   job: NpcJob;
+  /** Work priorities, when set by a player; absent = just the job (priority 1). */
+  work?: Partial<Record<WorkType, number>>;
   skills: Record<SkillId, number>;
   /** Bed object id of the assigned house. */
   home?: string;
@@ -71,6 +79,13 @@ export interface NpcState {
   /** Last player talk per player id (time). */
   talkedAt: Record<string, number>;
   lastChat?: number;
+  /** Last fist fight (they cool off for half a day). */
+  lastBrawl?: number;
+  /** Sick (fever) until this time; immune to catching it again until `immuneUntil`. */
+  sickUntil?: number;
+  /** A traveller's mind about staying (0..1, rolled on arrival; lower = keener). */
+  stayRoll?: number;
+  immuneUntil?: number;
   hurtAt?: number;
   stats: { harvested: number; hauled: number; kills: number; meals: number };
 }
@@ -98,10 +113,39 @@ export interface SettlementState {
   merchant: { nextVisit: number; visits: number };
   /** Settlers who have ever arrived (for names/statistics). */
   arrived: number;
+  /** The storyteller (absent until the first settler arrives). */
+  director?: DirectorState;
+}
+
+export type EventKind = 'raid' | 'visitor' | 'festival' | 'sickness';
+export const EVENT_KINDS: readonly EventKind[] = ['raid', 'visitor', 'festival', 'sickness'];
+
+export interface DirectorState {
+  /** When the storyteller next looks for something to happen. */
+  next: number;
+  /** Last time each kind of event happened. */
+  last: Partial<Record<EventKind, number>>;
+  /** Chosen and waiting for its moment (raids come at dusk, festivals in the evening). */
+  pending?: { kind: EventKind; at: number; warned?: boolean };
+  raid?: { ids: string[]; species: string; size: number; started: number; kills: number; side: number };
+  festival?: { until: number; x: number; y: number; started: number; attended: Record<string, number> };
 }
 
 export function settlement(ctx: SimContext): SettlementState {
   return ext(ctx, 'settlement', (): SettlementState => ({ npcs: {}, houses: {}, nextArrival: 0, merchant: { nextVisit: 0, visits: 0 }, arrived: 0 }));
+}
+
+/** Opinion at which a settler counts another as a friend, a rival, and itches for a fight. */
+export const FRIEND_AT = 40;
+export const RIVAL_AT = -30;
+export const BRAWL_AT = -55;
+
+export type Relation = 'friend' | 'rival' | 'neutral';
+
+/** How `n` regards someone (a settler or a player id). */
+export function relationOf(n: NpcState, otherId: string): Relation {
+  const o = n.opinion[otherId] ?? 0;
+  return o >= FRIEND_AT ? 'friend' : o <= RIVAL_AT ? 'rival' : 'neutral';
 }
 
 /** The NPC with this id, if any (without creating settlement state). */
@@ -128,3 +172,22 @@ export function npcAt(ctx: SimContext, x: number, y: number): NpcState | undefin
   }
   return best;
 }
+
+/** A settler's priority for a kind of work (0 = never). Without explicit priorities, their job's work is 1. */
+export function workPriority(n: NpcState, w: WorkType): number {
+  if (n.work) return n.work[w] ?? 0;
+  return JOB_WORK[n.job] === w ? 1 : 0;
+}
+
+/** The kinds of work a settler does, most urgent first (ties in WORK_TYPES order). */
+export function workOrder(n: NpcState): WorkType[] {
+  return WORK_TYPES.filter((w) => workPriority(n, w) > 0).sort((a, b) => workPriority(n, a) - workPriority(n, b) || WORK_TYPES.indexOf(a) - WORK_TYPES.indexOf(b));
+}
+
+/** The job a set of priorities amounts to (the first work, else idle): what the panel and the tool in hand show. */
+export function jobOfWork(n: NpcState): NpcJob {
+  const first = workOrder(n)[0];
+  return first ? WORK_JOB[first] : 'idle';
+}
+
+export const does = (n: NpcState, w: WorkType): boolean => workPriority(n, w) > 0;

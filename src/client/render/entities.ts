@@ -348,12 +348,13 @@ export class EntityRenderer {
   private drawNpc(ctx: SimContext, n: NpcState, x: number, dt: number, light: LightMap): void {
     const key = this.art.playerTexture(n.appearance);
     let v = this.npcs.get(n.id);
-    const label = (getLang() === 'ko' ? n.name.ko : n.name.en) + (n.role === 'merchant' ? ' ⚖' : '');
+    const label = (getLang() === 'ko' ? n.name.ko : n.name.en) + (n.role === 'merchant' ? ' ⚖' : n.role === 'visitor' ? ' ✧' : '');
+    const labelColor = n.role === 'merchant' ? '#ffd36a' : n.role === 'visitor' ? '#a8f0b8' : '#e8f0ff';
     if (!v || v.texKey !== key) {
       if (v) this.destroyNpc(v);
       const body = this.scene.add.sprite(0, 0, key, 0).setOrigin(0.5, 1);
       const held = this.scene.add.image(0, 0, 'px').setVisible(false);
-      const style = { fontFamily: 'sans-serif', fontSize: '8px', color: n.role === 'merchant' ? '#ffd36a' : '#e8f0ff', stroke: '#000000', strokeThickness: 2 };
+      const style = { fontFamily: 'sans-serif', fontSize: '8px', color: labelColor, stroke: '#000000', strokeThickness: 2 };
       const name = this.scene.add.text(0, 0, label, style).setOrigin(0.5, 1).setResolution(4);
       const emote = this.scene.add.text(0, 0, '', { ...style, fontSize: '9px', color: '#ffffff' }).setOrigin(0.5, 1).setResolution(4);
       const bar = this.scene.add.graphics();
@@ -362,7 +363,7 @@ export class EntityRenderer {
       v = { body, held, name, emote, bar, texKey: key, label, walkPhase: 0, workPhase: 0 };
       this.npcs.set(n.id, v);
     }
-    if (v.label !== label) { v.name.setText(label); v.label = label; }
+    if (v.label !== label) { v.name.setText(label).setColor(labelColor); v.label = label; }
     const t = n.task;
     const sleeping = t.kind === 'sleep';
     const working = (t.kind === 'harvest' || t.kind === 'deliver') && (t.progress ?? 0) > 0
@@ -372,7 +373,8 @@ export class EntityRenderer {
     else if (working) {
       v.workPhase += dt * 9;
       frame = PF.swing0 + (Math.floor(v.workPhase) % PF.swingN);
-    } else if (n.vy < -1.5) frame = PF.jump;
+    } else if (t.kind === 'party' && Math.abs(n.vx) < 0.3) frame = Math.floor(this.time * 3 + (n.id.charCodeAt(n.id.length - 1) % 3)) % 2 ? PF.jump : PF.idle; // dancing
+    else if (n.vy < -1.5) frame = PF.jump;
     else if (n.vy > 3) frame = PF.fall;
     else if (Math.abs(n.vx) > 0.3) {
       v.walkPhase += Math.abs(n.vx) * dt * 1.6;
@@ -402,8 +404,11 @@ export class EntityRenderer {
     let emote = '';
     if (sleeping) emote = Math.floor(this.time * 1.5) % 2 ? 'z Z' : 'Z z';
     else if (t.kind === 'flee') emote = '!';
+    else if (t.kind === 'brawl') emote = Math.floor(this.time * 3) % 2 ? '✊' : '💢';
     else if (t.kind === 'chat') emote = Math.floor(this.time * 2) % 2 ? '…' : '♪';
+    else if (t.kind === 'party') emote = Math.floor(this.time * 2) % 2 ? '♪' : '♫';
     else if (t.kind === 'eat' && (t.progress ?? 0) > 0) emote = '♨';
+    else if ((n.sickUntil ?? 0) > ctx.now) emote = '✚';
     else if (n.leaving && n.role === 'settler') emote = '☁';
     else if (n.role === 'settler' && n.mood < 25) emote = '☹';
     v.emote.setText(emote).setPosition(x * TS, top - 9).setVisible(!!emote);

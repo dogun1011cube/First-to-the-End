@@ -29,8 +29,9 @@ src/sim/                 순수 게임 규칙(DOM·Phaser 의존 없음) — 브
   ecology/               생물 개체 수·스폰·AI·보스
   economy/, research/    시장(상인 노점·교역소 포함), 연구
   industry/              전력망(power.ts): 발전기·전봇대·축전지·소비 기계, 기계 제작 / 물류(logistics.ts): 벨트·투입기
-  settlement/            정착지: 상태(state), 집 판정(housing), 이주민(npcs: 욕구·특성·기억·기분), 행동(ai), 길 찾기(path),
-                         도착·입주(village), 떠돌이 상인(merchant), 명령(commands), 시스템 등록(index)
+  settlement/            정착지: 상태(state), 집 판정(housing), 이주민(npcs: 욕구·특성·기억·기분·열병), 행동(ai), 길 찾기(path),
+                         관계(social), 이벤트 디렉터(director), 도착·입주(village), 떠돌이 상인(merchant), 명령(commands),
+                         시스템 등록(index)
   commands.ts            모든 플레이어 행동의 단일 입구 processCommand
   sim.ts                 Simulation: 상태 + 컨텍스트 + 스케줄러 + 시스템 등록
   persistence.ts         세이브 봉투, 검증, 마이그레이션, 콘텐츠 복구
@@ -66,7 +67,7 @@ scripts/                 smoke.mjs(브라우저 스모크), bench.ts(시뮬레�
 | frame | 매 틱 | physics, use, creatures, npcs(이주민 이동·작업, 결정은 0.5초마다 엇갈려), projectiles, belts → drops, dynamics(1/20초), liquids |
 | fast | 0.25초 | survival, spawning, exploration, inserters |
 | medium | 1초 | calendar, weather, plants, randomTicks, research.passive, discovery, power, npc.needs |
-| slow | 10초 | spoilage, chunks.unload, settlement(집 정리·이주민 도착·상인 방문) |
+| slow | 10초 | spoilage, chunks.unload, settlement(집 정리·이주민 도착·상인 방문·이벤트 디렉터) |
 
 느린 계층은 경과 시간 `dt`를 한 번에 받아 해석적으로 처리합니다(작물 성장·부패는 시간 기반이라 언로드 중에도 따라잡음).
 
@@ -114,8 +115,15 @@ scripts/                 smoke.mjs(브라우저 스모크), bench.ts(시뮬레�
   다음 도착 시각, 상인 방문 일정. 사람의 인벤토리는 일반 인벤토리(`state.inventories`)라 트랜잭션 규칙을 그대로 따릅니다.
 - **집 판정**은 침대에서 시작하는 범위 제한 채우기(flood fill)입니다. 침대·문·조명·가구의 놓기/치우기 이벤트마다
   24칸 안의 집을 다시 판정하고, 좋던 집이 나빠지면 이유와 함께 알립니다.
-- **결정**은 우선순위 목록입니다(위협 → 잠 → 식사 → 대화 → 일거리 → 산책). 0.5초마다 사람별로 엇갈려 실행해 한 틱에 몰리지 않고,
-  진행 중인 작업(먹기·수확·배달·대화·귀가)은 유효한 동안 유지합니다.
+- **결정**은 우선순위 목록입니다(위협 → 잠 → 축제 → 주먹다짐 → 식사 → 대화 → 일 → 산책). 0.5초마다 사람별로 엇갈려 실행해
+  한 틱에 몰리지 않고, 진행 중인 작업(먹기·수확·배달·대화·주먹다짐·귀가)은 유효한 동안 유지합니다. 일은 `workOrder()`가 정한
+  순서대로 하나씩 시도해 할 거리가 있는 첫 일을 합니다(우선순위가 없으면 일거리 하나가 1순위).
+- **관계**(`social.ts`)는 사람마다 다른 사람에 대한 호감(−100~100)입니다. 대화가 끝날 때 `npc.chat` 난수로 말다툼 여부를 정하고
+  호감·기억을 바꾸며, 둘 다 기준을 넘는 순간에만 친구/앙숙 알림과 연대기 기록을 남깁니다.
+- **이벤트 디렉터**(`director.ts`, slow 계층, 권한 쪽만)는 고르기 → 대기(`pending`, 하루 중 시각) → 발생 → 진행 → 끝의 순서를
+  상태에 저장하므로, 저장·불러오기 중에도 사건이 이어집니다. 발생 순간에 조건(정착민 수·기분·설정)을 다시 확인하고,
+  아무도 보지 않으면 다음 날로 미룹니다. 습격 생물은 보통 생물이고, 디렉터는 그들의 배회 중심(`ai.homeX`)과 경계 수치만
+  마을 쪽으로 맞춥니다. 습격 처치는 `entity.died` 이벤트로 셉니다.
 - **이동**은 플레이어와 같은 몸 물리(`moveBody`)입니다. 목표가 바뀌면 `path.ts`의 A*로 경로를 세우고(한 틱에 최대 2번,
   실패한 탐색은 5초에 한 번만 다시) 웨이포인트를 따라 걷고·점프하고·떨어지고·사다리를 탑니다. 경로가 없으면 목표를 향해
   곧장 가다가 막히면 포기합니다. 경로·막힘 시간·연 문은 `ctx.transient` 캐시에 두고 저장하지 않습니다(불러온 뒤 다시 계산).
