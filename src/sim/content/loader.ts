@@ -215,6 +215,7 @@ function crossValidate(db: ContentDB): string[] {
     if (it.weapon?.ammo && !hasItem(it.weapon.ammo)) e.push(`item ${it.id}: unknown ammo ${it.weapon.ammo}`);
     for (const c of it.consumable?.effects ?? []) {
       if (c.type === 'effect' && !db.maps.effects.has(c.id)) e.push(`item ${it.id}: unknown effect ${c.id}`);
+      if (c.type === 'summon' && !db.maps.species.get(c.species)?.boss) e.push(`item ${it.id}: summons ${c.species}, which is not a boss`);
     }
     for (const oh of it.weapon?.onHit ?? []) if (!db.maps.effects.has(oh.effect)) e.push(`item ${it.id}: unknown onHit effect ${oh.effect}`);
     for (const d of Object.keys(it.weapon?.damage ?? {})) if (!db.maps.damageTypes.has(d)) e.push(`item ${it.id}: unknown damage type ${d}`);
@@ -242,6 +243,10 @@ function crossValidate(db: ContentDB): string[] {
     for (const f of b.functions ?? []) {
       if (f.type === 'heat' && f.fuel && !hasItem(f.fuel)) e.push(`object ${b.id}: unknown fuel ${f.fuel}`);
       if (f.type === 'loot' && !db.maps.loot.has(f.table)) e.push(`object ${b.id}: unknown loot table ${f.table}`);
+      if (f.type === 'market') {
+        if (!(f.treasury >= 0) || !Array.isArray(f.stock)) e.push(`object ${b.id}: bad market`);
+        for (const g of f.stock ?? []) if (!hasItem(g.item) || !(g.target > 0)) e.push(`object ${b.id}: bad market good ${g.item}`);
+      }
     }
     for (const t of b.requires?.techs ?? []) if (!db.maps.techs.has(t)) e.push(`object ${b.id}: unknown tech ${t}`);
     for (const s of b.requires?.skills ?? []) if (!db.maps.skills.has(s)) e.push(`object ${b.id}: unknown skill ${s}`);

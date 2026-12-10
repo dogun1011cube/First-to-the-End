@@ -4,13 +4,15 @@
  * Money is a conserved quantity: it only moves between wallets, market treasuries, enterprise
  * cash, household cash and faction treasuries. The only sources/sinks are explicit boundary
  * flows (external caravans, world-start endowment) recorded in the ledger, so tests can check
- * conservation. Prices respond to stock relative to target stock with bounded elasticity;
+ * conservation. Prices respond to stock relative to target stock with bounded elasticity (asks up
+ * to 4× base when scarce, bids never above BID_CAP×, so scarcity cannot be farmed by selling);
  * trades are priced marginally (unit by unit) so large orders move the price. Markets have
  * finite treasuries: they cannot buy more than they can pay for. Taxes go to the owner faction.
  */
 import { clamp } from '../../core/math';
 import { ext, type SimContext } from '../context';
-import type { MarketGood, MarketState, PlayerState } from '../state';
+import type { MarketGood, MarketState, ObjectState, PlayerState } from '../state';
+import type { ObjectFunction } from '../content/types';
 import { DAY } from '../state';
 import { stat } from '../actor/stats';
 import { Transaction, getInventory, countItem } from '../actor/inventory';
@@ -53,9 +55,12 @@ export function moneySupply(ctx: SimContext): number {
   return m;
 }
 
-export function goodPrice(g: MarketGood, stock = g.stock): number {
+/** Most a market will pay, relative to base value, however scarce a good is (asks can reach 4×). */
+export const BID_CAP = 1.25;
+
+export function goodPrice(g: MarketGood, stock = g.stock, cap = 4): number {
   const ratio = (g.target + 1) / (Math.max(0, stock) + 1);
-  return g.basePrice * clamp(Math.pow(ratio, ELASTICITY), 0.25, 4);
+  return g.basePrice * clamp(Math.pow(ratio, ELASTICITY), 0.25, cap);
 }
 
 export function ensureGood(ctx: SimContext, m: MarketState, item: string): MarketGood | null {
@@ -93,7 +98,7 @@ export function quoteSell(ctx: SimContext, m: MarketState, item: string, count: 
   if (!g || count <= 0) return null;
   const bonus = p ? stat(ctx, p, 'trade_bonus') : 0;
   let gross = 0;
-  for (let i = 0; i < count; i++) gross += goodPrice(g, g.stock + i) * (1 - SPREAD / 2) * (1 + bonus);
+  for (let i = 0; i < count; i++) gross += goodPrice(g, g.stock + i, BID_CAP) * (1 - SPREAD / 2) * (1 + bonus);
   const tax = gross * m.taxRate;
   const total = round2(gross - tax);
   return { unit: round2(total / count), total, tax: round2(tax), count };
@@ -195,7 +200,7 @@ export function npcSell(ctx: SimContext, m: MarketState, item: string, count: nu
   if (!g || count <= 0) return 0;
   let paid = 0, sold = 0;
   for (let i = 0; i < count; i++) {
-    const unit = goodPrice(g, g.stock) * (1 - SPREAD / 2);
+    const unit = goodPrice(g, g.stock, BID_CAP) * (1 - SPREAD / 2);
     if (m.treasury < unit) break;
     m.treasury -= unit;
     paid += unit;
@@ -256,3 +261,104 @@ export function nearestMarket(ctx: SimContext, p: PlayerState): MarketState | nu
   return best && bd <= MARKET_RANGE ? best : null;
 }
 
+
+// ───────────────────────── trading posts ─────────────────────────
+
+export type MarketFn = Extract<ObjectFunction, { type: 'market' }>;
+
+/** Share of the gap to target stock that caravans deliver each day. */
+export const RESTOCK_RATE = 0.35;
+/** Share of the surplus above twice the target (or of unlisted goods) that caravans haul away. */
+export const HAUL_RATE = 0.25;
+/** Share of the gap to the endowed treasury that caravans bring in coin each day. */
+export const TREASURY_REFILL = 0.3;
+
+export function marketFn(ctx: SimContext, defId: string): MarketFn | undefined {
+  return ctx.content.fn(defId, 'market');
+}
+
+export function marketIdFor(objectId: string): string {
+  return `mk_${objectId}`;
+}
+
+/** The market of a trading-post object, created on first need (endowment minted in the ledger). */
+export function ensureObjectMarket(ctx: SimContext, o: ObjectState): MarketState | null {
+  const fn = marketFn(ctx, o.def);
+  if (!fn) return null;
+  const id = marketIdFor(o.id);
+  const existing = ctx.state.markets[id];
+  if (existing) return existing;
+  const m: MarketState = { id, name: o.def, ownerFaction: o.owner, objectId: o.id, x: o.x, treasury: round2(fn.treasury), taxRate: fn.tax ?? 0.05, goods: {}, volume: {}, lastDay: Math.floor(ctx.now / DAY) };
+  ctx.state.markets[id] = m;
+  if (fn.treasury > 0) mint(ctx, round2(fn.treasury), `market:${id}`);
+  for (const s of fn.stock) {
+    const g = ensureGood(ctx, m, s.item);
+    if (!g) continue;
+    g.target = s.target;
+    g.stock = Math.round(s.target * 0.8);
+    g.price = round2(goodPrice(g));
+  }
+  return m;
+}
+
+/** A trading post was destroyed: its till leaves the world with the caravan. */
+export function closeObjectMarket(ctx: SimContext, objectId: string): void {
+  const id = marketIdFor(objectId);
+  const m = ctx.state.markets[id];
+  if (!m) return;
+  if (m.treasury > 0) burn(ctx, m.treasury, `market.closed:${id}`);
+  delete ctx.state.markets[id];
+}
+
+/**
+ * Daily caravan visit for one trading post: deliver listed goods toward their targets, haul away
+ * surpluses, bring coin toward the endowment (or carry off a hoard above three times it), then the
+ * normal daily close. Goods appear/disappear at this boundary; money changes are in the ledger.
+ */
+export function caravanDay(ctx: SimContext, m: MarketState, fn: MarketFn): void {
+  closeMarketDay(ctx, m);
+  const listed = new Map(fn.stock.map((s) => [s.item, s.target]));
+  for (const [item, target] of listed) {
+    const g = ensureGood(ctx, m, item);
+    if (!g) continue;
+    g.target = Math.max(g.target, target);
+    if (g.stock < g.target) g.stock += Math.ceil((g.target - g.stock) * RESTOCK_RATE);
+  }
+  for (const [item, g] of Object.entries(m.goods)) {
+    const keep = listed.has(item) ? g.target * 2 : 0;
+    if (g.stock > keep) g.stock -= Math.max(listed.has(item) ? 0 : 1, Math.floor((g.stock - keep) * HAUL_RATE));
+    if (!listed.has(item) && g.stock <= 0) delete m.goods[item];
+    else refreshPrice(ctx, m, item);
+  }
+  if (m.treasury < fn.treasury) {
+    const add = round2((fn.treasury - m.treasury) * TREASURY_REFILL);
+    m.treasury = round2(m.treasury + add);
+    mint(ctx, add, `caravan:${m.id}`);
+  } else if (m.treasury > fn.treasury * 3) {
+    const take = round2((m.treasury - fn.treasury * 3) * 0.5);
+    m.treasury = round2(m.treasury - take);
+    burn(ctx, take, `caravan:${m.id}`);
+  }
+}
+
+/** Day rollover for every market: caravans for trading posts, the plain close for the rest. */
+export function marketsDay(ctx: SimContext): void {
+  for (const m of Object.values(ctx.state.markets)) {
+    if (m.objectId) {
+      const o = ctx.state.objects[m.objectId];
+      if (!o) { closeObjectMarket(ctx, m.objectId); continue; }
+      const fn = marketFn(ctx, o.def);
+      if (fn) { caravanDay(ctx, m, fn); continue; }
+    }
+    closeMarketDay(ctx, m);
+  }
+}
+
+export function registerMarketListeners(ctx: SimContext): void {
+  ctx.events.on('object.placed', (e) => {
+    if (!ctx.authority) return;
+    const o = ctx.state.objects[e.objectId];
+    if (o) ensureObjectMarket(ctx, o);
+  }, { name: 'market.open' });
+  ctx.events.on('object.removed', (e) => closeObjectMarket(ctx, e.objectId), { name: 'market.close' });
+}

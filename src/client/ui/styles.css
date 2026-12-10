@@ -162,6 +162,23 @@ details.advanced summary { cursor: pointer; color: var(--dim); }
 .hud-held { font-size: 14px; font-weight: 700; text-shadow: 0 1px 2px #000, 0 0 4px #000; min-height: 18px; transition: opacity .3s; }
 .hud-hotbar { display: flex; gap: 4px; padding: 5px; background: rgba(10,12,18,0.6); border: 1px solid #0008; border-radius: 6px; pointer-events: auto; }
 .hud-hover { position: absolute; left: 12px; bottom: 14px; font-size: 13px; background: rgba(10,12,18,0.7); padding: 3px 9px; border-radius: 3px; }
+.hud-boss { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); width: min(560px, 54vw); display: none; text-align: center; pointer-events: none; text-shadow: 0 1px 2px #000, 0 0 3px #000; }
+.hud-boss.on { display: block; animation: toastIn 0.4s ease-out; }
+.boss-name { font-weight: 800; font-size: 16px; letter-spacing: 0.06em; color: #e8d8ff; }
+.boss-title { font-size: 12px; color: #b8a8d0; margin-top: 3px; }
+.boss-track { position: relative; height: 16px; margin-top: 4px; background: #160c1e; border: 1px solid #6a4a8a; border-radius: 3px; overflow: hidden; box-shadow: 0 0 10px #000a; }
+.boss-lag, .boss-fill { position: absolute; left: 0; top: 0; bottom: 0; }
+.boss-lag { background: #f0e0ff88; }
+.boss-fill { background: linear-gradient(#b060ff, #6a20c0); transition: width 0.12s linear; }
+.hud-boss.enraged .boss-fill { background: linear-gradient(#ff5a8a, #b01848); }
+.hud-boss.enraged .boss-track { border-color: #c04070; animation: pulse 1.2s infinite; }
+.boss-marks span { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #000c; }
+.boss-text { position: absolute; inset: 0; font-size: 11px; line-height: 16px; font-weight: 700; color: #fff; }
+.hud-boss-intro { position: absolute; left: 0; right: 0; top: 30%; text-align: center; pointer-events: none; opacity: 0; text-shadow: 0 2px 4px #000, 0 0 12px #000; }
+.hud-boss-intro.on { animation: bossIntro 3.6s ease-out forwards; }
+.intro-title { font-size: 15px; letter-spacing: 0.3em; color: #c8b0e8; text-transform: uppercase; }
+.intro-name { font-size: 42px; font-weight: 900; letter-spacing: 0.12em; color: #f4e8ff; margin-top: 6px; }
+@keyframes bossIntro { 0% { opacity: 0; transform: scale(1.15); } 12% { opacity: 1; transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; } }
 .hud-death { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: radial-gradient(rgba(80,0,0,0.35), rgba(30,0,0,0.75)); pointer-events: auto; }
 .hud-death.on { display: flex; }
 .death-title { font-size: 46px; font-weight: 900; color: #ff7a6a; text-shadow: 0 3px 0 #400, 0 6px 20px #000; letter-spacing: 0.05em; }
@@ -228,6 +245,20 @@ details.advanced summary { cursor: pointer; color: var(--dim); }
 .recipe .rmax { font-size: 11px; background: #2a4a2a; padding: 0 5px; border-radius: 8px; color: #c8f0c0; }
 .recipe .rins { display: flex; gap: 1px; opacity: 0.75; }
 .recipe .rins img { width: 16px; height: 16px; image-rendering: pixelated; }
+
+.panel-market { width: min(860px, 100%); }
+.trade-top { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.trade-top .search { min-width: 180px; }
+.trade-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; min-height: 0; }
+.trade-list { max-height: 50vh; overflow: auto; display: flex; flex-direction: column; gap: 2px; padding-right: 4px; }
+.trade-row { display: flex; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 4px; }
+.trade-row:hover { background: #ffffff0c; }
+.trade-row .trade-icon { width: 32px; height: 32px; flex: none; }
+.trade-row .trade-icon .icon { width: 28px; height: 28px; }
+.trade-name { flex: 1; font-size: 13px; line-height: 1.2; min-width: 0; }
+.trade-name .dim { font-size: 11px; }
+.trade-price { font-size: 13px; color: #f0d070; white-space: nowrap; min-width: 64px; text-align: right; }
+@media (max-width: 720px) { .trade-cols { grid-template-columns: 1fr; } }
 .recipe.nomats .rname { color: #a8b0c0; }
 .recipe.nostation .rname { color: #d8b870; }
 .recipe.locked { opacity: 0.5; }

@@ -29,6 +29,7 @@ import { updateDrops } from './world/drops';
 import { randomTicks, updatePlants } from './world/growth';
 import { applyEffect } from './actor/effects';
 import { disturbHabitat, ecologyDay, updateCreatures, updateSpawning } from './ecology/creatures';
+import { marketsDay, registerMarketListeners } from './economy/market';
 
 export const FRAME_DT = 1 / 60;
 const MAX_STEPS_PER_CALL = 12;
@@ -75,6 +76,7 @@ export class Simulation {
     };
     registerProgressionListeners(ctx);
     registerResearchListeners(ctx);
+    registerMarketListeners(ctx);
     registerPlayerListeners(ctx);
     this.registerCore();
     for (const m of MODULES) m(this);
@@ -121,6 +123,7 @@ export class Simulation {
     ctx.events.on('day.started', () => {
       resetDailyWeather(ctx);
       ecologyDay(ctx);
+      marketsDay(ctx);
     }, { name: 'daily' });
     ctx.events.on('tree.felled', (e) => disturbHabitat(ctx, e.x, 0.002 * e.logs), { name: 'habitat.felling' });
     ctx.events.on('history.recorded', (h) => {

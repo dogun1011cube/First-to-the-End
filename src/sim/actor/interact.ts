@@ -1,6 +1,7 @@
 /**
  * Secondary interaction ("right click") on a tile: doors, containers (with first-open loot),
- * beds (respawn point + sleep), research terminals, drinking water and harvesting ripe crops.
+ * beds (respawn point + sleep), research terminals, trading posts (open the market), drinking
+ * water and harvesting ripe crops.
  * Plus container transfers for the open storage object.
  */
 import { notify, type SimContext } from '../context';
@@ -14,12 +15,12 @@ import { drinkAt } from './consume';
 import { sleepUntilMorning } from './survival';
 import { inReach } from './use';
 import { discover, addResearchPoints, primaryFaction } from '../research/research';
-import { mint } from '../economy/market';
+import { mint, ensureObjectMarket } from '../economy/market';
 import { summonBoss } from '../ecology/creatures';
 
 export interface InteractResult {
   /** UI the client should open (container, crafting...). */
-  open?: 'container' | 'crafting' | 'research';
+  open?: 'container' | 'crafting' | 'research' | 'market';
   objectId?: string;
 }
 
@@ -67,6 +68,10 @@ function interactObject(ctx: SimContext, p: PlayerState, o: ObjectState): string
     const err = sleepUntilMorning(ctx, p);
     if (err && err !== 'not_tired') return err;
     return {};
+  }
+  if (fns.some((f) => f.type === 'market')) {
+    const m = ensureObjectMarket(ctx, o);
+    if (m) return { open: 'market', objectId: o.id };
   }
   const research = fns.find((f) => f.type === 'research');
   if (research && o.owner === 'world') {

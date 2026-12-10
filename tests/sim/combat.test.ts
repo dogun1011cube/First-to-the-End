@@ -4,7 +4,9 @@
  * difficulty leaves the inventory in a death pack and respawn restores the player at the spawn.
  */
 import { describe, expect, it } from 'vitest';
-import { makeSim, makePlayer, hold } from '../helpers';
+import { makeSim, makePlayer, hold, give, count } from '../helpers';
+import { getInventory } from '../../src/sim/actor/inventory';
+import { CAVERN_TOP, META_PLACED } from '../../src/sim/world/constants';
 import { regionIndex, spawnCreature, getRegion } from '../../src/sim/ecology/creatures';
 import { creatureAttack, damageCreature } from '../../src/sim/combat/combat';
 import { killPlayer } from '../../src/sim/combat/damage';
@@ -83,5 +85,34 @@ describe('combat', () => {
     expect(p.status.alive).toBe(true);
     expect(p.vitals.health).toBeGreaterThan(0);
     expect(Math.abs(p.location.x - sim.state.world.spawn.x)).toBeLessThan(8);
+  });
+
+  it('an Ancient Beacon wakes the Deep Warden only deep underground, once, and is used up only then', () => {
+    const sim = makeSim();
+    const p = makePlayer(sim);
+    sim.advance(0.5);
+    const ctx = sim.ctx, w = sim.world;
+    give(sim, p, { warden_beacon: 2 });
+    const slot = () => getInventory(ctx, p.inventoryId).slots.findIndex((s) => s?.item === 'warden_beacon');
+    // On the surface it refuses and keeps the beacon.
+    expect(sim.command(p.id, { type: 'use', slot: slot() }).error).toBe('wrong_depth');
+    expect(count(sim, p, 'warden_beacon')).toBe(2);
+
+    // Carve a hall in the caverns and stand in it.
+    const x0 = Math.floor(p.location.x), y = CAVERN_TOP + 60;
+    for (let x = x0 - 20; x <= x0 + 20; x++) {
+      for (let yy = y - 9; yy <= y; yy++) { w.tiles.setFg(x, yy, 0, 0); w.tiles.setLiquid(x, yy, 0, 0); }
+      w.tiles.setFg(x, y + 1, w.reg.tid('stone'), META_PLACED);
+    }
+    p.location.y = y + 1;
+    const r = sim.command(p.id, { type: 'use', slot: slot() });
+    expect(r.ok, r.error).toBe(true);
+    const boss = Object.values(ctx.state.creatures).find((c) => c.species === 'deep_warden');
+    expect(boss?.boss).toBe(true);
+    expect(boss!.ai.target).toBe(p.id);
+    expect(count(sim, p, 'warden_beacon')).toBe(1);
+    // A second one while it is awake is refused (and not used up).
+    expect(sim.command(p.id, { type: 'use', slot: slot() }).error).toBe('boss_present');
+    expect(count(sim, p, 'warden_beacon')).toBe(1);
   });
 });

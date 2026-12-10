@@ -1,6 +1,7 @@
 /**
  * World map: explored chunks only (from the simulation's exploration bitset), drawn 1 pixel per
- * tile from tile/wall/liquid colors, with the player, the world spawn and the respawn point.
+ * tile from tile/wall/liquid colors, with the player, the world spawn, the respawn point, the
+ * trader camp and the structures the player has found.
  * Drag to pan, wheel to zoom; the map wraps horizontally like the world. Chunk images are cached
  * per world and refreshed when a loaded chunk changes; explored chunks that are not in memory
  * (after loading a save) are regenerated a few per frame.
@@ -185,6 +186,11 @@ export class MapPanel extends Panel {
     const spawn = sim.state.world.spawn;
     mark(spawn.x, spawn.y - 1, '#ffd060', t('map.spawn'), 3.5);
     const p = this.player;
+    // Structures you have found, plus the trader camp everyone has heard of.
+    for (const st of sim.world.gen.structures) {
+      if (st.kind !== 'trader_camp' && !p?.knowledge.structures.includes(st.id)) continue;
+      mark(st.x + st.w / 2, st.y + st.h / 2, st.kind === 'trader_camp' ? '#7ae07a' : '#c0a0ff', t(`structure.${st.kind}`), 3);
+    }
     if (p?.status.respawn) mark(p.status.respawn.x, p.status.respawn.y - 1, '#ff80c0', t('map.bed'), 3.5);
     for (const other of Object.values(sim.state.players)) {
       if (other.id === p?.id || other.online === false) continue;

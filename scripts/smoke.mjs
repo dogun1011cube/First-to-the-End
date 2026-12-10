@@ -2,7 +2,8 @@
  * Browser smoke test (Playwright + the preinstalled Chromium). Expects a built dist/ (npm run
  * build); starts `vite preview` unless SMOKE_URL points at a running server. Plays the real game
  * through its UI: title over the live demo world → new world → character creation → walk, mine,
- * craft a workbench and place it, open every panel, fight a creature, save and quit to the title,
+ * craft a workbench and place it, open every panel, fight a creature, trade at the trader camp
+ * (sell logs, buy a torch), save and quit to the title,
  * continue, check the world came back, and look at the night. Fails on any step error or uncaught
  * console error. Screenshots go to SMOKE_OUT (default smoke-output/); SMOKE_DPR sets their scale.
  */
@@ -206,9 +207,41 @@ try {
     if (!(hp1 < hp0)) throw new Error('attacks did not damage the creature');
   });
 
+  await step('trade at the trader camp', async () => {
+    const id = await page.evaluate(() => window.__ftte.debug.gotoStructure('trader_camp'));
+    if (!id) throw new Error('no trader camp in this world');
+    await page.waitForTimeout(1500);
+    const stall = await page.evaluate(() => { const o = Object.values(window.__ftte.scene.session.sim.state.objects).find((o) => o.def === 'trader_stall'); return o && { x: o.x, y: o.y }; });
+    if (!stall) throw new Error('caravan stall was not generated');
+    await page.evaluate((st) => window.__ftte.debug.teleport(st.x - 1, st.y + 1), stall);
+    await page.waitForTimeout(600);
+    await shot('08b-trader-camp');
+    await page.evaluate(() => window.__ftte.debug.give('log', 20));
+    const pos = await tileScreen(stall.x + 1, stall.y - 1);
+    await page.mouse.click(pos.x, pos.y, { button: 'right' });
+    await page.waitForSelector('.panel-market.open', { timeout: 3000 });
+    const wallet = () => page.evaluate(() => window.__ftte.scene.session.player.wallet);
+    const w0 = await wallet();
+    await page.locator('.panel-market .trade-row', { hasText: /통나무|Log/ }).last().getByRole('button', { name: /모두 팔기|Sell all/ }).click();
+    await page.waitForTimeout(300);
+    const w1 = await wallet();
+    const torches = (await items()).torch_item ?? 0;
+    await page.locator('.panel-market .trade-row', { hasText: /횃불|Torch/ }).first().getByRole('button', { name: /^(1개 사기|Buy 1)$/ }).click();
+    await page.waitForTimeout(300);
+    const w2 = await wallet();
+    await shot('08c-trade');
+    console.log(`   wallet ${w0} → ${w1} (sold logs) → ${w2} (bought a torch)`);
+    if (!(w1 > w0)) throw new Error('selling logs paid nothing');
+    if (!(w2 < w1) || ((await items()).torch_item ?? 0) !== torches + 1) throw new Error('buying a torch failed');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+    if (await page.$('.panel-market.open')) throw new Error('trade panel did not close');
+  });
+
   await step('save, quit to title, continue', async () => {
     const before = await player();
     const inv = await items();
+    const wallet = await page.evaluate(() => window.__ftte.scene.session.player.wallet);
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: /저장 후 타이틀로|Save & quit to title/ }).click();
     await page.waitForSelector('.title-menu button', { timeout: 20000 });
@@ -224,6 +257,8 @@ try {
     if (!inv2.flint_knife || (inv2.log ?? 0) !== (inv.log ?? 0)) throw new Error('inventory did not survive the round trip');
     const bench = await page.evaluate(() => Object.values(window.__ftte.scene.session.sim.state.objects).some((o) => o.def === 'workbench'));
     if (!bench) throw new Error('placed workbench did not survive the round trip');
+    const after2 = await page.evaluate(() => { const s = window.__ftte.scene.session; return { wallet: s.player.wallet, markets: Object.keys(s.sim.state.markets).length }; });
+    if (after2.wallet !== wallet || after2.markets < 1) throw new Error('wallet or markets did not survive the round trip');
   });
 
   await step('night and diagnostics overlay', async () => {

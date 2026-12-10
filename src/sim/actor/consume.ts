@@ -12,6 +12,8 @@ import { healPlayer } from '../combat/damage';
 import { LIQ_WATER } from '../world/constants';
 import { spawnDrop } from '../world/drops';
 import { makeStack } from './inventory';
+import { zoneAt } from '../world/constants';
+import { summonBoss } from '../ecology/creatures';
 
 export function useConsumable(ctx: SimContext, p: PlayerState, slot: number): string | null {
   if (!p.status.alive) return 'dead';
@@ -20,6 +22,13 @@ export function useConsumable(ctx: SimContext, p: PlayerState, slot: number): st
   if (!st) return 'empty_slot';
   const def = ctx.content.item(st.item);
   if (!def.consumable) return 'not_consumable';
+  // Summoning items act first and are only used up if the boss actually appears.
+  for (const e of def.consumable.effects) {
+    if (e.type !== 'summon') continue;
+    if (e.zones && !e.zones.includes(zoneAt(p.location.y, ctx.world.surfaceY(p.location.x)))) return 'wrong_depth';
+    if (Object.values(ctx.state.creatures).some((c) => c.species === e.species)) return 'boss_present';
+    if (!summonBoss(ctx, e.species, p.location.x + p.location.facing * 8, p.location.y, p.id)) return 'no_room';
+  }
   const tx = new Transaction(ctx).removeSlot(inv.id, slot, 1);
   const r = tx.commit();
   if (!r.ok) return r.error ?? 'failed';

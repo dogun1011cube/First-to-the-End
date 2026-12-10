@@ -2271,6 +2271,33 @@
   }
  },
  {
+  "id": "warden_beacon",
+  "category": "artifacts",
+  "inputs": [
+   {
+    "item": "ancient_relic",
+    "count": 1
+   },
+   {
+    "item": "exotic_crystal",
+    "count": 2
+   },
+   {
+    "item": "gold_ingot",
+    "count": 2
+   }
+  ],
+  "outputs": [
+   {
+    "item": "warden_beacon",
+    "count": 1
+   }
+  ],
+  "time": 10,
+  "xp": 20,
+  "station": "anvil"
+ },
+ {
   "id": "uranium_rod",
   "category": "chemistry",
   "inputs": [
@@ -2679,6 +2706,42 @@
   "time": 5,
   "xp": 5,
   "station": "workbench"
+ },
+ {
+  "id": "trading_post",
+  "category": "stations",
+  "inputs": [
+   {
+    "item": "plank",
+    "count": 16
+   },
+   {
+    "item": "cloth",
+    "count": 4
+   },
+   {
+    "item": "rope",
+    "count": 3
+   },
+   {
+    "item": "chest",
+    "count": 1
+   }
+  ],
+  "outputs": [
+   {
+    "item": "trading_post",
+    "count": 1
+   }
+  ],
+  "time": 6,
+  "xp": 6,
+  "station": "workbench",
+  "requires": {
+   "techs": [
+    "writing"
+   ]
+  }
  },
  {
   "id": "chest",

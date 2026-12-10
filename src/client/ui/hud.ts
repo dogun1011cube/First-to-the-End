@@ -7,7 +7,9 @@ import type { Session } from '../game/session';
 import type { WorldScene } from '../game/scene';
 import { HOTBAR } from '../../sim/state';
 import { stat } from '../../sim/actor/stats';
-import { zoneAt } from '../../sim/world/constants';
+import { wrapDx, zoneAt } from '../../sim/world/constants';
+import type { CreatureState, PlayerState } from '../../sim/state';
+import type { SimContext } from '../../sim/context';
 import { seasonOf, weatherAt, localTemperature, dayNumber } from '../../sim/world/weather';
 import { DAY } from '../../sim/state';
 import { META_VAR_MASK } from '../../sim/world/constants';
@@ -36,6 +38,18 @@ export class Hud {
   private saving: HTMLElement;
   private slowTimer = 0;
   private lastCause = '';
+  // Boss bar: name/title, health with a trailing "recent damage" bar and phase notches.
+  private boss: HTMLElement;
+  private bossName: HTMLElement;
+  private bossTitle: HTMLElement;
+  private bossFill: HTMLElement;
+  private bossLag: HTMLElement;
+  private bossMarks: HTMLElement;
+  private bossText: HTMLElement;
+  private bossId = '';
+  private bossLagF = 1;
+  private intro: HTMLElement;
+  private introduced = new Set<string>();
 
   constructor(private readonly session: Session, private readonly scene: WorldScene, private readonly settings: ClientSettings) {
     const content = session.content;
@@ -66,7 +80,65 @@ export class Hud {
     this.diag = h('div.hud-diag');
     this.fps = h('div.hud-fps');
     this.saving = h('div.hud-saving');
-    this.root = h('div.hud', null, vitals, this.info, h('div.hud-bottom', null, this.heldName, hb), this.toasts, this.hover, this.death, this.diag, this.fps, this.saving);
+    this.bossName = h('div.boss-name');
+    this.bossTitle = h('div.boss-title');
+    this.bossFill = h('div.boss-fill');
+    this.bossLag = h('div.boss-lag');
+    this.bossMarks = h('div.boss-marks');
+    this.bossText = h('div.boss-text');
+    this.boss = h('div.hud-boss', { role: 'status' }, this.bossName, h('div.boss-track', null, this.bossLag, this.bossFill, this.bossMarks, this.bossText), this.bossTitle);
+    this.intro = h('div.hud-boss-intro');
+    this.root = h('div.hud', null, vitals, this.info, this.boss, this.intro, h('div.hud-bottom', null, this.heldName, hb), this.toasts, this.hover, this.death, this.diag, this.fps, this.saving);
+  }
+
+  /** The nearest awake boss within a screen or two of the player. */
+  private nearestBoss(ctx: SimContext, p: PlayerState): CreatureState | null {
+    let best: CreatureState | null = null, bd = Infinity;
+    for (const c of Object.values(ctx.state.creatures)) {
+      if (!c.boss || c.hp <= 0) continue;
+      const dx = Math.abs(wrapDx(p.location.x, c.x, ctx.world.width)), dy = Math.abs(c.y - p.location.y);
+      if (dx > 90 || dy > 60) continue;
+      const d = dx + dy;
+      if (d < bd) { bd = d; best = c; }
+    }
+    return best;
+  }
+
+  private updateBoss(ctx: SimContext, p: PlayerState, dt: number): void {
+    const c = this.nearestBoss(ctx, p);
+    if (!c) {
+      if (this.bossId) { this.boss.classList.remove('on'); this.bossId = ''; }
+      return;
+    }
+    const sp = this.session.content.maps.species.get(c.species);
+    const phases = sp?.boss?.phases ?? 1;
+    const f = Math.max(0, Math.min(1, c.hp / c.maxHp));
+    if (c.id !== this.bossId) {
+      this.bossId = c.id;
+      const name = sp ? L(sp.name) : c.species, title = sp?.boss?.title ? L(sp.boss.title) : '';
+      this.bossName.textContent = name;
+      this.bossTitle.textContent = title;
+      clear(this.bossMarks);
+      for (let k = 1; k < phases; k++) this.bossMarks.appendChild(h('span', { style: `left:${((1 - k / phases) * 100).toFixed(2)}%` }));
+      this.bossLagF = f;
+      this.boss.classList.add('on');
+      if (!this.introduced.has(c.id)) {
+        // First sight: a title card across the screen.
+        this.introduced.add(c.id);
+        clear(this.intro);
+        this.intro.append(h('div.intro-title', null, title), h('div.intro-name', null, name));
+        this.intro.classList.remove('on');
+        void this.intro.offsetWidth;
+        this.intro.classList.add('on');
+      }
+    }
+    // The pale bar trails the real one so a big hit reads as a chunk of health draining away.
+    this.bossLagF = f >= this.bossLagF ? f : Math.max(f, this.bossLagF - dt * 0.35);
+    this.bossFill.style.width = `${(f * 100).toFixed(2)}%`;
+    this.bossLag.style.width = `${(this.bossLagF * 100).toFixed(2)}%`;
+    const phase = c.ai.phase ?? 0;
+    this.bossText.textContent = `${fmt(Math.ceil(c.hp))} / ${fmt(c.maxHp)}${phases > 1 ? ` · ${t('hud.bossPhase', { n: phase + 1, max: phases })}` : ''}`;
+    this.boss.classList.toggle('enraged', phase > 0);
   }
 
   private stackAt(i: number) {
@@ -117,6 +189,7 @@ export class Hud {
     }
     this.heldTimer -= dt;
     this.heldName.style.opacity = String(Math.max(0, Math.min(1, this.heldTimer)));
+    this.updateBoss(ctx, p, dt);
     // Death screen.
     const dead = !p.status.alive;
     this.death.classList.toggle('on', dead);

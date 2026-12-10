@@ -5,7 +5,8 @@
  *
  * Types: abandoned cabins, ancient surface ruins (with hidden basements), underground dungeons,
  * mineshafts, crystal geodes, ancient vaults (hidden civilization, guarded), floating sky islands,
- * and meteor craters (rare anomaly with exotic crystal).
+ * meteor craters (rare anomaly with exotic crystal), and one trader camp a short walk from spawn
+ * (a caravan market, so the first coins have somewhere to go).
  */
 import { Rng, deriveSeed, hash2 } from '../../core/rng';
 import type { TileRegistry } from '../content/tiles';
@@ -14,7 +15,7 @@ import { NO_WATER } from './geography';
 import { ABYSS_TOP, CAVERN_TOP, LIQ_WATER } from './constants';
 import type { WorldgenObject } from './chunks';
 
-export type StructureKind = 'cabin' | 'ruin' | 'dungeon' | 'mineshaft' | 'geode' | 'vault' | 'sky_island' | 'meteor';
+export type StructureKind = 'cabin' | 'ruin' | 'dungeon' | 'mineshaft' | 'geode' | 'vault' | 'sky_island' | 'meteor' | 'trader_camp';
 
 export interface StructurePlacement {
   id: string;
@@ -37,10 +38,49 @@ export interface StructureLayout {
 }
 
 const CELL = 320;
+export const CAMP_W = 22;
+
+/**
+ * The trader camp: 70–200 tiles from spawn on a dry, non-ocean stretch, preferring flat ground and
+ * the seeded side. The layout terraces whatever slope remains. No dry spot at all → no camp
+ * (worlds stay valid without one).
+ */
+export function planTraderCamp(seed: string, g: Geography): StructurePlacement | null {
+  const W = g.width;
+  const r = new Rng(deriveSeed(seed, 'trader_camp'));
+  const side = r.chance(0.5) ? 1 : -1;
+  let best: { x: number; lo: number; hi: number; score: number } | null = null;
+  for (const dir of [side, -side]) {
+    for (let d = 70; d <= 200; d += 3) {
+      const x = ((Math.round(g.spawnX + dir * d) % W) + W) % W;
+      let lo = Infinity, hi = -Infinity, ok = true;
+      for (let i = -2; i < CAMP_W + 2 && ok; i++) {
+        const xi = (x + i + W) % W;
+        if (g.water[xi] !== NO_WATER || g.biomes[g.biome[xi]!]!.special === 'ocean') ok = false;
+        lo = Math.min(lo, g.surface[xi]!);
+        hi = Math.max(hi, g.surface[xi]!);
+      }
+      if (!ok) continue;
+      const score = (hi - lo) + d * 0.03 + (dir === side ? 0 : 2);
+      if (!best || score < best.score) best = { x, lo, hi, score };
+    }
+  }
+  if (!best) return null;
+  return { id: 'trader_camp', kind: 'trader_camp', x: best.x, y: best.lo - 12, w: CAMP_W, h: 12 + (best.hi - best.lo) + 4, seed: r.nextU32() };
+}
 
 export function planStructures(seed: string, g: Geography): StructurePlacement[] {
   const W = g.width;
   const out: StructurePlacement[] = [];
+  const camp = planTraderCamp(seed, g);
+  if (camp) out.push(camp);
+  // Other surface structures keep clear of the camp.
+  const clearOfCamp = (x: number, w: number) => {
+    if (!camp) return true;
+    let dx = Math.abs(x + w / 2 - (camp.x + camp.w / 2)) % W;
+    dx = Math.min(dx, W - dx);
+    return dx > (w + camp.w) / 2 + 10;
+  };
   const cells = Math.floor(W / CELL);
   const s = deriveSeed(seed, 'structures');
   const spawnCell = Math.floor(g.spawnX / CELL);
@@ -58,7 +98,7 @@ export function planStructures(seed: string, g: Geography): StructurePlacement[]
       return false;
     };
     const roll = r.next();
-    if (!nearSpawn && biome.special !== 'ocean') {
+    if (!nearSpawn && biome.special !== 'ocean' && clearOfCamp(sx, 56)) {
       if (roll < 0.16 && ['forest', 'taiga', 'grassland', 'swamp', 'savanna', 'jungle'].includes(biome.id)) {
         const w = 11 + r.int(0, 4);
         if (!wet(sx, w)) out.push({ id: `cabin${c}`, kind: 'cabin', x: sx, y: g.surface[sx % W]! - 9, w, h: 18, seed: r.nextU32() });
@@ -299,6 +339,32 @@ export function buildStructure(p: StructurePlacement, g: Geography, reg: TileReg
       const tx = Math.floor(cx) + 8;
       for (let y = top - 7; y < top; y++) b.set(tx, y, t.trunk_oak!);
       for (let y = top - 11; y < top - 5; y++) for (let x = tx - 3; x <= tx + 3; x++) if (Math.hypot(x - tx, y - (top - 8)) < 3.4 && b.fg[y * p.w + x] !== t.trunk_oak) b.set(x, y, t.leaves_oak!);
+      break;
+    }
+    case 'trader_camp': {
+      // Terrace at the average ground height: dig out what is above, fill dips with dirt, and
+      // ramp the three outer columns on each side back down/up to the natural ground.
+      let sum = 0;
+      for (let x = 0; x < p.w; x++) sum += surfAt(x);
+      const floor = Math.max(10, Math.round(sum / p.w));
+      for (let x = 0; x < p.w; x++) {
+        const s0 = surfAt(x);
+        const k = x < 3 ? (x + 1) / 4 : x >= p.w - 3 ? (p.w - x) / 4 : 1;
+        const fx = Math.round(s0 + (floor - s0) * k);
+        for (let y = 0; y < fx; y++) b.set(x, y, 0);
+        for (let y = fx; y < Math.min(p.h, Math.max(s0, fx) + 2); y++) b.set(x, y, t.dirt!);
+        b.set(x, fx, k === 1 && x >= 4 && x < p.w - 4 ? t.plank_block! : t.grass!);
+      }
+      // Market tent: two posts, a pitched awning and a canvas (plank) back wall.
+      const L = 5, R = 15, top = floor - 6;
+      for (let y = top; y < floor; y++) { b.set(L, y, t.trunk_oak!); b.set(R, y, t.trunk_oak!); }
+      for (let x = L; x <= R; x++) for (let y = top + 1; y < floor; y++) b.wall(x, y, wl.plank_wall!);
+      for (let i = 0; i <= 3; i++) for (let x = L - 1 + i; x <= R + 1 - i; x++) b.set(x, top - i, i === 3 || x === L - 1 + i || x === R + 1 - i ? t.plank_block! : 0, i < 3 && x !== L - 1 + i && x !== R + 1 - i ? wl.plank_wall : undefined);
+      b.obj('trader_stall', 8, floor - 1);
+      b.obj('table', 11, floor - 1);
+      b.obj('torch', L + 1, top + 2);
+      b.obj('torch', R - 1, top + 2);
+      b.obj('campfire', 17, floor - 1);
       break;
     }
     case 'meteor': {

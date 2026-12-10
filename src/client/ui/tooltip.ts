@@ -12,21 +12,31 @@ import { h } from './dom';
 
 let el: HTMLDivElement | null = null;
 let current: (() => string) | null = null;
+// Last pointer position, so a tip that appears under a still mouse (a panel opening beneath it)
+// is placed beside the pointer instead of the corner.
+let mouseX = 0, mouseY = 0;
+
+function place(): void {
+  if (!el || el.style.display === 'none') return;
+  const pad = 16;
+  const r = el.getBoundingClientRect();
+  let x = mouseX + pad, y = mouseY + pad;
+  if (x + r.width > innerWidth - 4) x = mouseX - r.width - pad;
+  if (y + r.height > innerHeight - 4) y = innerHeight - r.height - 4;
+  el.style.left = `${Math.max(4, x)}px`;
+  el.style.top = `${Math.max(4, y)}px`;
+}
 
 function ensure(): HTMLDivElement {
   if (!el) {
     el = h('div.tooltip');
     document.body.appendChild(el);
     window.addEventListener('mousemove', (e) => {
-      if (!el || el.style.display === 'none') return;
-      const pad = 16;
-      const r = el.getBoundingClientRect();
-      let x = e.clientX + pad, y = e.clientY + pad;
-      if (x + r.width > innerWidth - 4) x = e.clientX - r.width - pad;
-      if (y + r.height > innerHeight - 4) y = innerHeight - r.height - 4;
-      el.style.left = `${Math.max(4, x)}px`;
-      el.style.top = `${Math.max(4, y)}px`;
+      mouseX = e.clientX;
+      mouseY = e.clientY;
+      place();
     });
+    window.addEventListener('mousedown', (e) => { mouseX = e.clientX; mouseY = e.clientY; }, true);
     // Plain-text tips through data-tip.
     document.addEventListener('mouseover', (e) => {
       const tgt = (e.target as HTMLElement | null)?.closest?.('[data-tip]') as HTMLElement | null;
@@ -51,6 +61,7 @@ export function showTip(html: () => string): void {
   if (!s) return hideTip();
   t0.innerHTML = s;
   t0.style.display = 'block';
+  place();
 }
 
 export function refreshTip(): void {
@@ -106,9 +117,16 @@ export function itemTipHtml(content: ContentDB, s: ItemStack): string {
     const parts = def.consumable.effects.map((e) => {
       if (e.type === 'vital') return `${hasKey(`hud.${e.vital}`) ? t(`hud.${e.vital}`) : e.vital} ${e.amount > 0 ? '+' : ''}${fmt(e.amount)}`;
       if (e.type === 'effect') { const ef = content.effect(e.id); return ef ? L(ef.name) : e.id; }
+      if (e.type === 'summon') return '';
       return t('item.cure');
-    });
-    lines.push(`<div class="tt-food">${escapeHtml(t('item.food', { effects: parts.join(', ') }))}</div>`);
+    }).filter(Boolean);
+    if (parts.length) lines.push(`<div class="tt-food">${escapeHtml(t('item.food', { effects: parts.join(', ') }))}</div>`);
+    for (const e of def.consumable.effects) {
+      if (e.type !== 'summon') continue;
+      const sp = content.maps.species.get(e.species);
+      lines.push(`<div class="tt-food">${escapeHtml(t('item.summons', { boss: sp ? L(sp.name) : e.species }))}</div>`);
+      if (e.zones?.length) lines.push(`<div class="tt-dim">${escapeHtml(t('item.summonWhere', { zones: e.zones.map((z) => (hasKey(`zone.${z}`) ? t(`zone.${z}`) : z)).join(', ') }))}</div>`);
+    }
   }
   if (def.place) lines.push(`<div class="tt-dim">${escapeHtml(t('item.places'))}</div>`);
   const maxDur = def.durability ?? def.tool?.power;

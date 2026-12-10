@@ -180,6 +180,32 @@ const OBJ: Record<string, ObjPainter> = {
     b.rect(W - 9, 18, 6, 2, shade(p[3]!, f ? 1 : 0.6));
     b.rect(4, 0, 3, 2, p[1]!); b.rect(W - 7, 0, 3, 2, p[1]!);
   },
+  stall(b, p, _f, W, H) {
+    // Striped awning on two posts over a goods counter.
+    const wood = p[1]!, dark = p[0]!, cloth = p[2]!, cream = p[3]!;
+    b.rect(1, 3, 2, H - 3, wood); b.vline(1, 3, H - 1, dark);
+    b.rect(W - 3, 3, 2, H - 3, wood); b.vline(W - 2, 3, H - 1, dark);
+    for (let x = 0; x < W; x++) {
+      const c = Math.floor(x / 3) % 2 === 0 ? cloth : cream;
+      b.vline(x, 0, 4, c);
+      if (x % 3 !== 1) b.set(x, 5, c); // scalloped edge
+    }
+    b.hline(0, W - 1, 0, shade(cloth, 0.7));
+    // Wares hanging under the awning: a rope coil, a lantern, a pot.
+    b.rect(5, 7, 3, 3, hex('#c8a866')); b.set(6, 8, hex('#8a6a3a'));
+    b.vline(W / 2, 6, 7, dark); b.rect(W / 2 - 1, 8, 3, 3, hex('#f0c050')); b.set(W / 2, 9, hex('#fff6c0'));
+    b.rect(W - 8, 7, 3, 3, hex('#9a5a3a')); b.hline(W - 9, W - 5, 7, hex('#7a4228'));
+    // Counter with goods on top.
+    const top = H - 9;
+    b.rect(0, top, W, H - top, wood);
+    b.hline(0, W - 1, top, mix(wood, cream, 0.35));
+    b.hline(0, W - 1, H - 1, dark);
+    for (let x = 3; x < W - 3; x += 5) b.vline(x, top + 2, H - 2, shade(wood, 0.8));
+    b.rect(3, top - 2, 2, 2, hex('#d84a3a')); b.set(4, top - 2, hex('#ff8a6a'));
+    b.rect(7, top - 3, 2, 3, hex('#4a8ad8')); b.set(7, top - 3, hex('#9ad0ff'));
+    b.rect(11, top - 1, 3, 1, hex('#e0b040')); b.set(12, top - 2, hex('#f0d070'));
+    b.rect(16, top - 2, 3, 2, hex('#7ac850')); b.set(17, top - 2, hex('#b0f080'));
+  },
   terminal(b, p, f, W, H) {
     b.rect(2, 4, W - 4, H - 4, p[1]!);
     b.rect(0, H - 3, W, 3, p[0]!);

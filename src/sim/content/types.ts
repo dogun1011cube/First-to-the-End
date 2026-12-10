@@ -108,7 +108,9 @@ export interface EquipDef {
 export type ConsumableEffect =
   | { type: 'vital'; vital: 'health' | 'stamina' | 'hunger' | 'thirst' | 'fatigue' | 'oxygen' | 'bodyTemp'; amount: number }
   | { type: 'effect'; id: string; duration?: number }
-  | { type: 'cure'; ids: string[] };
+  | { type: 'cure'; ids: string[] }
+  /** Wake a boss nearby; only in the listed depth zones (e.g. a beacon for the vault guardian). */
+  | { type: 'summon'; species: string; zones?: string[] };
 
 export type ItemCategory =
   | 'material' | 'tool' | 'weapon' | 'armor' | 'consumable' | 'component' | 'placeable'
@@ -249,7 +251,9 @@ export type ObjectFunction =
   | { type: 'heat'; radius: number; amount: number; fuel?: string; burnRate?: number }
   | { type: 'research'; points: number; fields?: string[] }
   | { type: 'comfort'; value: number }
-  | { type: 'loot'; table: string };
+  | { type: 'loot'; table: string }
+  /** Trading post: a market whose stock is restocked daily by caravans (an external boundary). */
+  | { type: 'market'; treasury: number; tax?: number; stock: Array<{ item: string; target: number }> };
 
 export interface ObjectDef {
   id: string;

@@ -15,6 +15,7 @@ import { CraftingPanel } from './panels/crafting';
 import { CharacterPanel } from './panels/character';
 import { ResearchPanel } from './panels/research';
 import { MapPanel } from './panels/map';
+import { TradePanel } from './panels/trade';
 import { settingsView, helpView, confirmDialog } from './menus';
 import { h, clear } from './dom';
 import { button } from './widgets';
@@ -26,7 +27,7 @@ import { audio } from '../audio';
 
 const LEFT = ['inventory', 'container'];
 const RIGHT = ['crafting'];
-const CENTER = ['character', 'research', 'map'];
+const CENTER = ['character', 'research', 'map', 'market'];
 const PANEL_KEYS: Partial<Record<Action, string>> = { inventory: 'inventory', crafting: 'crafting', character: 'character', research: 'research', map: 'map' };
 
 export interface GameUiCallbacks {
@@ -50,10 +51,11 @@ export class GameUi implements UiHost {
       character: new CharacterPanel(this),
       research: new ResearchPanel(this),
       map: new MapPanel(this),
+      market: new TradePanel(this),
     };
     const dock = h('div.panel-dock', null,
       h('div.dock-left', null, this.panels.inventory!.root, this.panels.container!.root),
-      h('div.dock-center', null, this.panels.character!.root, this.panels.research!.root, this.panels.map!.root),
+      h('div.dock-center', null, this.panels.character!.root, this.panels.research!.root, this.panels.map!.root, this.panels.market!.root),
       h('div.dock-right', null, this.panels.crafting!.root),
     );
     this.root = h('div.game-ui', null, this.hud.root, dock);
@@ -101,6 +103,7 @@ export class GameUi implements UiHost {
       (p as ContainerPanel).objectId = opts.objectId ?? '';
       this.panels.inventory!.close();
     }
+    if (id === 'market') (p as TradePanel).objectId = opts.objectId ?? '';
     if (id === 'inventory' && this.panels.container!.isOpen) this.panels.container!.close();
     const group = LEFT.includes(id) ? LEFT : RIGHT.includes(id) ? RIGHT : CENTER;
     for (const other of group) if (other !== id && this.panels[other]!.isOpen) this.panels[other]!.close();

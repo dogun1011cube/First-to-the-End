@@ -3579,6 +3579,30 @@
   }
  },
  {
+  "id": "trading_post",
+  "name": {
+   "en": "Trading Post",
+   "ko": "교역소"
+  },
+  "desc": {
+   "en": "Place it to open a market that caravans restock every day.",
+   "ko": "설치하면 매일 상단이 채워 주는 시장이 열립니다."
+  },
+  "category": "placeable",
+  "material": "wood",
+  "stackSize": 99,
+  "weight": 4,
+  "volume": 8,
+  "value": 30,
+  "color": "#3a7ac8",
+  "place": {
+   "object": "trading_post"
+  },
+  "art": {
+   "shape": "object"
+  }
+ },
+ {
   "id": "electronics_bench",
   "name": {
    "en": "Electronics Bench",
@@ -3887,6 +3911,39 @@
   "color": "#4af0e0",
   "art": {
    "shape": "gem"
+  }
+ },
+ {
+  "id": "warden_beacon",
+  "name": {
+   "en": "Ancient Beacon",
+   "ko": "고대 봉화"
+  },
+  "desc": {
+   "en": "A relic tuned to the vault guardian's call. Light it deep in the caverns to challenge the Deep Warden.",
+   "ko": "금고 수호자의 신호에 맞춘 유물. 깊은 동굴에서 밝히면 심연의 파수꾼이 깨어납니다."
+  },
+  "category": "consumable",
+  "material": "exotic_crystal",
+  "stackSize": 5,
+  "weight": 1,
+  "volume": 1,
+  "value": 300,
+  "color": "#4af0e0",
+  "consumable": {
+   "effects": [
+    {
+     "type": "summon",
+     "species": "deep_warden",
+     "zones": [
+      "cavern",
+      "abyss"
+     ]
+    }
+   ]
+  },
+  "art": {
+   "shape": "core"
   }
  },
  {

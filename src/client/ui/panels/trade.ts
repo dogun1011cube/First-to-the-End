@@ -1,0 +1,159 @@
+/**
+ * Trade panel for a trading post / caravan stall: what the market sells (stock, marginal unit price,
+ * buy 1 / 10) next to what you carry that it will buy (unit price, sell 1 / all), with the wallet,
+ * the market's till and tax. Prices come from the sim's own quotes, so what you see is what the
+ * command charges. Closes itself when you walk out of range or the post is destroyed.
+ */
+import { Panel, invSig, type UiHost } from './base';
+import { h, clear } from '../dom';
+import { button } from '../widgets';
+import { t } from '../../i18n';
+import { errorText, fmt, itemName, objectName } from '../format';
+import { bindItemTip } from '../tooltip';
+import { iconUrl } from '../../render/art';
+import { audio } from '../../audio';
+import { marketAccess, marketIdFor, quoteBuy, quoteSell } from '../../../sim/economy/market';
+import type { MarketState } from '../../../sim/state';
+
+export class TradePanel extends Panel {
+  objectId = '';
+  private search = '';
+  private searchEl: HTMLInputElement | null = null;
+  private lists: HTMLElement[] = [];
+
+  constructor(host: UiHost) {
+    super('market', t('panel.trade'), host, 'wide');
+    this.interval = 0.3;
+  }
+
+  private market(): MarketState | undefined {
+    return this.session.sim.state.markets[marketIdFor(this.objectId)];
+  }
+
+  protected override onOpen(): void {
+    this.search = '';
+    setTimeout(() => this.searchEl?.focus({ preventScroll: true }), 0);
+  }
+
+  protected signature(): string {
+    const p = this.player, m = this.market();
+    if (!p || !m || marketAccess(this.session.sim.ctx, p, m)) {
+      queueMicrotask(() => this.host.close(this.id));
+      return 'closed';
+    }
+    const goods = Object.entries(m.goods).map(([k, g]) => `${k}:${g.stock}`).join(',');
+    return `${p.wallet}|${m.treasury}|${goods}|${invSig(this.session.sim.state.inventories[p.inventoryId]?.slots)}|${this.search}`;
+  }
+
+  private trade(kind: 'buy' | 'sell', item: string, count: number): void {
+    const r = this.cmd({ type: kind, market: marketIdFor(this.objectId), item, count });
+    if (r.ok) audio.play(kind === 'buy' ? 'pickup' : 'craft');
+    else this.host.toast(errorText(r.error ?? 'failed'), 'warn');
+    this.invalidate();
+    this.update(0);
+  }
+
+  private matches(item: string): boolean {
+    const q = this.search.trim().toLowerCase();
+    return !q || item.includes(q) || itemName(this.content, item).toLowerCase().includes(q);
+  }
+
+  protected render(): void {
+    const p = this.player, m = this.market();
+    const scrolls = this.lists.map((l) => l.scrollTop);
+    const hadFocus = document.activeElement === this.searchEl;
+    const caret = this.searchEl?.selectionStart ?? null;
+    clear(this.body);
+    if (!p || !m) return;
+    const ctx = this.session.sim.ctx;
+    const o = this.session.sim.state.objects[this.objectId];
+    this.titleEl.textContent = o ? objectName(this.content, o.def) : t('panel.trade');
+    this.searchEl = h('input.search', { type: 'search', placeholder: t('trade.search'), value: this.search });
+    this.searchEl.addEventListener('input', () => { this.search = this.searchEl!.value; this.invalidate(); this.update(0); });
+
+    const icon = (item: string, count?: number) => {
+      const el = h('div.slot.trade-icon', null, h('img.icon', { src: iconUrl(item), alt: '' }));
+      bindItemTip(el, this.content, () => ({ item, count: count ?? 1 }));
+      return el;
+    };
+
+    // What the market sells.
+    const buyList = h('div.trade-list');
+    const goods = Object.entries(m.goods).filter(([item, g]) => g.stock > 0 && this.matches(item));
+    goods.sort((a, b) => itemName(this.content, a[0]).localeCompare(itemName(this.content, b[0])));
+    for (const [item, g] of goods) {
+      const one = quoteBuy(ctx, m, item, 1, p);
+      if (!one) continue;
+      const n10 = Math.min(10, g.stock);
+      const q10 = n10 > 1 ? quoteBuy(ctx, m, item, n10, p) : null;
+      const b1 = button(t('trade.buyN', { n: 1 }), () => this.trade('buy', item, 1), 'small');
+      b1.disabled = p.wallet + 1e-9 < one.total;
+      const row = h('div.trade-row', null,
+        icon(item),
+        h('div.trade-name', null, h('div', null, itemName(this.content, item)), h('div.dim', null, t('trade.stock', { n: g.stock }))),
+        h('div.trade-price', null, t('trade.price', { n: fmt(one.unit, 2) })),
+        b1,
+      );
+      if (q10) {
+        const b10 = button(t('trade.buyN', { n: n10 }), () => this.trade('buy', item, n10), 'small');
+        b10.disabled = p.wallet + 1e-9 < q10.total;
+        b10.dataset.tip = t('trade.total', { n: fmt(q10.total, 2) });
+        row.appendChild(b10);
+      }
+      buyList.appendChild(row);
+    }
+    if (!buyList.childElementCount) buyList.appendChild(h('div.empty-note', null, t('trade.nothingToBuy')));
+
+    // What you carry that it buys (one row per item kind).
+    const sellList = h('div.trade-list');
+    const have = new Map<string, number>();
+    for (const s of this.session.sim.state.inventories[p.inventoryId]?.slots ?? []) if (s) have.set(s.item, (have.get(s.item) ?? 0) + s.count);
+    const sellable = [...have].filter(([item]) => {
+      const def = this.content.maps.items.get(item);
+      return def && def.value > 0 && !def.tags?.includes('no_trade') && this.matches(item);
+    });
+    sellable.sort((a, b) => itemName(this.content, a[0]).localeCompare(itemName(this.content, b[0])));
+    for (const [item, n] of sellable) {
+      const one = quoteSell(ctx, m, item, 1, p);
+      if (!one) continue;
+      const all = n > 1 ? quoteSell(ctx, m, item, Math.min(n, 999), p) : null;
+      const s1 = button(t('trade.sellN', { n: 1 }), () => this.trade('sell', item, 1), 'small');
+      s1.disabled = m.treasury + 1e-9 < one.total + one.tax;
+      const row = h('div.trade-row', null,
+        icon(item, n),
+        h('div.trade-name', null, h('div', null, itemName(this.content, item)), h('div.dim', null, t('trade.have', { n }))),
+        h('div.trade-price', null, t('trade.price', { n: fmt(one.unit, 2) })),
+        s1,
+      );
+      if (all) {
+        const sa = button(t('trade.sellAll'), () => this.trade('sell', item, Math.min(n, 999)), 'small');
+        sa.disabled = m.treasury + 1e-9 < all.total + all.tax;
+        sa.dataset.tip = t('trade.total', { n: fmt(all.total, 2) });
+        row.appendChild(sa);
+      }
+      sellList.appendChild(row);
+    }
+    if (!sellList.childElementCount) sellList.appendChild(h('div.empty-note', null, t('trade.nothingToSell')));
+
+    this.body.append(
+      h('div.trade-top', null,
+        h('div.big-num', null, t('inv.wallet', { n: fmt(p.wallet, 2) })),
+        h('div.dim', null, t('trade.till', { n: fmt(m.treasury, 0) })),
+        h('div.dim', null, t('trade.tax', { p: Math.round(m.taxRate * 100) })),
+        this.searchEl,
+      ),
+      h('div.trade-cols', null,
+        h('div.trade-col', null, h('div.section-title', null, t('trade.buy')), buyList),
+        h('div.trade-col', null, h('div.section-title', null, t('trade.sell')), sellList),
+      ),
+      h('div.hint', null, t('trade.hint')),
+    );
+    // Keep each list where it was scrolled (a purchase rebuilds the rows).
+    this.lists = [buyList, sellList];
+    this.lists.forEach((l, i) => { l.scrollTop = scrolls[i] ?? 0; });
+    if (hadFocus) {
+      this.searchEl.focus({ preventScroll: true });
+      if (caret !== null) this.searchEl.setSelectionRange(caret, caret);
+    }
+  }
+}
