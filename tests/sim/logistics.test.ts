@@ -14,6 +14,7 @@ import { placeObject, removeObject } from '../../src/sim/world/objects';
 import { spawnDrop } from '../../src/sim/world/drops';
 import { networkOf } from '../../src/sim/industry/power';
 import { BELT_GAP } from '../../src/sim/industry/logistics';
+import { dronesOf, requestShort } from '../../src/sim/industry/drones';
 import { META_PLACED } from '../../src/sim/world/constants';
 import { primaryFaction } from '../../src/sim/research/research';
 import { Simulation as Sim } from '../../src/sim/sim';
@@ -339,6 +340,108 @@ describe('logistics', () => {
     sim2.advance(4);
     const c2 = sim2.state.objects[chest.id]!;
     expect(countItem(getInventory(sim2.ctx, c2.inventoryId!), 'log')).toBe(1);
+  });
+
+  it('drones fly items from provider chests to a requester within range, and keep every item', async () => {
+    const r = setup();
+    const { sim, p, x, put, fill, has } = r;
+    const gen = put('burner_generator', 0);
+    const port = put('drone_port', 2);
+    const prov = put('chest', 5);
+    const req = put('chest', 9);
+    const far = put('chest', -1, -30); // a chest in the sky, out of reach for commands but in range
+    fill(gen, { coal: 30 });
+    fill(prov, { iron_ore: 30, log: 4 });
+    expect(dronesOf(sim.ctx, port)).toHaveLength(4);
+    p.location.x = x + 6;
+    // Commands: only plain chests, sensible requests.
+    expect(sim.command(p.id, { type: 'setLogistics', objectId: prov.id, mode: 'provide' }).ok).toBe(true);
+    expect(sim.command(p.id, { type: 'setLogistics', objectId: req.id, mode: 'request', item: 'iron_ore', count: 25 }).ok).toBe(true);
+    expect(sim.command(p.id, { type: 'setLogistics', objectId: req.id, mode: 'request', item: 'no_such_item', count: 5 }).ok).toBe(false);
+    expect(sim.command(p.id, { type: 'setLogistics', objectId: gen.id, mode: 'provide' }).error).toBe('not_a_chest');
+    expect(requestShort(sim.ctx, req)).toBe(25);
+    sim.advance(1.2);
+    // Jobs are out: the request counts what is on its way, so no more drones go than needed.
+    expect(requestShort(sim.ctx, req)).toBe(0);
+    expect(port.state.busy).toBe(true);
+    sim.advance(20);
+    expect(has(req, 'iron_ore')).toBe(25);
+    expect(has(prov, 'iron_ore')).toBe(5);
+    expect(has(prov, 'log')).toBe(4);
+    const home = { x: port.x + 1, y: port.y - 0.5 };
+    expect(dronesOf(sim.ctx, port).every((d) => d.s === 'idle' && Math.abs(d.x - home.x) < 0.01 && Math.abs(d.y - home.y) < 0.01)).toBe(true);
+    expect(dronesOf(sim.ctx, port).every((d) => !getInventory(sim.ctx, d.inv).slots[0])).toBe(true);
+    expect(port.state.busy).toBe(false);
+    // More wanted than there is: the rest comes; then nothing to do and no power asked for.
+    expect(sim.command(p.id, { type: 'setLogistics', objectId: req.id, mode: 'request', item: 'iron_ore', count: 40 }).ok).toBe(true);
+    sim.advance(15);
+    expect(has(req, 'iron_ore')).toBe(30);
+    expect(has(prov, 'iron_ore')).toBe(0);
+    expect(networkOf(sim.ctx, port.id)!.demand).toBe(0);
+    // A provider in the sky is still within range: drones fetch from it too.
+    fill(far, { iron_ore: 6 });
+    far.state.logi = 'provide';
+    sim.advance(15);
+    expect(has(req, 'iron_ore')).toBe(36);
+    expect(has(far, 'iron_ore')).toBe(0);
+
+    // Mid-flight save: the drones carry on after loading, holding what they held.
+    fill(prov, { iron_ore: 4 });
+    sim.advance(1.5);
+    const carrying = () => dronesOf(sim.ctx, port).reduce((n, d) => n + countItem(getInventory(sim.ctx, d.inv), 'iron_ore'), 0);
+    const { makeBundle, loadGame, validateChunks } = await import('../../src/sim/persistence');
+    const exported = sim.world.tiles.exportChunks();
+    const bundle = JSON.parse(JSON.stringify(makeBundle(sim.state, { palette: exported.palette, chunks: exported.chunks }, 'test')));
+    const lr = loadGame(bundle.envelope, sim.ctx.content);
+    const chunks = validateChunks(bundle.chunks);
+    expect(lr.ok && chunks).toBeTruthy();
+    if (!lr.ok || !lr.state || !chunks) return;
+    const sim2 = new Sim(lr.state, sim.ctx.content, { chunks });
+    expect(dronesOf(sim2.ctx, sim2.state.objects[port.id]!).length).toBe(4);
+    void carrying;
+    sim2.advance(15);
+    expect(countItem(getInventory(sim2.ctx, sim2.state.objects[req.id]!.inventoryId!), 'iron_ore')).toBe(40);
+
+    // Taking the port away mid-flight drops what the drones hold.
+    fill(prov, { iron_ore: 10 });
+    expect(sim.command(p.id, { type: 'setLogistics', objectId: req.id, mode: 'request', item: 'iron_ore', count: 50 }).ok).toBe(true);
+    sim.advance(3);
+    const held = carrying();
+    const dropsBefore = Object.values(sim.state.drops).filter((d) => d.stack.item === 'iron_ore').reduce((n, d) => n + d.stack.count, 0);
+    removeObject(sim.ctx, port, 'test', { drop: false });
+    const dropsAfter = Object.values(sim.state.drops).filter((d) => d.stack.item === 'iron_ore').reduce((n, d) => n + d.stack.count, 0);
+    expect(dropsAfter - dropsBefore).toBe(held);
+    expect(has(prov, 'iron_ore') + has(req, 'iron_ore') + held).toBe(14 + 36);
+  });
+
+  it('drones hover without power and do not take jobs from out of range', () => {
+    const { sim, p, x, put, fill, has } = setup();
+    const port = put('drone_port', 2);
+    const prov = put('chest', 5);
+    const req = put('chest', 9);
+    fill(prov, { log: 10 });
+    p.location.x = x + 6;
+    sim.command(p.id, { type: 'setLogistics', objectId: prov.id, mode: 'provide' });
+    sim.command(p.id, { type: 'setLogistics', objectId: req.id, mode: 'request', item: 'log', count: 5 });
+    sim.advance(5);
+    // No power: a drone has the job but has not moved.
+    const d = dronesOf(sim.ctx, port).find((dr) => dr.s !== 'idle')!;
+    expect(d.s).toBe('pickup');
+    expect(d.x).toBeCloseTo(port.x + 1, 5);
+    expect(has(req, 'log')).toBe(0);
+    // A requester beyond the port's 40 tiles is never served.
+    const r2 = setup();
+    const port2 = r2.put('drone_port', 2);
+    const gen2 = r2.put('burner_generator', 0);
+    r2.fill(gen2, { coal: 10 });
+    const near = r2.put('chest', 5);
+    const farReq = r2.put('chest', 5, -45);
+    r2.fill(near, { log: 10 });
+    near.state.logi = 'provide';
+    farReq.state.logi = 'request'; farReq.state.reqItem = 'log'; farReq.state.reqCount = 5;
+    r2.sim.advance(10);
+    expect(r2.has(farReq, 'log')).toBe(0);
+    expect(dronesOf(r2.sim.ctx, port2).every((dr) => dr.s === 'idle')).toBe(true);
   });
 
   it('players ride belts and flip them with a right click', () => {

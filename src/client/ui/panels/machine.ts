@@ -20,6 +20,7 @@ import { recipeLock } from '../../../sim/actor/crafting';
 import { inserterFn, inserterSource, dirOf, sorterFn } from '../../../sim/industry/logistics';
 import { canUseObject } from '../../../sim/world/objects';
 import { fluidFn, fluidNetworkOf, liquidName, machineLiquid, wellRichness } from '../../../sim/industry/fluids';
+import { dronesOf, portFn, portsInRange, requestShort } from '../../../sim/industry/drones';
 import { LIQ_FULL } from '../../../sim/world/constants';
 
 export function isMachine(session: Session, o: ObjectState | undefined): boolean {
@@ -147,6 +148,27 @@ export function machineSection(session: Session, o: ObjectState, act: MachineAct
       txt.textContent = t('machine.battery', { p: Math.round((c / max) * 100), kj: kj(c), max: kj(max) });
       flow.textContent = w > 0 ? t('machine.charging', { n: fmt(w) }) : w < 0 ? t('machine.discharging', { n: fmt(-w) }) : t('machine.batteryIdle');
     });
+  }
+
+  const port = portFn(ctx, o.def);
+  if (port) {
+    const fleet = h('div');
+    const links = h('div.dim');
+    const wants = h('div.dim');
+    el.append(fleet, links, wants);
+    live.push(() => {
+      const ds = dronesOf(ctx, o);
+      const out = ds.filter((d) => d.s !== 'idle').length;
+      fleet.textContent = t('drone.fleet', { n: ds.length, out, idle: ds.length - out });
+      const chests = Object.values(ctx.state.objects).filter((c) => c.state.logi && portsInRange(ctx, c).includes(o));
+      const reqs = chests.filter((c) => c.state.logi === 'request');
+      links.textContent = t('drone.links', { r: port.range, p: chests.length - reqs.length, q: reqs.length });
+      const short = reqs.map((c) => [c, requestShort(ctx, c)] as const).filter(([, n]) => n > 0);
+      wants.textContent = short.length
+        ? t('drone.short', { list: short.slice(0, 4).map(([c, n]) => `${itemName(session.content, String(c.state.reqItem))} ${n}`).join(' · ') })
+        : reqs.length ? t('drone.allMet') : '';
+    });
+    el.appendChild(h('div.hint', null, t('drone.hint', { r: port.range, c: port.carry })));
   }
 
   const fl = fluidFn(ctx, o.def);

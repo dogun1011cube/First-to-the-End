@@ -4243,5 +4243,41 @@
     "petrochemistry"
    ]
   }
+ },
+ {
+  "id": "drone_port",
+  "category": "power",
+  "inputs": [
+   {
+    "item": "steel_ingot",
+    "count": 6
+   },
+   {
+    "item": "circuit",
+    "count": 6
+   },
+   {
+    "item": "wire",
+    "count": 8
+   },
+   {
+    "item": "gear",
+    "count": 4
+   }
+  ],
+  "outputs": [
+   {
+    "item": "drone_port",
+    "count": 1
+   }
+  ],
+  "time": 12,
+  "xp": 12,
+  "station": "anvil",
+  "requires": {
+   "techs": [
+    "electronics"
+   ]
+  }
  }
 ]

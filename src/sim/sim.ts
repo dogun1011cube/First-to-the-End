@@ -35,6 +35,7 @@ import { registerPowerListeners, updatePower } from './industry/power';
 import { registerFluidListeners, updateFluids } from './industry/fluids';
 import { registerLogisticsListeners, updateBelts, updateInserters } from './industry/logistics';
 import { registerFactoryStats, sampleFactory } from './industry/stats';
+import { registerDroneListeners, updateDrones } from './industry/drones';
 import { settlementModule } from './settlement';
 
 export const FRAME_DT = 1 / 60;
@@ -89,6 +90,7 @@ export class Simulation {
     registerLogisticsListeners(ctx);
     registerFluidListeners(ctx);
     registerFactoryStats(ctx);
+    registerDroneListeners(ctx);
     registerPlayerListeners(ctx);
     this.registerCore();
     for (const m of MODULES) m(this);
@@ -127,6 +129,7 @@ export class Simulation {
     this.system({ id: 'exploration', tier: 'fast', update: (c) => updateExploration(c) });
     this.system({ id: 'inserters', tier: 'fast', update: (c, dt) => updateInserters(c, dt) });
     this.system({ id: 'fluids', tier: 'fast', update: (c, dt) => updateFluids(c, dt) });
+    this.system({ id: 'drones', tier: 'fast', update: (c, dt) => updateDrones(c, dt) });
     this.system({ id: 'calendar', tier: 'medium', update: (c) => this.calendar(c) });
     this.system({ id: 'weather', tier: 'medium', dependsOn: ['calendar'], update: (c) => updateWeather(c) });
     this.system({ id: 'plants', tier: 'medium', update: (c, dt) => updatePlants(c, dt) });

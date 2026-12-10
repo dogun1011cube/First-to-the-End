@@ -23,6 +23,7 @@ import { canPlaceTileAt } from '../../sim/world/terrain';
 import { inReach, tillError } from '../../sim/actor/use';
 import { powerLinks } from '../../sim/industry/power';
 import { fluidFn, fluidNetworkOf } from '../../sim/industry/fluids';
+import { droneList } from '../../sim/industry/drones';
 import { LIQ_LAVA, LIQ_OIL } from '../../sim/world/constants';
 import { beltAt } from '../../sim/world/belts';
 import { wrapDx } from '../../sim/world/constants';
@@ -83,6 +84,9 @@ export class EntityRenderer {
   private planMarks: Phaser.GameObjects.Graphics;
   /** Liquid seen in pipes and tank windows. */
   private fluidMarks: Phaser.GameObjects.Graphics;
+  /** Drones in flight, drawn where they are (smoothed between simulation steps). */
+  private droneMarks: Phaser.GameObjects.Graphics;
+  private droneAt = new Map<string, { x: number; y: number }>();
   private seen = new Set<string>();
   time = 0;
 
@@ -116,6 +120,8 @@ export class EntityRenderer {
     layers.overlay.add(this.planMarks);
     this.fluidMarks = scene.add.graphics();
     layers.objects.add(this.fluidMarks);
+    this.droneMarks = scene.add.graphics();
+    layers.actors.add(this.droneMarks);
   }
 
   /** Sagging wires from poles to what they connect, and a blinking bolt over unpowered machines. */
@@ -228,6 +234,8 @@ export class EntityRenderer {
     for (const [id, s] of this.objects) if (!this.seen.has(id)) { s.destroy(); this.objects.delete(id); }
     this.layers.objects.bringToTop(this.fluidMarks);
     this.drawPower(ctx, refX, inView);
+
+    this.drawDrones(ctx, dt, refX, inView);
 
     // ── drops ──
     this.seen.clear();
@@ -495,6 +503,10 @@ export class EntityRenderer {
     return 0;
   }
 
+  private drawDrones(ctx: SimContext, dt: number, refX: number, inView: (x: number, y: number, m?: number) => boolean): void {
+    drawDronesImpl({ g: this.droneMarks, at: this.droneAt, time: this.time }, ctx, dt, refX, inView);
+  }
+
   /** Liquid in a pipe's bore and a tank's window (the tank shows how full its whole network is). */
   private drawFluid(ctx: SimContext, o: ObjectState, role: string, x: number, size: [number, number]): void {
     const liq = Number(o.state.liq ?? 0);
@@ -654,6 +666,38 @@ export class EntityRenderer {
   playerSprite(id: string): Phaser.GameObjects.Sprite | null {
     return this.players.get(id)?.body ?? null;
   }
+}
+
+/** Draw drones (body, blinking rotors and what they carry), easing toward their simulated positions. */
+function drawDronesImpl(r: { g: Phaser.GameObjects.Graphics; at: Map<string, { x: number; y: number }>; time: number }, ctx: SimContext, dt: number, refX: number, inView: (x: number, y: number, m?: number) => boolean): void {
+  const g = r.g;
+  g.clear();
+  const W = ctx.world.width;
+  const k = 1 - Math.exp(-dt * 12);
+  const live = new Set<string>();
+  for (const [portId, list] of Object.entries(droneList(ctx))) {
+    list.forEach((d, i) => {
+      const key = `${portId}:${i}`;
+      live.add(key);
+      const tx = near(d.x, refX, W);
+      let p = r.at.get(key);
+      if (!p || Math.abs(p.x - tx) > 30 || Math.abs(p.y - d.y) > 30) { p = { x: tx, y: d.y }; r.at.set(key, p); }
+      p.x += (tx - p.x) * k;
+      p.y += (d.y - p.y) * k;
+      if (d.s === 'idle' || !inView(p.x, p.y, 2)) return;
+      const px = Math.round(p.x * TS), py = Math.round(p.y * TS) - 4;
+      g.fillStyle(0x1e2228, 1).fillRect(px - 2, py, 5, 2);
+      g.fillStyle(0x6ac0e0, 1).fillRect(px - 1, py, 3, 1);
+      const blink = Math.floor(r.time * 16 + i) % 2 === 0;
+      g.fillStyle(0xdde4ee, blink ? 0.9 : 0.4).fillRect(px - 3, py - 1, 3, 1).fillRect(px + 1, py - 1, 3, 1);
+      const held = ctx.state.inventories[d.inv]?.slots[0];
+      if (held) {
+        const col = ctx.content.maps.items.get(held.item)?.color ?? '#c0a080';
+        g.fillStyle(Phaser.Display.Color.HexStringToColor(col).color, 1).fillRect(px - 1, py + 2, 3, 2);
+      }
+    });
+  }
+  for (const key of [...r.at.keys()]) if (!live.has(key)) r.at.delete(key);
 }
 
 /** Fill colour of a liquid in tanks and pipes. */

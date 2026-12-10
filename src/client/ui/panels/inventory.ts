@@ -10,13 +10,14 @@ import { h, clear } from '../dom';
 import { fillSlot, slotEl, button } from '../widgets';
 import { bindItemTip } from '../tooltip';
 import { t } from '../../i18n';
-import { fmt, objectName } from '../format';
+import { fmt, itemName, objectName } from '../format';
 import { EQUIP_SLOTS, type EquipSlot } from '../../../sim/content/types';
-import { HOTBAR, type InventoryState } from '../../../sim/state';
-import { inventoryWeight } from '../../../sim/actor/inventory';
+import { HOTBAR, type InventoryState, type ObjectState } from '../../../sim/state';
+import { countItem, inventoryWeight } from '../../../sim/actor/inventory';
 import { stat } from '../../../sim/actor/stats';
 import { audio } from '../../audio';
 import { isMachine, machineSection, machineSignature, type MachineSection } from './machine';
+import { logisticsCapable, portsInRange, requestShort } from '../../../sim/industry/drones';
 
 const SLOT_ICONS: Record<string, string> = { head: '⛑', body: '👕', hands: '🧤', legs: '👖', feet: '👢', accessory: '💍', accessory2: '💍', mainhand: '🗡', offhand: '🛡', back: '🎒' };
 
@@ -230,10 +231,11 @@ export class ContainerPanel extends SlotPanel {
       return 'closed';
     }
     // Don't rebuild under an open recipe dropdown (it would close it).
-    if (document.activeElement?.classList.contains('machine-recipe')) return this.lastSig;
+    if (document.activeElement?.classList.contains('machine-recipe') || document.activeElement?.classList.contains('logi-input')) return this.lastSig;
     const o = this.session.sim.state.objects[this.objectId];
     const m = isMachine(this.session, o) ? machineSignature(this.session, o!) : '';
-    this.lastSig = `${invSig(this.box()?.slots)}|${invSig(this.inv()?.slots)}|${JSON.stringify(this.picked)}|${m}`;
+    const logi = o ? `${o.state.logi ?? ''}:${o.state.reqItem ?? ''}:${o.state.reqCount ?? ''}` : '';
+    this.lastSig = `${invSig(this.box()?.slots)}|${invSig(this.inv()?.slots)}|${JSON.stringify(this.picked)}|${m}|${logi}`;
     return this.lastSig;
   }
 
@@ -285,10 +287,55 @@ export class ContainerPanel extends SlotPanel {
         button(t('container.put'), () => { this.cmd({ type: 'containerAll', dir: 'put' }, false); this.invalidate(); }),
         h('span.dim', null, t('inv.weight', { w: fmt(inventoryWeight(ctx, box), 1), max: fmt(box.maxWeight, 0) })),
       ),
+      ...(o ? this.logisticsRow(o) : []),
       h('div.section-title', null, t('container.yours')),
       this.grid(0, inv.slots.length),
       h('div.hint', null, t('container.hint')),
     );
+  }
+
+  /**
+   * Drone logistics for a plain chest within a drone port's range: off, provider, or requester of
+   * an item up to a count.
+   */
+  private logisticsRow(o: ObjectState): HTMLElement[] {
+    const ctx = this.session.sim.ctx;
+    if (!logisticsCapable(ctx, o) || !portsInRange(ctx, o).length) return [];
+    const mode = String(o.state.logi ?? 'none');
+    const set = (m: string, extra: Record<string, unknown> = {}) => { this.cmd({ type: 'setLogistics', objectId: o.id, mode: m, ...extra }, false); this.invalidate(); };
+    const row = h('div.machine-pick.prio-pick', { role: 'group', 'aria-label': t('logi.title') });
+    for (const m of ['none', 'provide', 'request']) {
+      const b = button(t(`logi.${m}`), () => {
+        if (m !== 'request') set(m);
+        else set('request', { item: String(o.state.reqItem ?? item.value ?? ''), count: Number(o.state.reqCount ?? count.value ?? 10) });
+      }, 'small');
+      b.setAttribute('aria-pressed', String(m === mode));
+      b.classList.toggle('active', m === mode);
+      row.appendChild(b);
+    }
+    // What to ask for: anything in the chest or the player's bag, or what it already asks for.
+    const choices = new Set<string>();
+    for (const st of this.box()?.slots ?? []) if (st) choices.add(st.item);
+    for (const st of this.inv()?.slots ?? []) if (st) choices.add(st.item);
+    if (typeof o.state.reqItem === 'string') choices.add(o.state.reqItem);
+    choices.delete('death_pack');
+    const item = h('select.logi-input', { 'aria-label': t('logi.item') }) as HTMLSelectElement;
+    for (const id of [...choices].sort((a, b) => itemName(this.content, a).localeCompare(itemName(this.content, b)))) item.appendChild(h('option', { value: id }, itemName(this.content, id)));
+    if (typeof o.state.reqItem === 'string') item.value = o.state.reqItem;
+    const count = h('input.logi-input', { type: 'number', min: '1', max: '9999', value: String(o.state.reqCount ?? 10), 'aria-label': t('logi.count') }) as HTMLInputElement;
+    const out: HTMLElement[] = [h('div.section-title', null, t('logi.title')), row];
+    if (mode === 'request' || choices.size) {
+      out.push(h('div.machine-pick', null,
+        h('span', null, t('logi.ask')), item, count,
+        button(t('logi.setRequest'), () => { if (item.value) set('request', { item: item.value, count: Math.max(1, Math.min(9999, Math.floor(Number(count.value) || 1))) }); }, 'small')));
+    }
+    if (mode === 'request' && typeof o.state.reqItem === 'string' && o.inventoryId) {
+      const have = countItem(ctx.state.inventories[o.inventoryId]!, o.state.reqItem);
+      const short = requestShort(ctx, o);
+      out.push(h('div.dim', null, t('logi.status', { item: itemName(this.content, o.state.reqItem), have, want: Number(o.state.reqCount ?? 0), short })));
+    } else if (mode === 'provide') out.push(h('div.dim', null, t('logi.providing')));
+    out.push(h('div.hint', null, t('logi.hint')));
+    return out;
   }
 
   /** Clicking your own slot puts the stack into the container. */

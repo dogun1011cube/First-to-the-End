@@ -366,6 +366,15 @@ const OBJ: Record<string, ObjPainter> = {
     if (f > 0) flame(b, W - 4, 2, 2, f, [p[0]!, hex('#ff8a2a'), hex('#ffc040'), hex('#fff0a0')]);
     b.set(4, H - 4, f > 0 ? p[3]! : shade(p[3]!, 0.4)); b.set(13, H - 4, f > 0 ? p[3]! : shade(p[3]!, 0.4));
   },
+  droneport(b, p, f, W, H) {
+    // A landing pad on a squat housing with a mast light that blinks while drones are out.
+    b.rect(1, 6, W - 2, H - 6, p[1]!); b.hline(1, W - 2, 6, p[2]!); b.vline(W - 2, 6, H - 1, p[0]!);
+    b.rect(0, 4, W, 2, p[0]!); b.hline(1, W - 2, 4, p[2]!);
+    for (let x = 3; x < W - 3; x += 4) b.set(x, 5, p[3]!);
+    b.rect(4, 9, W - 8, 4, p[0]!); b.hline(5, W - 6, 10, f > 0 ? p[2]! : shade(p[2]!, 0.5));
+    b.vline(W - 4, 0, 3, p[0]!);
+    b.set(W - 4, 0, f % 2 ? p[3]! : shade(p[3]!, 0.4));
+  },
   ramp(b, p, f, W, H) {
     // A belt climbing from the bottom-left corner to the top-right one over a braced frame, its
     // chevrons scrolling like a flat belt's. Drawn climbing right; mirrored for left.
@@ -497,7 +506,7 @@ const OBJ_FRAMES: Record<string, { n: number; fps: number }> = {
   // Machines animate only while running (see the object renderer); frame 0 is "off".
   generator: { n: 4, fps: 0.15 }, elamp: { n: 2, fps: 0 }, belt: { n: 4, fps: 0.1 }, inserter: { n: 5, fps: 0.16 }, battery: { n: 5, fps: 0 }, efurnace: { n: 4, fps: 0.2 }, autocrafter: { n: 4, fps: 0.25 },
   // Pipes: one frame per set of joined sides. Outlets: closed/open. Pumps and sprinklers run like machines.
-  ramp: { n: 4, fps: 0.1 }, sorter: { n: 4, fps: 0.1 }, merger: { n: 4, fps: 0.1 }, steamengine: { n: 4, fps: 0.18 }, lavagen: { n: 4, fps: 0.3 }, pumpjack: { n: 4, fps: 0.22 }, refinery: { n: 4, fps: 0.2 },
+  ramp: { n: 4, fps: 0.1 }, sorter: { n: 4, fps: 0.1 }, merger: { n: 4, fps: 0.1 }, steamengine: { n: 4, fps: 0.18 }, lavagen: { n: 4, fps: 0.3 }, pumpjack: { n: 4, fps: 0.22 }, droneport: { n: 2, fps: 0.5 }, refinery: { n: 4, fps: 0.2 },
   pipe: { n: 16, fps: 0 }, pump: { n: 3, fps: 0.15 }, outlet: { n: 2, fps: 0 }, sprinkler: { n: 3, fps: 0.2 },
 };
 

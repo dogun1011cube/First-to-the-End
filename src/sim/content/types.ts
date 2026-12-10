@@ -276,6 +276,7 @@ export type ObjectFunction =
   | { type: 'sorter' }
   /** On a belt: a belt line ending just above it drops items in only where the line has a gap. */
   | { type: 'merger' }
+  | { type: 'droneport'; drones: number; range: number; /** tiles a second */ speed?: number; /** items a drone carries */ carry: number }
   /** Moves items from the storage behind it to the belt or storage in front, `rate` items/s (needs power). */
   | { type: 'inserter'; rate: number }
   /** Automatic crafting machine: runs a chosen recipe of these station tags while powered. */

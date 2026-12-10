@@ -4511,5 +4511,29 @@
   "fuel": {
    "energy": 48
   }
+ },
+ {
+  "id": "drone_port",
+  "name": {
+   "en": "Drone Port",
+   "ko": "드론 기지"
+  },
+  "desc": {
+   "en": "Home to four drones that carry items between marked chests within 40 tiles.",
+   "ko": "40칸 안의 표시한 상자 사이로 물건을 나르는 드론 네 대의 기지입니다."
+  },
+  "category": "placeable",
+  "material": "iron",
+  "stackSize": 5,
+  "weight": 30,
+  "volume": 20,
+  "value": 300,
+  "color": "#6ac0e0",
+  "place": {
+   "object": "drone_port"
+  },
+  "art": {
+   "shape": "object"
+  }
  }
 ]
