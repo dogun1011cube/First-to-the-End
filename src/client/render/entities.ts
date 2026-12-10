@@ -1,0 +1,296 @@
+/**
+ * Entity rendering: placed objects (animated / state frames), players (appearance sprite sheets
+ * with walk/jump/climb/swing frames and the held item), creatures (species sprites, hurt flash,
+ * boss scale, health bars), item drops, projectiles, the mining crack overlay and the build
+ * cursor/placement ghost. Sprites are pooled by entity id and tinted by the light map. All x
+ * coordinates are unwrapped to the copy of the world nearest the camera.
+ */
+import Phaser from 'phaser';
+import type { SimContext } from '../../sim/context';
+import type { PlayerState } from '../../sim/state';
+import { TS } from '../art/tileart';
+import { PF, PLAYER_FH, handOffset, CREATURE_FRAMES } from '../art/sprites';
+import type { ArtLibrary } from './art';
+import type { LightMap } from './lighting';
+import { PixelBuf, hex } from '../art/pixel';
+import { bufToCanvas } from './art';
+import { canPlaceObject, placementOrigin } from '../../sim/world/objects';
+import { canPlaceTileAt } from '../../sim/world/terrain';
+import { inReach, tillError } from '../../sim/actor/use';
+
+const near = (x: number, ref: number, width: number) => x + width * Math.round((ref - x) / width);
+
+function lightTint(l: [number, number, number], min = 0.12): number {
+  const r = Math.max(min, l[0]), g = Math.max(min, l[1]), b = Math.max(min, l[2]);
+  return Phaser.Display.Color.GetColor(Math.round(Math.min(1, r) * 255), Math.round(Math.min(1, g) * 255), Math.round(Math.min(1, b) * 255));
+}
+
+interface PlayerView {
+  body: Phaser.GameObjects.Sprite;
+  held: Phaser.GameObjects.Image;
+  name: Phaser.GameObjects.Text | null;
+  texKey: string;
+  walkPhase: number;
+  lastX: number;
+}
+
+export class EntityRenderer {
+  private objects = new Map<string, Phaser.GameObjects.Sprite>();
+  private creatures = new Map<string, { s: Phaser.GameObjects.Sprite; bar: Phaser.GameObjects.Graphics; phase: number }>();
+  private drops = new Map<string, Phaser.GameObjects.Image>();
+  private projectiles = new Map<number, Phaser.GameObjects.Image>();
+  private players = new Map<string, PlayerView>();
+  private crack: Phaser.GameObjects.Image;
+  private cursor: Phaser.GameObjects.Graphics;
+  private ghost: Phaser.GameObjects.Image;
+  private seen = new Set<string>();
+  time = 0;
+
+  constructor(private readonly scene: Phaser.Scene, private readonly layers: { objects: Phaser.GameObjects.Layer; actors: Phaser.GameObjects.Layer; overlay: Phaser.GameObjects.Layer }, private readonly art: ArtLibrary) {
+    // Crack stages texture (4 frames).
+    const crackFrames: PixelBuf[] = [];
+    for (let s = 0; s < 4; s++) {
+      const b = new PixelBuf(TS, TS);
+      const c = hex('#0a0a0e', 200);
+      const lines = [[[3, 3, 5, 5]], [[3, 3, 5, 5], [5, 5, 7, 4], [3, 3, 1, 2]], [[3, 3, 5, 5], [5, 5, 7, 4], [3, 3, 1, 2], [5, 5, 4, 7], [3, 3, 3, 0]], [[3, 3, 5, 5], [5, 5, 7, 4], [3, 3, 1, 2], [5, 5, 4, 7], [3, 3, 3, 0], [1, 2, 0, 5], [7, 4, 7, 1], [4, 7, 1, 7]]][s]!;
+      for (const [x0, y0, x1, y1] of lines) b.line(x0!, y0!, x1!, y1!, c);
+      crackFrames.push(b);
+    }
+    const sheet = new PixelBuf(TS * 4, TS);
+    crackFrames.forEach((f, i) => sheet.blit(f, i * TS, 0));
+    if (!scene.textures.exists('crack')) {
+      const tex = scene.textures.addCanvas('crack', bufToCanvas(sheet))!;
+      for (let i = 0; i < 4; i++) tex.add(i, 0, i * TS, 0, TS, TS);
+    }
+    this.crack = scene.add.image(0, 0, 'crack', 0).setOrigin(0, 0).setVisible(false);
+    this.cursor = scene.add.graphics();
+    this.ghost = scene.add.image(0, 0, 'px').setOrigin(0, 1).setAlpha(0.55).setVisible(false);
+    layers.overlay.add([this.crack, this.ghost, this.cursor]);
+  }
+
+  update(ctx: SimContext, dt: number, refX: number, view: { x0: number; y0: number; x1: number; y1: number }, light: LightMap, localId: string, cursor: { x: number; y: number; show: boolean }): void {
+    this.time += dt;
+    const W = ctx.world.width;
+    const inView = (x: number, y: number, m = 4) => x > view.x0 - m && x < view.x1 + m && y > view.y0 - m && y < view.y1 + m;
+    const me = ctx.state.players[localId];
+
+    // ── objects ──
+    this.seen.clear();
+    for (const o of Object.values(ctx.state.objects)) {
+      const def = ctx.content.maps.objects.get(o.def);
+      if (!def) continue;
+      const x = near(o.x, refX, W);
+      if (!inView(x, o.y, 8)) continue;
+      this.seen.add(o.id);
+      let s = this.objects.get(o.id);
+      const spr = this.art.objectSprite(o.def);
+      if (!spr) continue;
+      if (!s) {
+        s = this.scene.add.sprite(0, 0, `obj:${o.def}`, 0).setOrigin(0, 1);
+        this.layers.objects.add(s);
+        this.objects.set(o.id, s);
+      }
+      let frame = 0;
+      if (spr.fps > 0) frame = Math.floor(this.time / spr.fps + (o.x * 7 + o.y) * 0.37) % spr.frames.length;
+      else if (spr.frames.length > 1) frame = (o.state as { open?: boolean }).open || (me?.openObject === o.id) ? 1 : 0;
+      s.setFrame(frame);
+      s.setPosition(x * TS, (o.y + 1) * TS);
+    }
+    for (const [id, s] of this.objects) if (!this.seen.has(id)) { s.destroy(); this.objects.delete(id); }
+
+    // ── drops ──
+    this.seen.clear();
+    for (const d of Object.values(ctx.state.drops)) {
+      const x = near(d.x, refX, W);
+      if (!inView(x, d.y)) continue;
+      this.seen.add(d.id);
+      let s = this.drops.get(d.id);
+      if (!s) {
+        s = this.scene.add.image(0, 0, this.art.iconTexture(d.stack.item)).setOrigin(0.5, 1).setScale(0.6);
+        this.layers.actors.add(s);
+        this.drops.set(d.id, s);
+      }
+      const bob = Math.sin(this.time * 3 + d.t) * 1.2;
+      s.setPosition(x * TS, d.y * TS + bob - 1);
+      s.setTint(lightTint(light.sample(x, d.y - 0.5), 0.35));
+    }
+    for (const [id, s] of this.drops) if (!this.seen.has(id)) { s.destroy(); this.drops.delete(id); }
+
+    // ── creatures ──
+    this.seen.clear();
+    for (const c of Object.values(ctx.state.creatures)) {
+      const x = near(c.x, refX, W);
+      if (!inView(x, c.y, 10)) continue;
+      this.seen.add(c.id);
+      let v = this.creatures.get(c.id);
+      if (!v) {
+        const tex = this.art.creatureTexture(c.species);
+        if (!tex) continue;
+        const s = this.scene.add.sprite(0, 0, tex.key, 0).setOrigin(0.5, 1);
+        const bar = this.scene.add.graphics();
+        this.layers.actors.add([s, bar]);
+        v = { s, bar, phase: Math.random() * 4 };
+        this.creatures.set(c.id, v);
+      }
+      const moving = Math.abs(c.vx) > 0.2 || Math.abs(c.vy) > 0.5;
+      const sp = ctx.content.maps.species.get(c.species);
+      const flying = sp?.body.move === 'fly';
+      if (moving || flying) v.phase += dt * (flying ? 10 : 7 + Math.abs(c.vx) * 0.8);
+      v.s.setFrame(Math.floor(v.phase) % CREATURE_FRAMES);
+      v.s.setPosition(x * TS, c.y * TS + 1);
+      v.s.setFlipX(c.facing < 0);
+      const hurt = c.ai.hurtAt !== undefined && ctx.now - c.ai.hurtAt < 0.15;
+      v.s.setTint(hurt ? 0xff5050 : lightTint(light.sample(x, c.y - 0.5), 0.18));
+      v.bar.clear();
+      if (c.hp < c.maxHp && c.hp > 0) {
+        const w = Math.max(10, v.s.width * 0.8), y = c.y * TS - v.s.height - 4;
+        v.bar.fillStyle(0x000000, 0.6).fillRect(x * TS - w / 2 - 1, y - 1, w + 2, 4);
+        v.bar.fillStyle(c.boss ? 0xc040ff : 0xe04040, 1).fillRect(x * TS - w / 2, y, w * (c.hp / c.maxHp), 2);
+      }
+    }
+    for (const [id, v] of this.creatures) if (!this.seen.has(id)) { v.s.destroy(); v.bar.destroy(); this.creatures.delete(id); }
+
+    // ── projectiles ──
+    const live = new Set<number>();
+    for (const pr of ctx.transient.projectiles) {
+      live.add(pr.id);
+      let s = this.projectiles.get(pr.id);
+      if (!s) {
+        const tex = pr.item && /arrow|bolt/.test(pr.item) ? 'arrow' : 'glow';
+        s = this.scene.add.image(0, 0, tex).setOrigin(0.5, 0.5);
+        if (tex === 'glow') s.setScale(0.25).setTint(pr.hostile ? 0xff6030 : 0x60e0ff).setBlendMode(Phaser.BlendModes.ADD);
+        this.layers.actors.add(s);
+        this.projectiles.set(pr.id, s);
+      }
+      const px = near(pr.x, refX, W);
+      s.setPosition(px * TS, pr.y * TS).setRotation(Math.atan2(pr.vy, pr.vx));
+      if (s.blendMode !== Phaser.BlendModes.ADD) s.setTint(lightTint(light.sample(px, pr.y), 0.3));
+    }
+    for (const [id, s] of this.projectiles) if (!live.has(id)) { s.destroy(); this.projectiles.delete(id); }
+
+    // ── players ──
+    this.seen.clear();
+    for (const p of Object.values(ctx.state.players)) {
+      if (p.online === false) continue;
+      this.seen.add(p.id);
+      this.drawPlayer(ctx, p, refX, dt, light, p.id === localId);
+    }
+    for (const [id, v] of this.players) if (!this.seen.has(id)) { v.body.destroy(); v.held.destroy(); v.name?.destroy(); this.players.delete(id); }
+
+    // ── mining crack & cursor ──
+    const mine = ctx.transient.mining[localId];
+    if (mine && mine.progress > 0) {
+      const mx = near(mine.x, refX, W);
+      this.crack.setVisible(true).setPosition(mx * TS, mine.y * TS).setFrame(Math.min(3, Math.floor(mine.progress * 4)));
+    } else this.crack.setVisible(false);
+    this.drawCursor(ctx, me, refX, cursor);
+  }
+
+  private drawPlayer(ctx: SimContext, p: PlayerState, refX: number, dt: number, light: LightMap, local: boolean): void {
+    const key = this.art.playerTexture(p.identity.appearance);
+    let v = this.players.get(p.id);
+    if (!v || v.texKey !== key) {
+      v?.body.destroy(); v?.held.destroy(); v?.name?.destroy();
+      const body = this.scene.add.sprite(0, 0, key, 0).setOrigin(0.5, 1);
+      const held = this.scene.add.image(0, 0, 'px').setVisible(false);
+      const name = local ? null : this.scene.add.text(0, 0, p.identity.name, { fontFamily: 'sans-serif', fontSize: '8px', color: '#ffffff', stroke: '#000000', strokeThickness: 2 }).setOrigin(0.5, 1).setResolution(4);
+      this.layers.actors.add([body, held]);
+      if (name) this.layers.overlay.add(name);
+      v = { body, held, name, texKey: key, walkPhase: 0, lastX: p.location.x };
+      this.players.set(p.id, v);
+    }
+    const W = ctx.world.width;
+    const x = near(p.location.x, refX, W), y = p.location.y;
+    const m = ctx.transient.motion[p.id];
+    let frame: number = PF.idle;
+    const moved = Math.abs(((p.location.x - v.lastX + W * 1.5) % W) - W / 2);
+    v.lastX = p.location.x;
+    if (!p.status.alive) frame = PF.dead;
+    else if (m && m.swing > 0) {
+      const t = 1 - Math.min(1, m.swing / 0.3);
+      frame = PF.swing0 + Math.min(PF.swingN - 1, Math.floor(t * PF.swingN));
+    } else if (m?.mode === 'climb') {
+      v.walkPhase += Math.abs(m.vy) * dt * 0.8;
+      frame = Math.floor(v.walkPhase) % 2 ? PF.climb1 : PF.climb0;
+    } else if (m && !m.grounded && !m.inLiquid) frame = m.vy < 0 ? PF.jump : PF.fall;
+    else if (moved > 0.01) {
+      v.walkPhase += moved * 1.6;
+      frame = PF.walk0 + (Math.floor(v.walkPhase) % 6);
+    }
+    v.body.setFrame(frame).setPosition(x * TS, y * TS + 1).setFlipX(p.location.facing < 0);
+    const iframes = m && m.iframes > 0 && Math.floor(this.time * 20) % 2 === 0;
+    v.body.setAlpha(iframes ? 0.5 : 1);
+    v.body.setTint(lightTint(light.sample(x, y - 1.4), local ? 0.3 : 0.24));
+    // Held item.
+    const inv = ctx.state.inventories[p.inventoryId];
+    const stack = p.status.alive ? inv?.slots[p.selected] : null;
+    if (stack) {
+      v.held.setTexture(this.art.iconTexture(stack.item)).setVisible(true);
+      const [hx, hy] = handOffset(frame);
+      const dir = p.location.facing;
+      const px = x * TS + (hx - 8) * dir, py = y * TS - PLAYER_FH + hy + 1;
+      const def = ctx.content.maps.items.get(stack.item);
+      const tool = def?.tool || (def?.weapon && def.weapon.kind === 'melee');
+      let rot = 0;
+      if (frame >= PF.swing0 && frame < PF.swing0 + PF.swingN) rot = (-2.0 + (frame - PF.swing0) * 1.1) * dir;
+      else if (tool) rot = -0.6 * dir;
+      v.held.setPosition(px, py).setScale(tool ? 0.75 : 0.55).setFlipX(dir < 0).setRotation(rot).setOrigin(dir > 0 ? 0.25 : 0.75, 0.75);
+      v.held.setTint(lightTint(light.sample(x, y - 1.4), local ? 0.3 : 0.24));
+    } else v.held.setVisible(false);
+    if (v.name) v.name.setPosition(x * TS, y * TS - PLAYER_FH - 2);
+  }
+
+  private drawCursor(ctx: SimContext, me: PlayerState | undefined, refX: number, cur: { x: number; y: number; show: boolean }): void {
+    this.cursor.clear();
+    this.ghost.setVisible(false);
+    if (!me || !me.status.alive || !cur.show) return;
+    const W = ctx.world.width;
+    const tx = Math.floor(cur.x), ty = Math.floor(cur.y);
+    const wx = ctx.world.wrap(tx);
+    const reach = inReach(ctx, me, wx, ty);
+    const stack = ctx.state.inventories[me.inventoryId]?.slots[me.selected];
+    const def = stack ? ctx.content.maps.items.get(stack.item) : undefined;
+    const vx = near(tx, refX, W);
+    if (def?.place && !def.tool) {
+      if (def.place.object) {
+        const od = ctx.content.maps.objects.get(def.place.object);
+        const spr = od && this.art.objectSprite(od.id);
+        if (od && spr) {
+          const o = placementOrigin(od, ctx.world.wrap(cur.x), cur.y);
+          const ok = reach && !canPlaceObject(ctx, od, o.x, o.y);
+          const gx = near(o.x, refX, W);
+          this.ghost.setTexture(`obj:${od.id}`, 0).setVisible(true).setPosition(gx * TS, (o.y + 1) * TS).setTint(ok ? 0xb0ffb0 : 0xff6060);
+          return;
+        }
+      }
+      if (def.place.tile) {
+        const ti = ctx.world.reg.tileIndex.get(def.place.tile) ?? 0;
+        const ok = reach && !canPlaceTileAt(ctx, ti, wx, ty);
+        this.cursor.lineStyle(1, ok ? 0x9cff9c : 0xff6a6a, 0.9).strokeRect(vx * TS + 0.5, ty * TS + 0.5, TS - 1, TS - 1);
+        return;
+      }
+    }
+    if (def?.tool?.type === 'hoe' && reach && !tillError(ctx, wx, ty)) {
+      this.cursor.lineStyle(1, 0x9cff9c, 0.9).strokeRect(vx * TS + 0.5, ty * TS + 0.5, TS - 1, TS - 1);
+      return;
+    }
+    const fg = ctx.world.tiles.fg(wx, ty);
+    const solidish = fg !== 0 || ctx.world.objectAt(wx, ty) !== undefined || ctx.world.tiles.bg(wx, ty) !== 0;
+    this.cursor.lineStyle(1, !reach ? 0xff6a6a : solidish ? 0xffffff : 0xffffff, reach ? (solidish ? 0.85 : 0.35) : 0.5).strokeRect(vx * TS + 0.5, ty * TS + 0.5, TS - 1, TS - 1);
+  }
+
+  destroy(): void {
+    for (const s of this.objects.values()) s.destroy();
+    for (const v of this.creatures.values()) { v.s.destroy(); v.bar.destroy(); }
+    for (const s of this.drops.values()) s.destroy();
+    for (const s of this.projectiles.values()) s.destroy();
+    for (const v of this.players.values()) { v.body.destroy(); v.held.destroy(); v.name?.destroy(); }
+    this.objects.clear(); this.creatures.clear(); this.drops.clear(); this.projectiles.clear(); this.players.clear();
+    this.crack.destroy(); this.cursor.destroy(); this.ghost.destroy();
+  }
+
+  /** Sprite of the local player (camera follow target). */
+  playerSprite(id: string): Phaser.GameObjects.Sprite | null {
+    return this.players.get(id)?.body ?? null;
+  }
+}

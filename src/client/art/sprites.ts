@@ -1,0 +1,480 @@
+/**
+ * Procedural sprites: placeable objects (with animation/state frames), the player character
+ * (appearance-driven sprite sheet) and creatures (body-shape painters). All output is RGBA pixel
+ * buffers; textures are made from them in the renderer.
+ */
+import type { ObjectDef, SpeciesArchetypeDef } from '../../sim/content/types';
+import { PixelBuf, palette, hex, mix, shade, withAlpha, rngFor, type RGBA } from './pixel';
+import { TS } from './tileart';
+
+// ───────────────────────── objects ─────────────────────────
+
+export interface SpriteFrames {
+  w: number;
+  h: number;
+  frames: PixelBuf[];
+  /** Seconds per frame for looping animation (0 = state frames, chosen by object state). */
+  fps: number;
+}
+
+type ObjPainter = (b: PixelBuf, p: RGBA[], f: number, W: number, H: number) => void;
+
+const flame = (b: PixelBuf, cx: number, by: number, h: number, f: number, p: RGBA[]) => {
+  const hh = h + [0, 1, -1][f % 3]!;
+  for (let y = 0; y < hh; y++) {
+    const w = Math.max(0, Math.round((1 - y / hh) * 2.2 + (y % 2 === f % 2 ? 0.4 : 0)));
+    const c = y < hh * 0.4 ? p[1]! : y < hh * 0.75 ? p[2]! : p[3]!;
+    b.hline(cx - w, cx + w - 1 + (f === 2 ? 1 : 0), by - y, c);
+  }
+  b.set(cx - 1 + (f % 2), by - hh, withAlpha(p[3]!, 180));
+};
+
+const OBJ: Record<string, ObjPainter> = {
+  workbench(b, p, _f, W) {
+    b.rect(0, 0, W, 2, p[2]!); b.hline(0, W - 1, 0, p[3]!);
+    b.rect(1, 2, 2, 6, p[1]!); b.rect(W - 3, 2, 2, 6, p[1]!);
+    b.hline(3, W - 4, 5, p[0]!);
+    b.vline(1, 2, 7, p[0]!); b.vline(W - 3, 2, 7, p[0]!);
+    // tools on the bench
+    b.hline(4, 7, -0 + 1, p[0]!); b.set(10, 1, hex('#9aa0a8')); b.set(11, 1, hex('#9aa0a8'));
+  },
+  campfire(b, p, f, W, H) {
+    b.rect(2, H - 2, W - 4, 2, p[1]!);
+    for (let x = 2; x < W - 2; x += 3) b.set(x, H - 2, mix(p[1]!, hex('#ffffff'), 0.25));
+    b.line(3, H - 3, W - 4, H - 5, p[0]!); b.line(3, H - 5, W - 4, H - 3, shade(p[0]!, 1.3));
+    const fp = [p[0]!, p[2]!, p[3]!, hex('#fff6c0')];
+    flame(b, W / 2, H - 4, 4, f, fp);
+    flame(b, W / 2 - 3, H - 4, 2, f + 1, fp);
+    flame(b, W / 2 + 3, H - 4, 2, f + 2, fp);
+  },
+  furnace(b, p, f, W, H) {
+    b.rect(1, 3, W - 2, H - 3, p[1]!);
+    b.rect(W - 8, 0, 4, 3, p[1]!); b.hline(W - 8, W - 5, 0, p[2]!);
+    for (let y = 5; y < H; y += 3) b.hline(1, W - 2, y, p[0]!);
+    for (let y = 3; y < H; y += 3) for (let x = (y % 2 ? 2 : 5); x < W - 2; x += 6) b.vline(x, y, Math.min(H - 1, y + 2), p[0]!);
+    b.hline(1, W - 2, 3, p[2]!);
+    const gx = Math.floor(W / 2) - 4;
+    b.rect(gx, H - 7, 8, 6, p[0]!);
+    const glow = f === 0 ? p[3]! : mix(p[3]!, hex('#ffe080'), 0.5);
+    b.rect(gx + 1, H - 5, 6, 4, glow); b.hline(gx + 2, gx + 5, H - 6, mix(glow, p[0]!, 0.5));
+    b.hline(gx + 1, gx + 6, H - 2, hex('#fff0a0'));
+  },
+  anvil(b, p, _f, W, H) {
+    b.rect(2, 0, W - 4, 3, p[2]!); b.hline(2, W - 3, 0, p[3]!);
+    b.rect(0, 1, 3, 1, p[2]!); b.set(0, 1, p[3]!);
+    b.rect(5, 3, W - 10, 2, p[1]!);
+    b.rect(3, 5, W - 6, H - 5, p[1]!); b.hline(3, W - 4, H - 1, p[0]!);
+  },
+  loom(b, p, _f, W, H) {
+    b.rect(1, 0, 2, H, p[1]!); b.rect(W - 3, 0, 2, H, p[1]!);
+    b.hline(1, W - 2, 1, p[0]!); b.hline(1, W - 2, H - 5, p[0]!);
+    for (let x = 4; x < W - 4; x += 2) b.vline(x, 2, H - 6, p[2]!);
+    b.rect(4, H - 10, W - 8, 4, p[3]!);
+    b.rect(2, H - 3, W - 4, 1, p[0]!);
+  },
+  rack(b, p, _f, W, H) {
+    b.rect(1, 0, 2, H, p[1]!); b.rect(W - 3, 0, 2, H, p[1]!);
+    b.hline(1, W - 2, 1, p[0]!);
+    b.ellipse(W / 2, H / 2, W / 2 - 3, H / 2 - 3, p[3]!);
+    b.ellipse(W / 2, H / 2, W / 2 - 5, H / 2 - 5, p[2]!);
+  },
+  pot(b, p, f, W, H) {
+    b.ellipse(W / 2, H - 6, W / 2 - 2, 5, p[1]!);
+    b.hline(3, W - 4, H - 10, p[2]!); b.hline(2, W - 3, H - 11, p[2]!);
+    b.ellipse(W / 2 - 2, H - 7, 2, 1.5, p[2]!);
+    flame(b, W / 2, H - 1, 2, f, [p[0]!, p[3]!, hex('#ffd060'), hex('#fff6c0')]);
+    for (let i = 0; i < 3; i++) b.set(W / 2 - 2 + i * 2 + (f % 2), H - 13 - ((i + f) % 3), withAlpha(hex('#e8e8f0'), 150));
+  },
+  chest(b, p, f, W, H) {
+    const open = f === 1;
+    b.rect(1, H - 9, W - 2, 9, p[1]!);
+    b.hline(1, W - 2, H - 1, p[0]!);
+    if (open) {
+      b.rect(2, H - 9, W - 4, 3, shade(p[0]!, 0.6));
+      b.set(5, H - 8, p[3]!); b.set(9, H - 8, p[3]!); b.set(7, H - 7, hex('#fff2a0'));
+      b.rect(1, H - 15, W - 2, 5, p[2]!); b.hline(1, W - 2, H - 15, p[3]!);
+    } else {
+      b.rect(1, H - 13, W - 2, 5, p[2]!); b.hline(2, W - 3, H - 13, mix(p[2]!, p[3]!, 0.5));
+      b.hline(1, W - 2, H - 9, p[0]!);
+      b.rect(W / 2 - 1, H - 10, 2, 3, p[3]!);
+    }
+    b.vline(3, H - 9, H - 2, p[0]!); b.vline(W - 4, H - 9, H - 2, p[0]!);
+  },
+  door(b, p, f, W, H) {
+    if (f === 1) {
+      b.rect(0, 0, 3, H, p[2]!); b.vline(0, 0, H - 1, p[0]!); b.vline(2, 0, H - 1, p[1]!);
+      b.set(2, H / 2, p[3]!);
+      return;
+    }
+    b.rect(0, 0, W, H, p[2]!);
+    b.vline(0, 0, H - 1, p[0]!); b.vline(W - 1, 0, H - 1, p[0]!); b.hline(0, W - 1, 0, p[0]!);
+    for (let y = 4; y < H; y += 7) b.hline(1, W - 2, y, p[1]!);
+    b.vline(3, 1, H - 2, mix(p[2]!, p[1]!, 0.5));
+    b.set(W - 2, H / 2, p[3]!); b.set(W - 2, H / 2 + 1, shade(p[3]!, 0.7));
+  },
+  bed(b, p, _f, W, H) {
+    b.rect(0, H - 9, 3, 9, p[1]!); b.hline(0, 2, H - 9, p[2]!);
+    b.rect(W - 2, H - 6, 2, 6, p[1]!);
+    b.rect(2, H - 6, W - 3, 3, p[3]!);
+    b.rect(3, H - 8, 5, 2, hex('#f8f4ec'));
+    b.rect(8, H - 7, W - 10, 4, p[2]!); b.hline(8, W - 3, H - 7, mix(p[2]!, hex('#ffffff'), 0.3));
+    b.rect(2, H - 3, W - 3, 2, p[0]!);
+    b.vline(1, H - 2, H - 1, p[0]!); b.vline(W - 2, H - 2, H - 1, p[0]!);
+  },
+  torch(b, p, f, W, H) {
+    b.rect(3, H - 5, 2, 5, p[0]!);
+    b.set(3, H - 5, mix(p[0]!, p[1]!, 0.5));
+    flame(b, 4, H - 5, 3, f, [p[0]!, p[1]!, p[2]!, p[3]!]);
+    void W;
+  },
+  lamp(b, p, f, W, H) {
+    b.vline(3, 5, H - 2, p[1]!); b.vline(4, 5, H - 2, p[0]!);
+    b.rect(1, H - 2, 6, 2, p[0]!);
+    b.rect(1, 1, 6, 5, p[1]!);
+    b.rect(2, 2, 4, 3, f ? p[3]! : p[2]!); b.set(2, 2, hex('#ffffff'));
+    b.hline(2, 5, 0, p[0]!);
+    void W;
+  },
+  table(b, p, _f, W, H) {
+    b.rect(0, H - 9, W, 2, p[2]!); b.hline(0, W - 1, H - 9, p[3]!);
+    b.rect(2, H - 7, 2, 7, p[1]!); b.rect(W - 4, H - 7, 2, 7, p[1]!);
+    b.hline(4, W - 5, H - 5, p[0]!);
+  },
+  chair(b, p, _f, _W, H) {
+    b.rect(1, H - 14, 2, 14, p[1]!); b.hline(1, 2, H - 14, p[3]!);
+    b.rect(1, H - 7, 6, 2, p[2]!);
+    b.rect(5, H - 5, 2, 5, p[1]!);
+    b.hline(1, 2, H - 10, p[0]!);
+  },
+  desk(b, p, f, W, H) {
+    OBJ.table!(b, p, f, W, H);
+    b.rect(3, H - 11, 6, 2, p[2]!); b.hline(3, 8, H - 11, hex('#ffffff'));
+    b.rect(12, H - 13, 2, 4, p[1]!); b.rect(14, H - 12, 2, 3, hex('#5a3a8a')); b.rect(16, H - 13, 2, 4, hex('#3a6a5a'));
+    b.vline(W - 4, H - 15, H - 10, p[0]!); b.rect(W - 6, H - 16, 4, 2, p[3]!);
+  },
+  bench_tech(b, p, f, W, H) {
+    b.rect(0, H - 9, W, 2, p[2]!); b.hline(0, W - 1, H - 9, mix(p[2]!, hex('#ffffff'), 0.3));
+    b.rect(1, H - 7, W - 2, 7, p[1]!);
+    for (let x = 3; x < W - 3; x += 4) b.rect(x, H - 5, 2, 3, p[0]!);
+    b.rect(4, H - 13, 10, 4, hex('#1e5a3a')); b.hline(5, 12, H - 11, p[3]!);
+    b.set(6 + (f % 2) * 4, H - 12, hex('#ffe060'));
+    b.rect(W - 7, H - 14, 5, 5, p[0]!); b.rect(W - 6, H - 13, 3, 3, f ? p[3]! : shade(p[3]!, 0.5));
+  },
+  lab(b, p, f, W, H) {
+    b.rect(0, H - 9, W, 2, p[1]!); b.rect(1, H - 7, W - 2, 7, p[0]!);
+    const flask = (x: number, h: number, c: RGBA) => {
+      b.rect(x, H - 9 - h, 3, h, withAlpha(p[2]!, 160)); b.rect(x, H - 9 - Math.ceil(h / 2), 3, Math.ceil(h / 2), c);
+      b.rect(x + 1, H - 11 - h, 1, 2, withAlpha(p[2]!, 200));
+    };
+    flask(3, 5, p[3]!); flask(9, 4, hex('#e05ad0')); flask(15, 6, hex('#5ac0f0'));
+    b.set(4, H - 15 - (f % 2), withAlpha(hex('#ffffff'), 160));
+  },
+  machine(b, p, f, W, H) {
+    b.rect(0, 2, W, H - 2, p[1]!);
+    b.hline(0, W - 1, 2, p[2]!); b.vline(0, 2, H - 1, p[2]!);
+    b.hline(0, W - 1, H - 1, p[0]!); b.vline(W - 1, 2, H - 1, p[0]!);
+    b.rect(3, 5, W - 6, 7, p[0]!);
+    for (let x = 4; x < W - 4; x += 3) b.vline(x, 6, 10, shade(p[2]!, 0.8));
+    b.rect(3, 14, 6, 6, p[2]!); b.rect(4, 15, 4, 4, p[0]!);
+    for (let i = 0; i < 3; i++) b.rect(W - 9 + i * 2, 15, 1, 1, (f + i) % 3 === 0 ? p[3]! : shade(p[3]!, 0.4));
+    b.rect(W - 9, 18, 6, 2, shade(p[3]!, f ? 1 : 0.6));
+    b.rect(4, 0, 3, 2, p[1]!); b.rect(W - 7, 0, 3, 2, p[1]!);
+  },
+  terminal(b, p, f, W, H) {
+    b.rect(2, 4, W - 4, H - 4, p[1]!);
+    b.rect(0, H - 3, W, 3, p[0]!);
+    b.rect(3, 6, W - 6, 8, p[0]!);
+    for (let y = 7; y < 13; y += 2) b.hline(4, 4 + ((y * 3 + f * 2) % (W - 9)), y, f ? p[3]! : shade(p[3]!, 0.7));
+    b.rect(4, 0, W - 8, 4, p[2]!); b.hline(5, W - 6, 1, p[3]!);
+    for (let y = 16; y < H - 4; y += 3) b.hline(4, W - 5, y, p[2]!);
+  },
+};
+
+const OBJ_FRAMES: Record<string, { n: number; fps: number }> = {
+  campfire: { n: 3, fps: 0.12 }, torch: { n: 3, fps: 0.12 }, furnace: { n: 2, fps: 0.25 }, pot: { n: 3, fps: 0.18 },
+  machine: { n: 3, fps: 0.35 }, terminal: { n: 2, fps: 0.5 }, lamp: { n: 1, fps: 0 }, bench_tech: { n: 2, fps: 0.5 }, lab: { n: 2, fps: 0.6 },
+  chest: { n: 2, fps: 0 }, door: { n: 2, fps: 0 },
+};
+
+export function paintObject(def: ObjectDef): SpriteFrames {
+  const W = def.size[0] * TS, H = def.size[1] * TS;
+  const p = palette(def.art.colors, 4);
+  const info = OBJ_FRAMES[def.art.sprite] ?? { n: 1, fps: 0 };
+  const painter = OBJ[def.art.sprite];
+  const frames: PixelBuf[] = [];
+  for (let f = 0; f < info.n; f++) {
+    const b = new PixelBuf(W, H);
+    if (painter) painter(b, p, f, W, H);
+    else { b.rect(0, 0, W, H, p[1]!); b.hline(0, W - 1, 0, p[3]!); b.hline(0, W - 1, H - 1, p[0]!); }
+    frames.push(b);
+  }
+  return { w: W, h: H, frames, fps: info.fps };
+}
+
+// ───────────────────────── player ─────────────────────────
+
+export const PLAYER_FW = 16, PLAYER_FH = 24;
+/** Frame indices in the player sheet. */
+export const PF = { idle: 0, walk0: 1, walkN: 6, jump: 7, fall: 8, climb0: 9, climb1: 10, swing0: 11, swingN: 4, dead: 15, total: 16 } as const;
+
+export interface Appearance { body: number; skin: string; hair: string; outfit: string; hairStyle?: number }
+
+/** Paint the full player sheet (PF.total frames side by side), facing right. */
+export function paintPlayer(a: Appearance): PixelBuf {
+  const sheet = new PixelBuf(PLAYER_FW * PF.total, PLAYER_FH);
+  const skin = hex(a.skin), hair = hex(a.hair), outfit = hex(a.outfit);
+  const pants = shade(mix(outfit, hex('#2a2a3a'), 0.55), 0.9), shoe = hex('#3a2616'), outline = hex('#14101a');
+  const skinD = shade(skin, 0.78), outfitD = shade(outfit, 0.72), outfitL = mix(outfit, hex('#ffffff'), 0.2);
+  const wide = a.body === 1 ? 1 : 0;
+  for (let f = 0; f < PF.total; f++) {
+    const b = new PixelBuf(PLAYER_FW, PLAYER_FH);
+    if (f === PF.dead) {
+      // Lying down.
+      b.rect(2, 19, 12, 3, outfit); b.rect(12, 18, 4, 4, skin); b.rect(12, 17, 4, 2, hair); b.rect(0, 20, 3, 2, pants);
+      b.outline(outline);
+      sheet.blit(b, f * PLAYER_FW, 0);
+      continue;
+    }
+    let legA = 0, legB = 0, armSwing = 0, bob = 0;
+    if (f >= PF.walk0 && f <= PF.walkN) {
+      const ph = ((f - PF.walk0) / 6) * Math.PI * 2;
+      legA = Math.round(Math.sin(ph) * 2); legB = -legA; armSwing = Math.round(Math.sin(ph) * 1.5); bob = Math.abs(Math.sin(ph)) > 0.8 ? -1 : 0;
+    } else if (f === PF.jump) { legA = 1; legB = -2; armSwing = -2; }
+    else if (f === PF.fall) { legA = -1; legB = 1; armSwing = 2; }
+    const top = 1 + bob;
+    // back leg
+    const legX0 = 5, legX1 = 8 + wide;
+    const leg = (x: number, off: number, c: RGBA) => {
+      const y0 = 16 + top;
+      for (let y = y0; y < 22; y++) { b.set(x + (y > 19 ? off : Math.sign(off) * (y > 17 ? 1 : 0)), y, c); b.set(x + 1 + (y > 19 ? off : Math.sign(off) * (y > 17 ? 1 : 0)), y, c); }
+      b.rect(x + off, 22, 3, 2, shoe);
+    };
+    if (f === PF.climb0 || f === PF.climb1) { leg(legX0, f === PF.climb0 ? 0 : 0, shade(pants, 0.85)); leg(legX1, 0, pants); }
+    else { leg(legX0, legB, shade(pants, 0.85)); leg(legX1, legA, pants); }
+    // back arm
+    const climbUp = f === PF.climb0 ? 1 : f === PF.climb1 ? -1 : 0;
+    if (f < PF.swing0 || f > PF.swing0 + PF.swingN - 1) {
+      const ay = climbUp ? 7 + top : 9 + top;
+      b.rect(4 - (armSwing > 0 ? 1 : 0), ay, 2, climbUp ? 4 : 6, skinD);
+      b.rect(4 - (armSwing > 0 ? 1 : 0), ay, 2, 2, outfitD);
+    }
+    // torso
+    b.rect(5, 8 + top, 6 + wide, 8, outfit);
+    b.vline(5, 8 + top, 15 + top, outfitD); b.hline(6, 9 + wide, 8 + top, outfitL);
+    b.hline(5, 10 + wide, 14 + top, shade(outfit, 0.5)); b.set(8, 14 + top, hex('#c8a040'));
+    // head
+    b.rect(5, 1 + top, 6, 7, skin);
+    b.vline(5, 2 + top, 7 + top, skinD);
+    b.set(9, 4 + top, hex('#1a1420')); b.set(10, 4 + top, shade(skin, 0.9)); b.set(9, 6 + top, shade(skin, 0.7));
+    // hair
+    const hs = a.hairStyle ?? 0;
+    b.rect(5, top, 6, 2, hair); b.rect(4, 1 + top, 2, 4, hair); b.set(10, 1 + top, hair);
+    if (hs === 1) { b.rect(4, 1 + top, 2, 8, hair); b.rect(5, 6 + top, 1, 3, hair); }
+    if (hs === 2) { b.set(6, top - 1, hair); b.set(8, top - 1, hair); b.set(10, top, hair); b.set(11, 1 + top, hair); }
+    if (hs === 3) { b.rect(5, top, 6, 1, shade(hair, 0.8)); b.rect(4, 1 + top, 1, 3, shade(hair, 0.8)); }
+    if (hs === 4) { b.rect(2, 2 + top, 3, 2, hair); b.rect(2, 4 + top, 2, 3, hair); }
+    b.hline(6, 10, top, mix(hair, hex('#ffffff'), 0.2));
+    // front arm
+    if (f >= PF.swing0 && f < PF.swing0 + PF.swingN) {
+      const i = f - PF.swing0; // 0 = raised behind, 3 = forward/down
+      const ang = -2.2 + i * 1.05;
+      const sx = 9, sy = 9 + top;
+      for (let t = 0; t < 6; t++) { const x = sx + Math.cos(ang) * t, y = sy + Math.sin(ang) * t; b.set(x, y, t < 2 ? outfit : skin); b.set(x + 0.5, y + 0.5, t < 2 ? outfitD : skin); }
+    } else {
+      const ay = climbUp ? 7 + top : 9 + top;
+      const ax = 9 + wide + (armSwing < 0 ? 1 : 0);
+      b.rect(ax, climbUp ? ay - climbUp : ay, 2, climbUp ? 4 : 6, skin);
+      b.rect(ax, climbUp ? ay - climbUp : ay, 2, 2, outfit);
+    }
+    b.outline(outline);
+    sheet.blit(b, f * PLAYER_FW, 0);
+  }
+  return sheet;
+}
+
+/** Hand position (px from frame top-left, facing right) for held items, per frame. */
+export function handOffset(frame: number): [number, number] {
+  if (frame >= PF.swing0 && frame < PF.swing0 + PF.swingN) {
+    const ang = -2.2 + (frame - PF.swing0) * 1.05;
+    return [9 + Math.cos(ang) * 5, 10 + Math.sin(ang) * 5];
+  }
+  return [11, 14];
+}
+
+// ───────────────────────── creatures ─────────────────────────
+
+export interface CreatureSheet { w: number; h: number; frames: PixelBuf[] }
+
+type CreaturePainter = (b: PixelBuf, c: RGBA, c2: RGBA, f: number, W: number, H: number, id: string) => void;
+
+const eye = (b: PixelBuf, x: number, y: number, glow?: RGBA) => b.set(x, y, glow ?? hex('#141018'));
+
+function quadruped(opts: { neck?: number; legLen?: number; headR?: number; tail?: number; antlers?: number; horns?: boolean; ears?: number; tusks?: boolean; mane?: boolean; spots?: boolean; bulky?: boolean }): CreaturePainter {
+  return (b, c, c2, f, W, H) => {
+    const legLen = Math.max(2, Math.round((opts.legLen ?? 0.4) * H));
+    const bodyH = Math.max(3, Math.round(H * (opts.bulky ? 0.5 : 0.36)));
+    const bodyY = H - legLen - bodyH;
+    const headR = Math.max(1.5, (opts.headR ?? 0.16) * H + 1);
+    const bx0 = 1, bx1 = W - Math.round(headR * 1.6) - 1;
+    const dark = shade(c, 0.7);
+    // legs (walk cycle: 4 frames)
+    const ph = (f / 4) * Math.PI * 2;
+    const legs = [bx0 + 1, bx0 + 3, bx1 - 3, bx1 - 1];
+    legs.forEach((x, i) => {
+      const off = Math.round(Math.sin(ph + (i % 2 ? Math.PI : 0)) * (legLen > 3 ? 1 : 0.6));
+      const col = i % 2 ? c : dark;
+      b.vline(x + off, bodyY + bodyH - 1, H - 2, col);
+      b.set(x + off, H - 1, shade(col, 0.6));
+    });
+    // body
+    b.ellipse((bx0 + bx1) / 2 + 0.5, bodyY + bodyH / 2, (bx1 - bx0) / 2 + 1, bodyH / 2 + 0.5, c);
+    b.hline(bx0 + 2, bx1 - 2, bodyY + bodyH - 1, c2);
+    if (opts.spots) for (let i = 0; i < 5; i++) b.set(bx0 + 2 + ((i * 5) % Math.max(1, bx1 - bx0 - 3)), bodyY + 1 + (i % 2), c2);
+    // tail
+    if (opts.tail) b.line(bx0, bodyY + 1, bx0 - 1, bodyY + 1 + opts.tail, dark);
+    // neck + head
+    const hx = W - headR - 1, hy = bodyY - (opts.neck ?? 0.15) * H + headR * 0.6;
+    b.line(bx1 - 1, bodyY + 1, hx - 1, hy + 1, c);
+    b.line(bx1, bodyY + 1, hx, hy + 1, c);
+    if (opts.mane) b.disc(hx - 1, hy + 1, headR + 1.2, c2);
+    b.disc(hx, hy, headR, c);
+    b.set(W - 1, Math.round(hy + 0.5), dark);
+    eye(b, Math.round(hx + headR * 0.3), Math.round(hy - 0.5));
+    if (opts.ears) { b.vline(Math.round(hx - 1), Math.round(hy - headR - opts.ears), Math.round(hy - headR + 1), c); b.set(Math.round(hx), Math.round(hy - headR - opts.ears + 1), c2); }
+    if (opts.antlers) {
+      const ax = Math.round(hx - 1), ay = Math.round(hy - headR);
+      b.line(ax, ay, ax - 2, ay - opts.antlers, c2); b.line(ax - 1, ay - 2, ax + 1, ay - opts.antlers + 1, c2); b.line(ax - 2, ay - opts.antlers, ax - 3, ay - opts.antlers + 1, c2);
+    }
+    if (opts.horns) { const ax = Math.round(hx - 1), ay = Math.round(hy - headR); b.line(ax, ay, ax - 2, ay - 2, c2); b.set(ax - 3, ay - 1, c2); }
+    if (opts.tusks) b.set(W - 2, Math.round(hy + headR * 0.6), hex('#f0ece0'));
+  };
+}
+
+const CREATURES: Record<string, CreaturePainter> = {
+  deer: quadruped({ neck: 0.28, legLen: 0.45, headR: 0.1, tail: 1, antlers: 4 }),
+  goat: quadruped({ neck: 0.15, legLen: 0.38, headR: 0.13, tail: 1, horns: true }),
+  wolf: quadruped({ neck: 0.08, legLen: 0.36, headR: 0.17, tail: 3, ears: 2 }),
+  cat: quadruped({ neck: 0.06, legLen: 0.34, headR: 0.17, tail: 4, ears: 1, spots: true }),
+  boar: quadruped({ neck: 0, legLen: 0.25, headR: 0.22, tail: 1, tusks: true, bulky: true }),
+  bear: quadruped({ neck: 0.05, legLen: 0.3, headR: 0.18, tail: 0, ears: 1, bulky: true }),
+  rabbit(b, c, c2, f, W, H) {
+    const hop = f % 2 ? -1 : 0;
+    b.ellipse(W / 2 - 1, H - 3 + hop, W / 2 - 1.5, 2.6, c);
+    b.disc(W - 3, H - 5 + hop, 2, c);
+    b.vline(W - 4, H - 9 + hop, H - 6 + hop, c); b.vline(W - 3, H - 9 + hop, H - 6 + hop, c2);
+    b.set(1, H - 4 + hop, c2); b.set(W - 2, H - 5 + hop, hex('#141018'));
+  },
+  bird(b, c, c2, f, W, H) {
+    const up = f % 2 === 0;
+    b.ellipse(W / 2, H / 2 + 0.5, W / 2 - 1.5, H / 3, c);
+    b.disc(W - 3, H / 2 - 1, 1.8, c);
+    b.set(W - 1, Math.round(H / 2 - 1), c2); b.set(W - 3, Math.round(H / 2 - 2), hex('#141018'));
+    b.line(1, H / 2, 0, H / 2 + 2, shade(c, 0.7));
+    if (up) b.line(W / 2 - 1, H / 2, W / 2 - 3, 0, c2); else b.line(W / 2 - 1, H / 2, W / 2 - 3, H - 1, c2);
+    b.line(W / 2, H / 2, up ? W / 2 - 2 : W / 2 - 2, up ? 1 : H - 2, shade(c2, 0.85));
+  },
+  bat(b, c, c2, f, W, H) {
+    const up = f % 2 === 0;
+    b.ellipse(W / 2, H / 2, 2, 2, c);
+    b.set(W / 2 - 1, H / 2 - 2, c); b.set(W / 2 + 1, H / 2 - 2, c);
+    for (let s = -1; s <= 1; s += 2) {
+      const x1 = W / 2 + s * (W / 2 - 0.5);
+      b.line(W / 2, H / 2, x1, up ? 0 : H - 1, c2);
+      b.line(W / 2, H / 2 + 1, x1, up ? 1 : H - 2, c);
+    }
+    b.set(W / 2 + 1, H / 2 - 1, hex('#ff4040'));
+  },
+  fish(b, c, c2, f, W, H) {
+    b.ellipse(W / 2 + 1, H / 2, W / 2 - 1.5, H / 2 - 0.5, c);
+    b.hline(3, W - 3, Math.round(H / 2 + 1), c2);
+    const t = f % 2 ? 1 : 0;
+    b.line(1, H / 2, 0, t ? 0 : 1, c); b.line(1, H / 2, 0, t ? H - 2 : H - 1, c);
+    b.set(W - 3, Math.round(H / 2 - 1), hex('#141018'));
+  },
+  frog(b, c, c2, f, W, H) {
+    const hop = f % 2 ? -1 : 0;
+    b.ellipse(W / 2, H - 2.5 + hop, W / 2 - 0.5, 2.2, c);
+    b.hline(1, W - 2, H - 1 + hop, c2);
+    b.set(W - 3, H - 5 + hop, c2); b.set(W - 2, H - 5 + hop, hex('#141018'));
+  },
+  crab(b, c, c2, f, W, H) {
+    b.ellipse(W / 2, H - 3, W / 2 - 1.5, 2, c);
+    for (let i = 0; i < 3; i++) { const o = (f + i) % 2; b.set(2 + i * 2, H - 1 + 0 * o, shade(c, 0.7)); b.set(W - 3 - i * 2, H - 1, shade(c, 0.7)); }
+    b.set(0, H - 5, c2); b.set(1, H - 5, c); b.set(W - 1, H - 5, c2); b.set(W - 2, H - 5, c);
+    b.set(W / 2 - 1, H - 5, hex('#141018')); b.set(W / 2 + 1, H - 5, hex('#141018'));
+  },
+  snake(b, c, c2, f, W, H) {
+    for (let x = 0; x < W - 2; x++) {
+      const y = H - 2 - Math.round((Math.sin(x * 0.9 + f * 1.6) + 1) * 0.8);
+      b.set(x, y, c); b.set(x, y + 1, x % 3 === 0 ? c2 : shade(c, 0.8));
+    }
+    b.rect(W - 3, H - 4, 3, 2, c); b.set(W - 1, H - 4, hex('#141018')); b.set(W, H - 3, hex('#d03030'));
+  },
+  lizard(b, c, c2, f, W, H) {
+    b.ellipse(W / 2, H - 2.5, W / 3, 1.6, c);
+    b.line(0, H - 2, W / 4, H - 3, c);
+    b.disc(W - 2.5, H - 3, 1.5, c);
+    const o = f % 2;
+    b.set(W / 3 - o, H - 1, shade(c, 0.7)); b.set((2 * W) / 3 + o, H - 1, shade(c, 0.7));
+    b.hline(W / 3, (2 * W) / 3, H - 4, c2); b.set(W - 2, H - 4, hex('#141018'));
+  },
+  scorpion(b, c, c2, f, W, H) {
+    b.ellipse(W / 2 - 1, H - 2.5, W / 3, 1.8, c);
+    b.line(2, H - 3, 1, H - 6, c); b.line(1, H - 6, 3, H - 8 + (f % 2), c); b.set(4, H - 8 + (f % 2), c2);
+    b.set(W - 2, H - 3, c); b.set(W - 1, H - 4, c); b.set(W - 1, H - 2, c);
+    for (let i = 0; i < 3; i++) b.set(4 + i * 2 + (f % 2), H - 1, shade(c, 0.7));
+  },
+  blob(b, c, c2, f, W, H) {
+    const sq = f % 2 ? 1 : 0;
+    const col = withAlpha(c, 210);
+    b.ellipse(W / 2, H - (H - 1 - sq) / 2 - 0.5, W / 2 - 0.5 + sq * 0.5, (H - 1 - sq) / 2, col);
+    b.hline(2, W - 3, H - 1, shade(c, 0.6));
+    b.set(W / 2 - 1, H / 2, hex('#141018')); b.set(W / 2 + 2, H / 2, hex('#141018'));
+    b.set(3, H / 2 - 1, withAlpha(c2, 220)); b.set(4, H / 2 - 2, withAlpha(c2, 220));
+  },
+  crawler(b, c, c2, f, W, H) {
+    b.ellipse(W / 2 - 1, H - 4, W / 2 - 2, 2.5, c);
+    b.disc(W - 3, H - 4, 2, shade(c, 0.85));
+    for (let i = 0; i < 4; i++) { const x = 3 + i * Math.max(2, Math.floor((W - 6) / 4)); const o = (f + i) % 2; b.line(x, H - 3, x - 1 + o * 2, H - 1, c2); }
+    b.set(W - 2, H - 5, hex('#ff5030')); b.set(W - 1, H - 3, c2);
+  },
+  imp(b, c, c2, f, W, H) {
+    const up = f % 2 === 0;
+    b.rect(W / 2 - 1, H / 2, 3, H / 2 - 2, c);
+    b.disc(W / 2 + 0.5, H / 2 - 1, 2, c);
+    b.set(W / 2 - 1, H / 2 - 4, c2); b.set(W / 2 + 2, H / 2 - 4, c2);
+    b.line(W / 2 - 1, H / 2 + 1, 0, up ? 1 : H / 2 + 3, c2); b.line(W / 2 + 1, H / 2 + 1, W - 1, up ? 1 : H / 2 + 3, c2);
+    b.set(W / 2 + 1, H / 2 - 1, hex('#ffe060'));
+    b.vline(W / 2 - 1, H - 2, H - 1, shade(c, 0.6)); b.vline(W / 2 + 1, H - 2, H - 1, shade(c, 0.6));
+  },
+  golem(b, c, c2, f, W, H) {
+    const dark = shade(c, 0.7), light = mix(c, hex('#ffffff'), 0.2);
+    const o = f % 2;
+    b.rect(W * 0.3, H * 0.62, W * 0.14, H * 0.38, dark); b.rect(W * 0.56, H * 0.62, W * 0.14, H * 0.38 - o, dark);
+    b.rect(W * 0.2, H * 0.25, W * 0.6, H * 0.4, c);
+    b.hline(W * 0.2, W * 0.8, H * 0.25, light);
+    b.rect(W * 0.32, H * 0.06, W * 0.36, H * 0.2, c); b.hline(W * 0.32, W * 0.68, H * 0.06, light);
+    b.rect(W * 0.05, H * 0.28 + o, W * 0.14, H * 0.42, dark); b.rect(W * 0.81, H * 0.28 - o, W * 0.14, H * 0.42, dark);
+    b.rect(W * 0.42, H * 0.36, W * 0.16, H * 0.12, c2); b.rect(W * 0.46, H * 0.39, W * 0.08, H * 0.06, hex('#ffffff'));
+    b.rect(W * 0.52, H * 0.12, W * 0.08, H * 0.05, c2);
+    for (let i = 0; i < 6; i++) { const x = Math.floor(W * 0.22 + ((i * 7) % (W * 0.56))), y = Math.floor(H * 0.3 + ((i * 5) % (H * 0.3))); b.set(x, y, dark); }
+  },
+};
+
+export const CREATURE_FRAMES = 4;
+
+export function paintCreature(sp: SpeciesArchetypeDef): CreatureSheet {
+  const body = sp.body ?? { w: 1, h: 1, move: 'walk', shape: 'blob' };
+  const W = Math.max(5, Math.round(body.w * TS) + 2), H = Math.max(4, Math.round(body.h * TS) + 1);
+  const c = hex(sp.color ?? '#808080'), c2 = hex(body.color2 ?? '#c0c0c0');
+  const painter = CREATURES[body.shape ?? ''] ?? CREATURES.blob!;
+  const frames: PixelBuf[] = [];
+  for (let f = 0; f < CREATURE_FRAMES; f++) {
+    const b = new PixelBuf(W + 1, H + 1);
+    painter(b, c, c2, f, W, H, sp.id);
+    b.outline(withAlpha(shade(c, 0.25), 220));
+    frames.push(b);
+  }
+  void rngFor;
+  return { w: W + 1, h: H + 1, frames };
+}

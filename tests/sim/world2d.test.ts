@@ -113,7 +113,7 @@ describe('mining and building', () => {
     sim.advance(1);
     expect(sim.world.tiles.fg(tx, ty)).not.toBe(sim.world.reg.tid(tileId));
     const def = sim.ctx.content.maps.tiles.get(tileId)!;
-    const expectItem = def.drops?.[0]?.item ?? def.placedBy ?? tileId;
+    const expectItem = def.drops?.[0]?.item ?? tileId;
     expect(count(sim, p, expectItem)).toBeGreaterThan(0);
   });
 
@@ -164,7 +164,7 @@ describe('mining and building', () => {
     // build a pillar of dirt 3 high plus a 2-tile overhang
     const dirt = reg.tid('dirt');
     for (let tx = x - 1; tx <= x + 3; tx++) for (let ty = gy - 6; ty <= gy; ty++) { T.setFg(tx, ty, 0, 0); T.setLiquid(tx, ty, 0, 0); }
-    for (const o of Object.values(sim.state.objects)) if (Math.abs(o.x - x) < 6) { sim.world.unindexObject(o); delete sim.state.objects[o.id]; }
+    for (const o of Object.values(sim.state.objects)) if (Math.abs(o.x - x) < 6) { sim.world.unindexObject(o, sim.ctx.content.maps.objects.get(o.def)!); delete sim.state.objects[o.id]; }
     for (let tx = x - 1; tx <= x + 3; tx++) T.setFg(tx, gy + 1, reg.tid('stone'), 0);
     const place = (tx: number, ty: number) => {
       sim.command(p.id, inputCmd({ use: true, aimX: tx + 0.5, aimY: ty + 0.5 }));

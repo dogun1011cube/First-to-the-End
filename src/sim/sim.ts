@@ -18,6 +18,7 @@ import { damagePlayer } from './combat/damage';
 import { updateProjectiles } from './combat/combat';
 import { updateWeather, resetDailyWeather, seasonOf } from './world/weather';
 import { updatePassiveResearch, updateDiscoveries, registerResearchListeners } from './research/research';
+import { updateExploration } from './world/explore';
 import { createPlayer, registerPlayerListeners, type CreatePlayerInput } from './actor/player';
 import { WorldRuntime } from './world/runtime';
 import type { SavedChunks } from './world/chunks';
@@ -108,6 +109,7 @@ export class Simulation {
     this.system({ id: 'liquids', tier: 'frame', interval: 1 / 20, update: () => this.liquids.update() });
     this.system({ id: 'survival', tier: 'fast', update: (c, dt) => survivalUpdate(c, dt) });
     this.system({ id: 'spawning', tier: 'fast', update: (c) => updateSpawning(c) });
+    this.system({ id: 'exploration', tier: 'fast', update: (c) => updateExploration(c) });
     this.system({ id: 'calendar', tier: 'medium', update: (c) => this.calendar(c) });
     this.system({ id: 'weather', tier: 'medium', dependsOn: ['calendar'], update: (c) => updateWeather(c) });
     this.system({ id: 'plants', tier: 'medium', update: (c, dt) => updatePlants(c, dt) });

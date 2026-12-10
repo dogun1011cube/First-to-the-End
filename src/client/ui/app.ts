@@ -1,0 +1,235 @@
+/**
+ * Application shell: boots content, settings, the save store and the Phaser game; runs the title
+ * screen over a live demo world; creates and loads worlds; enters and leaves gameplay (saving on
+ * quit, when the tab is hidden and on unload).
+ */
+import Phaser from 'phaser';
+import { WorldScene } from '../game/scene';
+import { debugTools } from '../game/debug';
+import { Session } from '../game/session';
+import { input } from '../game/input';
+import { audio } from '../audio';
+import { SaveStore } from '../storage/saves';
+import { loadSettings, saveSettings, type ClientSettings } from '../settings';
+import { setLang, t } from '../i18n';
+import { loadGameContent } from '../../sim/content/coreMod';
+import { GAME_VERSION, type ContentDB } from '../../sim/content/loader';
+import { Simulation } from '../../sim/sim';
+import { createGameState, type CreateWorldOptions } from '../../sim/world/create';
+import type { CreatePlayerInput } from '../../sim/actor/player';
+import { DAY } from '../../sim/state';
+import { GameUi } from './game-ui';
+import { titleScreen, type MenuHost } from './menus';
+import { h, clear } from './dom';
+import { initTooltips, hideTip } from './tooltip';
+
+export class App implements MenuHost {
+  content!: ContentDB;
+  settings: ClientSettings;
+  store: SaveStore | null = null;
+  readonly version = GAME_VERSION;
+  private game!: Phaser.Game;
+  private scene!: WorldScene;
+  private ui: HTMLElement;
+  private screenEl: HTMLElement;
+  private toasts: HTMLElement;
+  private session: Session | null = null;
+  private gameUi: GameUi | null = null;
+  private demo: Session | null = null;
+  private busy = false;
+
+  constructor(private readonly mount: HTMLElement) {
+    this.settings = loadSettings();
+    setLang(this.settings.lang);
+    this.screenEl = h('div.screens');
+    this.toasts = h('div.app-toasts');
+    this.ui = h('div#ui', null, this.screenEl, this.toasts);
+  }
+
+  async boot(): Promise<void> {
+    const canvasHost = h('div#game');
+    this.mount.append(canvasHost, this.ui);
+    this.applyUiScale();
+    initTooltips();
+    this.showLoading(t('title.loading'));
+    await new Promise((r) => setTimeout(r, 0));
+    const { db, report } = loadGameContent();
+    this.content = db;
+    if (report.rejected.length) console.warn('Rejected mods', report.rejected);
+    try {
+      if (typeof indexedDB !== 'undefined') this.store = new SaveStore(indexedDB);
+    } catch {
+      this.store = null;
+    }
+    this.scene = new WorldScene();
+    this.scene.settings = this.settings;
+    const created = new Promise<void>((resolve) => (this.scene.onCreated = resolve));
+    this.game = new Phaser.Game({
+      type: Phaser.AUTO,
+      parent: canvasHost,
+      backgroundColor: '#000000',
+      pixelArt: true,
+      antialias: false,
+      roundPixels: true,
+      scale: { mode: Phaser.Scale.RESIZE, width: window.innerWidth, height: window.innerHeight },
+      scene: [this.scene],
+      audio: { noAudio: true },
+      banner: false,
+      input: { mouse: { preventDefaultWheel: false } },
+    });
+    await created;
+    input.attach();
+    window.addEventListener('pointerdown', () => audio.unlock(), { once: true });
+    window.addEventListener('keydown', () => audio.unlock(), { once: true });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden' && this.session && !this.session.demo) void this.session.save({ quiet: true });
+    });
+    window.addEventListener('beforeunload', () => {
+      if (this.session && !this.session.demo) void this.session.save({ quiet: true });
+    });
+    window.addEventListener('error', (e) => this.toast(t('err.crash', { msg: String(e.message ?? e) }), 'bad'));
+    window.addEventListener('unhandledrejection', (e) => this.toast(t('err.crash', { msg: String((e.reason as Error)?.message ?? e.reason) }), 'bad'));
+    // Expose a tiny debug handle for automated smoke tests and the console.
+    const handle: Record<string, unknown> = { app: this, scene: this.scene };
+    if (new URLSearchParams(location.search).has('debug')) handle.debug = debugTools(this.scene);
+    (window as unknown as Record<string, unknown>).__ftte = handle;
+    this.title();
+  }
+
+  // ───────────────────────── screens ─────────────────────────
+
+  show(screen: HTMLElement): void {
+    hideTip();
+    clear(this.screenEl).appendChild(screen);
+    screen.querySelector<HTMLInputElement>('input[type=text]')?.focus({ preventScroll: true });
+  }
+
+  private showLoading(text: string): void {
+    clear(this.screenEl).appendChild(h('div.screen.loading', null, h('div.spinner'), h('div', null, text)));
+  }
+
+  toast(text: string, kind: 'info' | 'good' | 'warn' | 'bad' = 'info'): void {
+    if (this.gameUi) return this.gameUi.toast(text, kind);
+    const el = h('div', { class: `toast ${kind}` }, text);
+    this.toasts.appendChild(el);
+    setTimeout(() => el.remove(), 5000);
+  }
+
+  private startDemo(): void {
+    if (this.demo) return;
+    const state = createGameState(this.content, { name: 'demo', seed: 'first-to-the-end', size: 'small', preset: 'peaceful' });
+    state.meta.time = DAY * 0.27;
+    const sim = new Simulation(state, this.content);
+    this.demo = new Session(sim, this.content, null, null, this.settings);
+    this.scene.attach(this.demo);
+    input.enabled = false;
+  }
+
+  title(): void {
+    this.startDemo();
+    void titleScreen(this).then((s) => {
+      if (!this.session) this.show(s);
+    });
+  }
+
+  applySettings(): void {
+    saveSettings(this.settings);
+    setLang(this.settings.lang);
+    this.applyUiScale();
+    this.scene.applySettings();
+    // Rebuild text-bearing UI in the new language.
+    if (this.gameUi && this.session) {
+      this.gameUi.destroy();
+      this.mountGameUi(this.session);
+    }
+  }
+
+  private applyUiScale(): void {
+    document.documentElement.style.setProperty('--ui-scale', String(this.settings.uiScale || 1));
+  }
+
+  // ───────────────────────── worlds ─────────────────────────
+
+  async startNew(world: CreateWorldOptions, char: CreatePlayerInput): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      this.showLoading(t('title.generating'));
+      await new Promise((r) => setTimeout(r, 30));
+      const state = createGameState(this.content, world);
+      const sim = new Simulation(state, this.content);
+      const p = sim.addPlayer(char);
+      const session = new Session(sim, this.content, p.id, this.store, this.settings);
+      if (this.store) await this.store.save(state, sim.world.tiles, { full: true, playerName: p.identity.name });
+      this.enter(session, true);
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  async play(id: string): Promise<void> {
+    if (this.busy || !this.store) return;
+    this.busy = true;
+    try {
+      this.showLoading(t('title.loading'));
+      await new Promise((r) => setTimeout(r, 30));
+      const res = await this.store.load(id, this.content);
+      if (!res.ok) {
+        this.toast(t('load.failed', { err: res.error }), 'bad');
+        this.title();
+        return;
+      }
+      const { state, chunks, warnings, recoveredFromBackup } = res.world;
+      const sim = new Simulation(state, this.content, { chunks });
+      let pid = Object.keys(state.players)[0];
+      if (!pid) pid = sim.addPlayer({ name: t('char.defaultName') }).id;
+      const session = new Session(sim, this.content, pid, this.store, this.settings);
+      this.enter(session);
+      if (recoveredFromBackup) this.toast(t('load.recovered'), 'warn');
+      for (const w of warnings.slice(0, 3)) console.warn('[load]', w);
+    } catch (e) {
+      this.toast(t('load.failed', { err: (e as Error).message }), 'bad');
+      this.title();
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private mountGameUi(session: Session): void {
+    this.gameUi = new GameUi(session, this.scene, this.settings, { quit: () => this.quitToTitle(), applySettings: () => this.applySettings() });
+    this.ui.insertBefore(this.gameUi.root, this.screenEl);
+  }
+
+  private enter(session: Session, isNew = false): void {
+    clear(this.screenEl);
+    this.demo = null;
+    this.session = session;
+    this.scene.attach(session);
+    this.mountGameUi(session);
+    input.enabled = true;
+    this.settings.lastWorld = session.sim.state.meta.id;
+    saveSettings(this.settings);
+    const p = session.player;
+    if (p && !isNew) this.toast(t('msg.welcome', { name: p.identity.name }), 'good');
+  }
+
+  async quitToTitle(): Promise<void> {
+    const s = this.session;
+    if (!s) return;
+    s.sim.paused = true;
+    this.showLoading(t('hud.saving'));
+    let ok = true;
+    if (!s.demo && this.store) {
+      // Wait for an autosave in flight, then write a final save.
+      for (let i = 0; i < 50 && s.saving; i++) await new Promise((r) => setTimeout(r, 50));
+      ok = await s.save({ quiet: true });
+    }
+    this.gameUi?.destroy();
+    this.gameUi = null;
+    this.session = null;
+    this.scene.detach();
+    input.releaseAll();
+    if (!ok) this.toast(t('hud.saveFailed', { err: '' }), 'bad');
+    this.title();
+  }
+}

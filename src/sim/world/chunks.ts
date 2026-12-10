@@ -268,15 +268,23 @@ export class TileWorld {
     return packLayers([c.fg, c.bg, c.liq, c.liqType, c.meta]);
   }
 
-  /** Encode modified chunks. `onlyDirty` returns only chunks changed since the last save. */
-  exportChunks(onlyDirty = false): { palette: { tiles: string[]; walls: string[] }; chunks: Record<string, string>; dirty: string[] } {
+  /**
+   * Encode modified chunks. `onlyDirty` returns only chunks changed since the last save (deltas
+   * loaded from the save and never touched are already persisted, so they are skipped). `revs`
+   * records the revision of each exported chunk for `markSaved` (edits made while an async write
+   * is in flight stay dirty).
+   */
+  exportChunks(onlyDirty = false): { palette: { tiles: string[]; walls: string[] }; chunks: Record<string, string>; dirty: string[]; revs: Record<string, number> } {
     const chunks: Record<string, string> = {};
     const dirty: string[] = [];
-    // Saved-but-unloaded deltas are still in the old save palette: load (and remap) them first.
-    for (const k of this.saved.keys()) {
-      if (this.chunks.has(k)) continue;
-      const cx = k % this.chunksX, cy = Math.floor(k / this.chunksX);
-      this.chunk(cx, cy);
+    const revs: Record<string, number> = {};
+    if (!onlyDirty) {
+      // Saved-but-unloaded deltas are still in the old save palette: load (and remap) them first.
+      for (const k of this.saved.keys()) {
+        if (this.chunks.has(k)) continue;
+        const cx = k % this.chunksX, cy = Math.floor(k / this.chunksX);
+        this.chunk(cx, cy);
+      }
     }
     for (const c of this.chunks.values()) {
       if (!c.modified) continue;
@@ -284,12 +292,33 @@ export class TileWorld {
       if (onlyDirty && c.savedRev === c.rev) continue;
       chunks[key] = this.encodeChunk(c);
       dirty.push(key);
+      revs[key] = c.rev;
     }
-    return { palette: this.reg.palette(), chunks, dirty };
+    return { palette: this.reg.palette(), chunks, dirty, revs };
   }
 
-  markSaved(): void {
-    for (const c of this.chunks.values()) if (c.modified) c.savedRev = c.rev;
+  /** Mark chunks persisted (all modified chunks, or exactly the revisions given). */
+  markSaved(revs?: Record<string, number>): void {
+    if (!revs) {
+      for (const c of this.chunks.values()) if (c.modified) c.savedRev = c.rev;
+      return;
+    }
+    for (const [key, rev] of Object.entries(revs)) {
+      const [cx, cy] = key.split(',').map(Number) as [number, number];
+      const c = this.chunks.get(this.key(cx, cy));
+      if (c) c.savedRev = rev;
+    }
+  }
+
+  /** True when the save palette differs from the current registry (saves must be rewritten whole). */
+  get paletteChanged(): boolean {
+    const rm = this.savedRemap;
+    if (!rm) return false;
+    const cur = this.reg.palette();
+    if (rm.tiles.length !== cur.tiles.length || rm.walls.length !== cur.walls.length) return true;
+    for (let i = 0; i < rm.tiles.length; i++) if (rm.tiles[i] !== i) return true;
+    for (let i = 0; i < rm.walls.length; i++) if (rm.walls[i] !== i) return true;
+    return false;
   }
 
   /** Column scan: y of the first solid tile at or below `fromY` (or height if none). */

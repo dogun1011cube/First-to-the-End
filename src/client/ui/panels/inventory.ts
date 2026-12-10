@@ -1,0 +1,281 @@
+/**
+ * Inventory panel (equipment + 10 hotbar + 30 backpack slots) and the container panel (storage
+ * object + the player's slots). Interactions:
+ *   click: pick a slot, click another to move/swap/merge · drag & drop does the same
+ *   right-click: split the stack in half · shift+click: quick move (hotbar ↔ backpack, or
+ *   into/out of an open container) · double-click: use / equip · drag onto the drop zone: drop.
+ */
+import { Panel, invSig, type UiHost } from './base';
+import { h, clear } from '../dom';
+import { fillSlot, slotEl, button } from '../widgets';
+import { bindItemTip } from '../tooltip';
+import { t } from '../../i18n';
+import { fmt, objectName } from '../format';
+import { EQUIP_SLOTS, type EquipSlot } from '../../../sim/content/types';
+import { HOTBAR, type InventoryState } from '../../../sim/state';
+import { inventoryWeight } from '../../../sim/actor/inventory';
+import { stat } from '../../../sim/actor/stats';
+import { audio } from '../../audio';
+
+const SLOT_ICONS: Record<string, string> = { head: '⛑', body: '👕', hands: '🧤', legs: '👖', feet: '👢', accessory: '💍', accessory2: '💍', mainhand: '🗡', offhand: '🛡', back: '🎒' };
+
+type DragSrc = { kind: 'inv' | 'box' | 'equip'; index: number; slot?: EquipSlot };
+
+/** Shared slot-grid behaviour for the player's own inventory. */
+abstract class SlotPanel extends Panel {
+  protected picked: DragSrc | null = null;
+  protected drag: DragSrc | null = null;
+
+  protected inv(): InventoryState | undefined {
+    const p = this.player;
+    return p ? this.session.sim.state.inventories[p.inventoryId] : undefined;
+  }
+
+  protected override onClose(): void {
+    this.picked = null;
+  }
+
+  /** Build one slot of the player's inventory. */
+  protected playerSlot(i: number): HTMLElement {
+    const el = slotEl(i < HOTBAR ? 'hot' : '');
+    const inv = this.inv();
+    fillSlot(el, this.content, inv?.slots[i]);
+    if (this.picked?.kind === 'inv' && this.picked.index === i) el.classList.add('picked');
+    if (i < HOTBAR && this.player?.selected === i) el.classList.add('selected');
+    bindItemTip(el, this.content, () => this.inv()?.slots[i]);
+    el.draggable = !!inv?.slots[i];
+    el.addEventListener('dragstart', (e) => {
+      this.drag = { kind: 'inv', index: i };
+      e.dataTransfer?.setData('text/plain', `inv:${i}`);
+    });
+    el.addEventListener('dragover', (e) => e.preventDefault());
+    el.addEventListener('drop', (e) => {
+      e.preventDefault();
+      if (this.drag) this.dropOn({ kind: 'inv', index: i }, this.drag);
+      this.drag = null;
+    });
+    el.addEventListener('click', (e) => this.clickInv(i, e as MouseEvent));
+    el.addEventListener('dblclick', () => this.useSlot(i));
+    el.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      const s = this.inv()?.slots[i];
+      if (s && s.count > 1) this.cmd({ type: 'invSplit', slot: i, count: Math.floor(s.count / 2) }, false);
+      this.invalidate();
+    });
+    return el;
+  }
+
+  protected clickInv(i: number, e: MouseEvent): void {
+    const inv = this.inv();
+    if (!inv) return;
+    if (e.shiftKey) {
+      this.quickMove(i);
+      this.picked = null;
+      this.invalidate();
+      return;
+    }
+    if (this.picked) {
+      this.dropOn({ kind: 'inv', index: i }, this.picked);
+      this.picked = null;
+    } else if (inv.slots[i]) {
+      this.picked = { kind: 'inv', index: i };
+      audio.play('click');
+    }
+    this.invalidate();
+  }
+
+  protected useSlot(i: number): void {
+    const s = this.inv()?.slots[i];
+    if (!s) return;
+    const def = this.content.maps.items.get(s.item);
+    this.picked = null;
+    if (def?.equip) this.cmd({ type: 'equip', slot: i }, false);
+    else if (def?.consumable) this.cmd({ type: 'use', slot: i }, false);
+    this.invalidate();
+  }
+
+  /** Shift-click: hotbar ↔ backpack. */
+  protected quickMove(i: number): void {
+    const inv = this.inv();
+    if (!inv?.slots[i]) return;
+    const range = i < HOTBAR ? [HOTBAR, inv.slots.length] : [0, HOTBAR];
+    const item = inv.slots[i]!.item;
+    let target = -1;
+    for (let j = range[0]!; j < range[1]!; j++) if (inv.slots[j]?.item === item) { target = j; break; }
+    if (target < 0) for (let j = range[0]!; j < range[1]!; j++) if (!inv.slots[j]) { target = j; break; }
+    if (target >= 0) this.cmd({ type: 'invMove', from: i, to: target });
+  }
+
+  protected dropOn(to: DragSrc, from: DragSrc): void {
+    if (from.kind === 'inv' && to.kind === 'inv') {
+      if (from.index !== to.index) this.cmd({ type: 'invMove', from: from.index, to: to.index }, false);
+    } else if (from.kind === 'inv' && to.kind === 'equip' && to.slot) {
+      this.cmd({ type: 'equip', slot: from.index, to: to.slot }, false);
+    } else if (from.kind === 'equip' && to.kind === 'inv' && from.slot) {
+      this.cmd({ type: 'unequip', slot: from.slot }, false);
+    }
+    this.invalidate();
+  }
+
+  protected dropZone(): HTMLElement {
+    const z = h('div.dropzone', { 'data-tip': t('inv.dropHint') }, `⬇ ${t('inv.drop')}`);
+    z.addEventListener('dragover', (e) => e.preventDefault());
+    const dropFrom = (src: DragSrc | null) => {
+      if (src?.kind === 'inv') {
+        const s = this.inv()?.slots[src.index];
+        if (s) this.cmd({ type: 'drop', slot: src.index, count: s.count }, false);
+      }
+      this.picked = null;
+      this.invalidate();
+    };
+    z.addEventListener('drop', (e) => { e.preventDefault(); dropFrom(this.drag); this.drag = null; });
+    z.addEventListener('click', () => dropFrom(this.picked));
+    return z;
+  }
+
+  protected grid(from: number, to: number, cols = 10): HTMLElement {
+    const g = h('div.grid', { style: `grid-template-columns:repeat(${cols}, var(--slot))` });
+    for (let i = from; i < to; i++) g.appendChild(this.playerSlot(i));
+    return g;
+  }
+}
+
+export class InventoryPanel extends SlotPanel {
+  constructor(host: UiHost) {
+    super('inventory', t('panel.inventory'), host, 'wide');
+  }
+
+  protected signature(): string {
+    const p = this.player;
+    if (!p) return '';
+    const eq = EQUIP_SLOTS.map((s) => p.equipment[s]?.item ?? '').join(',');
+    return `${invSig(this.inv()?.slots)}|${eq}|${p.selected}|${p.wallet}|${JSON.stringify(this.picked)}`;
+  }
+
+  protected render(): void {
+    const p = this.player, inv = this.inv();
+    clear(this.body);
+    if (!p || !inv) return;
+    const ctx = this.session.sim.ctx;
+    // Equipment column.
+    const eq = h('div.equip');
+    eq.appendChild(h('div.section-title', null, t('inv.equipment')));
+    const eqGrid = h('div.grid', { style: 'grid-template-columns:repeat(2, var(--slot))' });
+    eq.appendChild(eqGrid);
+    for (const slot of EQUIP_SLOTS) {
+      const el = slotEl('equip');
+      fillSlot(el, this.content, p.equipment[slot]);
+      if (!p.equipment[slot]) el.appendChild(h('span.ph', null, SLOT_ICONS[slot] ?? '·'));
+      if (!p.equipment[slot]) el.dataset.tip = t(`slot.${slot}`);
+      if (p.equipment[slot]) bindItemTip(el, this.content, () => this.player?.equipment[slot]);
+      el.addEventListener('click', () => {
+        if (this.picked?.kind === 'inv') {
+          this.dropOn({ kind: 'equip', index: -1, slot }, this.picked);
+          this.picked = null;
+        } else if (this.player?.equipment[slot]) this.cmd({ type: 'unequip', slot }, false);
+        this.invalidate();
+      });
+      el.draggable = !!p.equipment[slot];
+      el.addEventListener('dragstart', () => (this.drag = { kind: 'equip', index: -1, slot }));
+      el.addEventListener('dragover', (e) => e.preventDefault());
+      el.addEventListener('drop', (e) => {
+        e.preventDefault();
+        if (this.drag) this.dropOn({ kind: 'equip', index: -1, slot }, this.drag);
+        this.drag = null;
+      });
+      eqGrid.appendChild(el);
+    }
+    // Slots.
+    const main = h('div.inv-main', null,
+      h('div.section-title', null, t('inv.hotbar')), this.grid(0, HOTBAR),
+      h('div.section-title', null, t('inv.backpack')), this.grid(HOTBAR, inv.slots.length),
+    );
+    const w = inventoryWeight(ctx, inv);
+    const max = Math.min(inv.maxWeight, stat(ctx, p, 'carry_weight'));
+    const foot = h('div.inv-foot', null,
+      h('span', { class: w > max ? 'warn' : '' }, t('inv.weight', { w: fmt(w, 1), max: fmt(max, 0) })),
+      h('span', null, t('inv.wallet', { n: fmt(p.wallet) })),
+      button(t('inv.sort'), () => { this.cmd({ type: 'invSort' }); this.invalidate(); }),
+      this.dropZone(),
+    );
+    this.body.append(h('div.inv-layout', null, eq, main), foot, h('div.hint', null, t('inv.hint')));
+  }
+}
+
+export class ContainerPanel extends SlotPanel {
+  objectId = '';
+
+  constructor(host: UiHost) {
+    super('container', t('panel.container'), host, 'wide');
+  }
+
+  private box(): InventoryState | undefined {
+    const o = this.session.sim.state.objects[this.objectId];
+    return o?.inventoryId ? this.session.sim.state.inventories[o.inventoryId] : undefined;
+  }
+
+  protected override onClose(): void {
+    super.onClose();
+    if (this.player?.openObject) this.cmd({ type: 'closeContainer' });
+  }
+
+  protected signature(): string {
+    const p = this.player;
+    // Walked away or the container was destroyed: close.
+    if (!p || p.openObject !== this.objectId || !this.box()) {
+      queueMicrotask(() => this.host.close(this.id));
+      return 'closed';
+    }
+    return `${invSig(this.box()?.slots)}|${invSig(this.inv()?.slots)}|${JSON.stringify(this.picked)}`;
+  }
+
+  protected override quickMove(i: number): void {
+    const s = this.inv()?.slots[i];
+    if (s) this.cmd({ type: 'container', dir: 'put', slot: i, count: s.count }, false);
+  }
+
+  protected render(): void {
+    const box = this.box(), inv = this.inv();
+    clear(this.body);
+    if (!box || !inv) return;
+    const o = this.session.sim.state.objects[this.objectId];
+    this.titleEl.textContent = o ? objectName(this.content, o.def) : t('panel.container');
+    const g = h('div.grid', { style: 'grid-template-columns:repeat(10, var(--slot))' });
+    box.slots.forEach((s, i) => {
+      const el = slotEl();
+      fillSlot(el, this.content, s);
+      bindItemTip(el, this.content, () => this.box()?.slots[i]);
+      el.addEventListener('click', (e) => {
+        const st = this.box()?.slots[i];
+        if (!st) return;
+        const n = (e as MouseEvent).shiftKey ? Math.ceil(st.count / 2) : st.count;
+        this.cmd({ type: 'container', dir: 'take', slot: i, count: n }, false);
+        audio.play('pickup');
+        this.invalidate();
+      });
+      g.appendChild(el);
+    });
+    const ctx = this.session.sim.ctx;
+    this.body.append(
+      g,
+      h('div.row', null,
+        button(t('container.take'), () => { this.cmd({ type: 'containerAll', dir: 'take' }, false); this.invalidate(); }),
+        button(t('container.put'), () => { this.cmd({ type: 'containerAll', dir: 'put' }, false); this.invalidate(); }),
+        h('span.dim', null, t('inv.weight', { w: fmt(inventoryWeight(ctx, box), 1), max: fmt(box.maxWeight, 0) })),
+      ),
+      h('div.section-title', null, t('container.yours')),
+      this.grid(0, inv.slots.length),
+      h('div.hint', null, t('container.hint')),
+    );
+  }
+
+  /** Clicking your own slot puts the stack into the container. */
+  protected override clickInv(i: number, e: MouseEvent): void {
+    const s = this.inv()?.slots[i];
+    if (!s) return;
+    const n = e.shiftKey ? Math.ceil(s.count / 2) : s.count;
+    this.cmd({ type: 'container', dir: 'put', slot: i, count: n }, false);
+    audio.play('pickup');
+    this.invalidate();
+  }
+}

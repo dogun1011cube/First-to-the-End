@@ -78,7 +78,7 @@ export class TileRegistry {
         this.light[i * 3 + 1] = t.light[1];
         this.light[i * 3 + 2] = t.light[2];
       }
-      this.trans[i] = t.transparency ?? (k === K_SOLID ? 0.12 : k === K_LEAVES ? 0.75 : 0.95);
+      this.trans[i] = t.transparency ?? (k === K_SOLID ? 0.12 : k === K_LEAVES ? 0.94 : 0.96);
       this.liquidOk[i] = k === K_SOLID || k === K_PLATFORM ? 0 : 1;
     }
     const m = this.walls.length;
