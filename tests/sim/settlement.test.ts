@@ -25,13 +25,13 @@ import { META_PLACED } from '../../src/sim/world/constants';
 import { spawnCreature, regionIndex } from '../../src/sim/ecology/creatures';
 import { ledger, moneySupply } from '../../src/sim/economy/market';
 import { processCommand } from '../../src/sim/commands';
-import { checkHouse } from '../../src/sim/settlement/housing';
+import { checkHouse, refreshHouse } from '../../src/sim/settlement/housing';
 import { createNpc, computeMood, killNpc, LEAVE_AFTER, moodParts } from '../../src/sim/settlement/npcs';
 import { ARRIVAL_DELAY, moveIn } from '../../src/sim/settlement/village';
 import { currentMerchant, npcMarketId } from '../../src/sim/settlement/merchant';
 import { findRoute } from '../../src/sim/settlement/path';
 import { argueChance, finishChat, startBrawl } from '../../src/sim/settlement/social';
-import { director, eventAllowed, FESTIVAL_LENGTH, RALLY_OUT, raidAlarm, raidSize, startFestival, startRaid, startSickness, startVisitor, visitorWouldStay } from '../../src/sim/settlement/director';
+import { director, eventAllowed, FESTIVAL_LENGTH, RALLY_DOOR_OUT, RALLY_HOUSE_OUT, raidAlarm, raidSize, startFestival, startRaid, startSickness, startVisitor, visitorWouldStay } from '../../src/sim/settlement/director';
 import { villageCentre } from '../../src/sim/settlement/merchant';
 import { isSick, remember, workSpeed } from '../../src/sim/settlement/npcs';
 import { damageCreature } from '../../src/sim/combat/combat';
@@ -675,12 +675,15 @@ describe('events', () => {
     sim.advance(11);
     const first = raidAlarm(sim.ctx)!;
     expect(first).not.toBeNull();
-    expect(Math.abs(first.x - villageCentre(sim.ctx)!.x)).toBeCloseTo(RALLY_OUT, 0);
+    // East is where the house door is: guards hold the spot just outside it. West has no door: they go round the house.
+    if (first.side > 0) expect(first).toMatchObject({ at: 'door', door: v.door.id, x: v.door.x + 0.5 + RALLY_DOOR_OUT });
+    else expect(first).toMatchObject({ at: 'house', x: v.bed.x + 1.5 - RALLY_HOUSE_OUT });
     const warn = sim.ctx.transient.notices.find((n) => n.key === 'msg.raidWarning');
     expect(warn?.params?.side).toBe(first.side > 0 ? 'east' : 'west');
     // The test house's only door faces east: have them come from there, so the guard can get out to meet them.
     d.pending!.side = 1;
     const alarm = raidAlarm(sim.ctx)!;
+    expect(alarm.at).toBe('door');
     sim.advance(30);
     expect(home.task.kind).toBe('shelter');
     expect(Math.abs(home.x - (v.bed.x + 1.5))).toBeLessThan(1.2);
@@ -691,6 +694,38 @@ describe('events', () => {
     delete d.pending;
     sim.advance(3);
     expect(home.task.kind).not.toBe('shelter');
+  });
+
+  it('guards hold the outermost door on the raid side; a house with no door that way is gone round', () => {
+    const v = town(2);
+    const { sim, x, gy } = v;
+    const d = director(sim.ctx);
+    d.next = sim.ctx.now + DAY;
+    d.pending = { kind: 'raid', at: sim.ctx.now + 80, side: 1, warned: true };
+    const inner = raidAlarm(sim.ctx)!;
+    expect(inner).toMatchObject({ at: 'door', door: v.door.id });
+    // A second house further east: its door is now the village's east entrance.
+    const far = buildHouse(sim, v.p.id, x + 16, gy);
+    // It has a door on each side, so the way east runs through it.
+    for (let y = gy - 2; y <= gy; y++) sim.world.tiles.setFg(x + 16, y, 0, 0);
+    const west = far.put('wood_door', x + 16);
+    refreshHouse(sim.ctx, far.bed.id);
+    expect(settlement(sim.ctx).houses[far.bed.id]?.doors).toEqual([far.door.id, west.id].sort());
+    sim.advance(2.5); // past the cached answer
+    const outer = raidAlarm(sim.ctx)!;
+    expect(outer).toMatchObject({ at: 'door', door: far.door.id, x: far.door.x + 0.5 + RALLY_DOOR_OUT, y: far.door.y + 1 });
+    // From the west neither door leads out: they hold the ground beyond the westmost house.
+    d.pending.side = -1;
+    sim.advance(2.5);
+    expect(raidAlarm(sim.ctx)).toMatchObject({ at: 'house', x: v.bed.x + 1.5 - RALLY_HOUSE_OUT, side: -1 });
+    // The guard goes and stands there.
+    const guard = v.list[1]!;
+    guard.job = 'guard';
+    d.pending.side = 1;
+    sim.advance(2.5);
+    for (let i = 0; i < 60 && Math.abs(guard.x - outer.x) > 5; i++) sim.advance(0.5);
+    expect(guard.task.kind).toBe('guard');
+    expect(Math.abs(guard.x - outer.x)).toBeLessThan(5);
   });
 
   it('a raid is announced, attacks at nightfall and is fought off', () => {

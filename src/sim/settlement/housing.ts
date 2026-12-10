@@ -28,6 +28,8 @@ export interface HouseReport {
   area: number;
   comfort: number;
   door?: string;
+  /** Every door on the room's edge. */
+  doors: string[];
   light?: string;
   furniture: string[];
   beds: string[];
@@ -47,7 +49,7 @@ function comfortOf(def: ObjectDef): number {
 export function checkHouse(ctx: SimContext, bed: ObjectState): HouseReport {
   const w = ctx.world;
   const bedDef = ctx.content.maps.objects.get(bed.def);
-  const report: HouseReport = { ok: false, area: 0, comfort: 0, furniture: [], beds: [] };
+  const report: HouseReport = { ok: false, area: 0, comfort: 0, furniture: [], beds: [], doors: [] };
   if (!bedDef || !fnOf(bedDef, 'bed')) return { ...report, reason: 'no_bed' };
   const isDoor = (o: ObjectState | undefined): boolean => {
     const d = o ? ctx.content.maps.objects.get(o.def) : undefined;
@@ -74,6 +76,7 @@ export function checkHouse(ctx: SimContext, bed: ObjectState): HouseReport {
   const inside: Array<[number, number]> = [];
   let missing: { x: number; y: number } | undefined;
   let door: string | undefined;
+  const doors: string[] = [];
   while (queue.length) {
     const [x, y] = queue.pop()!;
     inside.push([x, y]);
@@ -83,9 +86,10 @@ export function checkHouse(ctx: SimContext, bed: ObjectState): HouseReport {
       const k = w.key(nx, ny);
       if (seen.has(k)) continue;
       if (boundary(nx, ny)) {
-        if (!door) {
-          const o = w.objectAt(nx, ny);
-          if (isDoor(o)) door = o!.id;
+        const o = w.objectAt(nx, ny);
+        if (isDoor(o)) {
+          door ??= o!.id;
+          if (!doors.includes(o!.id)) doors.push(o!.id);
         }
         continue;
       }
@@ -95,6 +99,7 @@ export function checkHouse(ctx: SimContext, bed: ObjectState): HouseReport {
   }
   report.area = inside.length;
   report.door = door;
+  report.doors = doors.sort();
   // Objects standing in the room.
   const objs = new Map<string, ObjectState>();
   for (const [x, y] of inside) {
@@ -137,7 +142,7 @@ export function refreshHouse(ctx: SimContext, bedId: string): HouseState | null 
   }
   const r = checkHouse(ctx, bed);
   const prev = s.houses[bedId];
-  const h: HouseState = { bed: bedId, ok: r.ok, area: r.area, comfort: r.comfort, checkedAt: ctx.now, ...(r.reason ? { reason: r.reason } : {}), ...(r.at ? { at: r.at } : {}), ...(prev?.owner ? { owner: prev.owner } : {}) };
+  const h: HouseState = { bed: bedId, ok: r.ok, area: r.area, comfort: r.comfort, checkedAt: ctx.now, ...(r.reason ? { reason: r.reason } : {}), ...(r.at ? { at: r.at } : {}), ...(r.doors.length ? { doors: r.doors } : {}), ...(prev?.owner ? { owner: prev.owner } : {}) };
   s.houses[bedId] = h;
   return h;
 }

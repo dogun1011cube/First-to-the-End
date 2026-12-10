@@ -108,6 +108,8 @@ export interface HouseState {
   at?: { x: number; y: number };
   area: number;
   comfort: number;
+  /** The doors on the house's edge (its ways in and out). */
+  doors?: string[];
   owner?: string;
   checkedAt: number;
 }

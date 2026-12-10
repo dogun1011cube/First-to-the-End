@@ -26,6 +26,7 @@ import type { GoalReward } from '../../../sim/content/types';
 import { heldTool, toolUsesOf, villageStock, type ToolUse } from '../../../sim/settlement/stores';
 import { planList } from '../../../sim/settlement/construction';
 import { TALK_RANGE } from '../../../sim/settlement/commands';
+import { raidAlarm } from '../../../sim/settlement/director';
 import { wrapDx } from '../../../sim/world/constants';
 
 const MOOD_COLOR: Record<string, string> = { happy: '#6ad04a', content: '#a0d050', okay: '#e0c040', unhappy: '#e08040', miserable: '#e04040' };
@@ -386,8 +387,10 @@ export class VillagePanel extends Panel {
       const people = Object.values(s.npcs).filter((n) => n.role === 'settler' && !n.leaving);
       const guards = people.filter((n) => n.task.kind === 'guard').length;
       const hiding = people.filter((n) => n.task.kind === 'shelter' || n.task.kind === 'go_home' || n.task.kind === 'sleep' && !!n.task.target).length;
-      const side = d.raid?.side ?? d.pending?.side ?? 1;
-      lines.push(h('div.dim', null, t('village.raidDefense', { side: t(side > 0 ? 'side.east' : 'side.west'), g: guards, s: hiding })));
+      const alarm = raidAlarm(ctx);
+      const side = alarm?.side ?? d.raid?.side ?? d.pending?.side ?? 1;
+      const where = t(`village.rally.${alarm?.at ?? 'centre'}`, { side: t(side > 0 ? 'side.east' : 'side.west') });
+      lines.push(h('div.dim', null, t('village.raidDefenseAt', { where, g: guards, s: hiding })));
     }
     if (d?.festival && d.festival.until > ctx.now) lines.push(h('div.good-note', null, `♪ ${t('village.festivalOn', { s: Math.ceil(d.festival.until - ctx.now) })}`));
     const v = Object.values(s.npcs).find((n) => n.role === 'visitor' && !n.leaving);

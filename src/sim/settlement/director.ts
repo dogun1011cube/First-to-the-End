@@ -6,8 +6,8 @@
  * An event is chosen into `pending` with a time of day, announced where that makes sense (raids
  * 90 s ahead), fired at that time if its conditions still hold, then run here until it ends.
  */
-import { notify, type SimContext } from '../context';
-import { DAY } from '../state';
+import { cache, notify, type SimContext } from '../context';
+import { DAY, type ObjectState } from '../state';
 import type { SpeciesArchetypeDef } from '../content/types';
 import { tr } from '../../core/text';
 import { Transaction } from '../actor/inventory';
@@ -195,19 +195,71 @@ function aimAt(ctx: SimContext, id: string, x: number): void {
   }
 }
 
-/** How far out on the raid side guards gather. */
+/** How far out on the raid side guards gather when the village has no houses to go by. */
 export const RALLY_OUT = 12;
+/** Guards stand this far outside the outermost door, or the outermost house, on the raid side. */
+export const RALLY_DOOR_OUT = 2.5;
+export const RALLY_HOUSE_OUT = 5;
+/** Houses further than this from the village centre are not part of its edge. */
+export const VILLAGE_EDGE_R = 64;
+
+export interface RaidAlarm {
+  x: number;
+  y: number;
+  side: number;
+  /** What the guards hold: the outermost door on that side, the outermost house, or a spot out from the centre. */
+  at: 'door' | 'house' | 'centre';
+  door?: string;
+}
 
 /**
- * The village is on alert (a raid announced or under way): where guards should gather (on the
- * side the raiders come from) — or null when all is calm.
+ * The village is on alert (a raid announced or under way): where guards should gather — just
+ * outside the outermost house door on the side the raiders come from (the village's entrance
+ * there), else beyond the outermost house on that side, else a fixed way out from the centre —
+ * or null when all is calm.
  */
-export function raidAlarm(ctx: SimContext): { x: number; y: number; side: number } | null {
+export function raidAlarm(ctx: SimContext): RaidAlarm | null {
   const d = settlement(ctx).director;
   const side = d?.raid?.side ?? (d?.pending?.kind === 'raid' && d.pending.warned ? d.pending.side : undefined);
   if (!side) return null;
   const centre = villageCentre(ctx);
-  return centre ? { x: ctx.world.wrap(centre.x + side * RALLY_OUT), y: centre.y, side } : null;
+  if (!centre) return null;
+  const c = cache(ctx, 'raid.rally', () => ({ t: -1e9, side: 0, cx: NaN, alarm: null as RaidAlarm | null }));
+  if (ctx.now - c.t < 2 && c.side === side && c.cx === centre.x && c.alarm) return c.alarm;
+  c.alarm = rallyPoint(ctx, centre, side);
+  c.t = ctx.now;
+  c.side = side;
+  c.cx = centre.x;
+  return c.alarm;
+}
+
+function rallyPoint(ctx: SimContext, centre: { x: number; y: number }, side: number): RaidAlarm {
+  const W = ctx.world.width;
+  let door: { o: ObjectState; out: number } | null = null;
+  let house: { x: number; y: number; out: number } | null = null;
+  const houses = settlement(ctx).houses;
+  for (const id of Object.keys(houses).sort()) {
+    const h = houses[id]!;
+    const bed = ctx.state.objects[h.bed];
+    if (!bed) continue;
+    const bx = bed.x + 1.5;
+    if (Math.abs(wrapDx(centre.x, bx, W)) > VILLAGE_EDGE_R) continue;
+    const bout = side * wrapDx(centre.x, bx, W);
+    if (!house || bout > house.out) house = { x: bx, y: bed.y + 1, out: bout };
+    for (const did of h.doors ?? []) {
+      const o = ctx.state.objects[did];
+      if (!o) continue;
+      // A door on the raid side of its own house is a way out toward the raiders.
+      if (side * wrapDx(bx, o.x + 0.5, W) <= 0) continue;
+      const out = side * wrapDx(centre.x, o.x + 0.5, W);
+      if (!door || out > door.out) door = { o, out };
+    }
+  }
+  if (door && (!house || door.out >= house.out - 1)) {
+    return { x: ctx.world.wrap(door.o.x + 0.5 + side * RALLY_DOOR_OUT), y: door.o.y + 1, side, at: 'door', door: door.o.id };
+  }
+  if (house && house.out > -RALLY_OUT) return { x: ctx.world.wrap(house.x + side * RALLY_HOUSE_OUT), y: house.y, side, at: 'house' };
+  return { x: ctx.world.wrap(centre.x + side * RALLY_OUT), y: centre.y, side, at: 'centre' };
 }
 
 export function raidKilled(ctx: SimContext, creatureId: string): void {
