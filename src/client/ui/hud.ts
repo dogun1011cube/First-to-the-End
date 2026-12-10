@@ -268,6 +268,7 @@ export class Hud {
         t('diag.fps', { n: Math.round(d.fps) }),
         t('diag.sim', { ms: fmt(d.simMs, 2) }),
         t('diag.chunks', { n: d.loadedChunks, g: d.generated }),
+        t(`diag.worldgen.${d.genState}`, { w: d.genWorker, m: d.generated - d.genWorker, q: d.genQueue, p: d.genWaiting, ms: fmt(d.genMs, 2) }),
         `${t('diag.render', { n: d.chunkViews, r: d.redraws, ms: fmt(d.chunkMs, 2) })}`,
         t('diag.light', { ms: fmt(d.lightMs, 2) }),
         t('diag.entities', { c: d.creatures, d: d.drops, o: d.objects }),

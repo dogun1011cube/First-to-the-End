@@ -79,6 +79,10 @@ export function debugTools(scene: WorldScene): DebugTools {
       const m = motionOf(c, p);
       m.vx = 0;
       m.vy = 0;
+      // A teleport is not a fall: restart fall-damage tracking and interpolation at the destination.
+      m.fallStart = ty;
+      m.px = wx;
+      m.py = ty;
       return true;
     },
     gotoStructure(kind) {

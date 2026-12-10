@@ -28,6 +28,7 @@ import { HOTBAR } from '../../sim/state';
 import { noticeText } from '../ui/format';
 import type { SimContext } from '../../sim/context';
 import type { PlayerState } from '../../sim/state';
+import { WorldgenStreamer } from './worldgen';
 
 const near = (x: number, ref: number, width: number) => x + width * Math.round((ref - x) / width);
 
@@ -39,6 +40,13 @@ export interface Diagnostics {
   redraws: number;
   loadedChunks: number;
   generated: number;
+  /** Of `generated`, chunks whose generation ran in the worldgen worker. */
+  genWorker: number;
+  /** Worker requests outstanding, pregenerated chunks waiting, mean worker ms per chunk. */
+  genQueue: number;
+  genWaiting: number;
+  genMs: number;
+  genState: string;
   lightMs: number;
   creatures: number;
   drops: number;
@@ -64,6 +72,7 @@ export class WorldScene extends Phaser.Scene {
   private sky: SkyRenderer | null = null;
   private entities: EntityRenderer | null = null;
   effects: Effects | null = null;
+  private worldgen: WorldgenStreamer | null = null;
   private unsub: Array<() => void> = [];
   /** Camera center in tiles (x unwrapped: continuous across the world seam). */
   camX = 0;
@@ -78,7 +87,7 @@ export class WorldScene extends Phaser.Scene {
   debug = false;
   /** Cause of the local player's last death (from the death notice), for the death screen. */
   lastDeathCause = '';
-  diag: Diagnostics = { fps: 0, simMs: 0, chunkViews: 0, chunkMs: 0, redraws: 0, loadedChunks: 0, generated: 0, lightMs: 0, creatures: 0, drops: 0, objects: 0, x: 0, y: 0, biome: '' };
+  diag: Diagnostics = { fps: 0, simMs: 0, chunkViews: 0, chunkMs: 0, redraws: 0, loadedChunks: 0, generated: 0, genWorker: 0, genQueue: 0, genWaiting: 0, genMs: 0, genState: 'off', lightMs: 0, creatures: 0, drops: 0, objects: 0, x: 0, y: 0, biome: '' };
 
   /** Set by the UI: true while a panel blocks world input (inventory, menus...). */
   uiBlocking: () => boolean = () => false;
@@ -165,6 +174,7 @@ export class WorldScene extends Phaser.Scene {
     this.sky = new SkyRenderer(this, this.L.bg, hashString(sim.state.meta.seed));
     this.entities = new EntityRenderer(this, { objects: this.L.objects, actors: this.L.actors, overlay: this.L.overlay }, this.art);
     this.effects = new Effects(this, this.L.worldFx, this.L.screen);
+    this.worldgen = new WorldgenStreamer(sim.world, sim.state.world);
     this.applySettings();
     this.subscribe(s);
     const p = s.player;
@@ -184,7 +194,8 @@ export class WorldScene extends Phaser.Scene {
     this.sky?.destroy();
     this.entities?.destroy();
     this.effects?.destroy();
-    this.chunks = this.light = this.sky = this.entities = this.effects = null;
+    this.worldgen?.destroy();
+    this.chunks = this.light = this.sky = this.entities = this.effects = this.worldgen = null;
     this.session = null;
   }
 
@@ -400,7 +411,12 @@ export class WorldScene extends Phaser.Scene {
     const cx = Math.round((this.camX * TS + shx) * zoom) / zoom, cy = Math.round((this.camY * TS + shy) * zoom) / zoom;
     this.worldCam.centerOn(cx, cy);
     const view = { x0: this.camX - vw / 2, y0: this.camY - vh / 2, x1: this.camX + vw / 2, y1: this.camY + vh / 2 };
-    this.chunks.update(view.x0, view.y0, view.x1, view.y1, 6);
+    this.worldgen?.update(view, dt);
+    // After a jump the worker fills the new view first: keep terrain hidden, then fade it in.
+    const hold = this.worldgen?.holding(view) ?? false;
+    if (hold) this.worldCam.setAlpha(0);
+    else if (this.worldCam.alpha < 1) this.worldCam.setAlpha(Math.min(1, this.worldCam.alpha + dt / 0.2));
+    if (!hold) this.chunks.update(view.x0, view.y0, view.x1, view.y1, 6);
 
     // Environment.
     const time = sim.state.meta.time;
@@ -416,7 +432,7 @@ export class WorldScene extends Phaser.Scene {
 
     // Light at ~20 Hz (sources + sun), over the view plus a margin so light enters from offscreen.
     this.lightTimer -= dt;
-    if (this.lightTimer <= 0) {
+    if (this.lightTimer <= 0 && !hold) {
       this.lightTimer = 0.05;
       const m = 14;
       const lx0 = Math.floor(view.x0) - m, ly0 = Math.max(0, Math.floor(view.y0) - m);
@@ -553,6 +569,11 @@ export class WorldScene extends Phaser.Scene {
     for (const _ of ctx.world.tiles.loadedChunks()) n++;
     d.loadedChunks = n;
     d.generated = ctx.world.tiles.generatedCount;
+    d.genWorker = ctx.world.tiles.pregenUsed;
+    d.genWaiting = ctx.world.tiles.pregenCount;
+    d.genQueue = this.worldgen?.inFlight ?? 0;
+    d.genMs = this.worldgen?.workerMs ?? 0;
+    d.genState = this.worldgen?.state ?? 'off';
     d.lightMs = this.light!.lastMs;
     d.creatures = Object.keys(ctx.state.creatures).length;
     d.drops = Object.keys(ctx.state.drops).length;

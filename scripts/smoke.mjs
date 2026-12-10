@@ -5,7 +5,8 @@
  * craft a workbench and place it, open every panel, fight a creature, trade at the trader camp
  * (sell logs, buy a torch), smelt iron in a generator-powered electric furnace,
  * carry the ingots away with a filtered inserter and a belt, save and quit to the title,
- * continue, check the world came back, and look at the night. Fails on any step error or uncaught
+ * continue, check the world came back, and look at the night. Also checks that terrain chunks come
+ * from the worldgen Web Worker. Fails on any step error or uncaught
  * console error. Screenshots go to SMOKE_OUT (default smoke-output/); SMOKE_DPR sets their scale.
  */
 import { createRequire } from 'node:module';
@@ -86,8 +87,12 @@ try {
 
   await step('world renders and simulates', async () => {
     await page.waitForTimeout(2000);
-    const info = await page.evaluate(() => { const sc = window.__ftte.scene; return { chunks: sc.chunks.count, tick: sc.session.sim.state.meta.tick, seed: sc.session.sim.state.meta.seed }; });
+    const info = await page.evaluate(() => {
+      const sc = window.__ftte.scene; const t = sc.session.sim.world.tiles;
+      return { chunks: sc.chunks.count, tick: sc.session.sim.state.meta.tick, seed: sc.session.sim.state.meta.seed, worldgen: sc.worldgen?.state, worker: t.pregenUsed, generated: t.generatedCount };
+    });
     console.log('  ', JSON.stringify(info));
+    if (info.worldgen !== 'ready' || info.worker === 0) throw new Error(`worldgen worker not in use (${info.worldgen}, ${info.worker} of ${info.generated} chunks)`);
     if (info.seed !== 'smoke-seed-1') throw new Error('world seed from the form was not used');
     if (info.chunks < 4) throw new Error('terrain chunks did not load');
     if (info.tick < 30) throw new Error('simulation is not advancing');
@@ -110,8 +115,17 @@ try {
   await step('mining with the pickaxe', async () => {
     await selectItem('stone_pickaxe');
     const before = total(await items());
-    const p = await player();
-    const pos = await tileScreen(Math.floor(p.x), Math.floor(p.y)); // the tile under the feet
+    // The walk step ends with jumps: wait until the player has landed, then mine the tile that holds
+    // them up (on a ledge edge that is not always the one straight below the centre).
+    const ground = () => page.evaluate(() => {
+      const s = window.__ftte.scene.session; const p = s.player.location; const y = Math.floor(p.y);
+      for (const dx of [0, -0.5, 0.5]) { const x = Math.floor(p.x + dx); if (s.sim.world.solidAt(x, y)) return { x, y }; }
+      return null;
+    });
+    let g = await ground();
+    for (let i = 0; i < 25 && !g; i++) { await page.waitForTimeout(200); g = await ground(); }
+    if (!g) throw new Error('player is not standing on ground');
+    const pos = await tileScreen(g.x, g.y); // the tile under the feet
     await page.mouse.move(pos.x, pos.y);
     await page.mouse.down();
     await page.waitForTimeout(3000);

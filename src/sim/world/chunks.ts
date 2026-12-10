@@ -38,6 +38,22 @@ export interface ChunkSource {
   generate(chunk: Chunk): WorldgenObject[];
 }
 
+/**
+ * A chunk generated somewhere else (the client's worldgen Web Worker) and handed to the TileWorld
+ * before anything asked for it. Generation is a pure function of seed and coordinates, so using
+ * it is identical to generating on access; it only moves the cost off the main thread.
+ */
+export interface PregenChunk {
+  cx: number;
+  cy: number;
+  fg: Uint16Array;
+  bg: Uint16Array;
+  liq: Uint8Array;
+  liqType: Uint8Array;
+  meta: Uint8Array;
+  objects: WorldgenObject[];
+}
+
 export type ChangeLayer = 'fg' | 'bg' | 'liq';
 export type ChangeHook = (x: number, y: number, layer: ChangeLayer) => void;
 
@@ -58,8 +74,13 @@ export class TileWorld {
   /** Called once per chunk the first time it is generated (not when loaded from a save). */
   onGenerated: ((chunk: Chunk, objects: WorldgenObject[]) => void) | null = null;
   readonly bedrock: number;
-  /** Count of chunk generations (diagnostics/profiling). */
+  /** Count of chunk generations (diagnostics/profiling), including chunks taken from `offer`. */
   generatedCount = 0;
+  /** Of those, chunks whose generation ran elsewhere (pregenerated data was offered). */
+  pregenUsed = 0;
+  /** Most pregenerated chunks held at once (oldest offers are dropped first). */
+  maxPregen = 384;
+  private readonly pregen = new Map<number, PregenChunk>();
   clock = 0;
 
   constructor(width: number, readonly reg: TileRegistry, private readonly source: ChunkSource) {
@@ -81,6 +102,7 @@ export class TileWorld {
       this.saved.set(cy * this.chunksX + cx, v);
     }
     this.chunks.clear();
+    this.pregen.clear();
     return remap.lost;
   }
 
@@ -90,6 +112,37 @@ export class TileWorld {
 
   hasChunk(cx: number, cy: number): boolean {
     return this.chunks.has(this.key(((cx % this.chunksX) + this.chunksX) % this.chunksX, cy));
+  }
+
+  /** Would touching (cx, cy) run the generator? (not loaded, no saved delta, nothing offered). cx wraps. */
+  needsGeneration(cx: number, cy: number): boolean {
+    if (cy < 0 || cy >= CHUNK_ROWS) return false;
+    const k = this.key(((cx % this.chunksX) + this.chunksX) % this.chunksX, cy);
+    return !this.chunks.has(k) && !this.saved.has(k) && !this.pregen.has(k);
+  }
+
+  /** Pregenerated chunks waiting to be used. */
+  get pregenCount(): number {
+    return this.pregen.size;
+  }
+
+  /**
+   * Hand over a chunk generated off-thread. Used on first access instead of running the generator.
+   * Refused (false) when the chunk is already loaded or has a saved delta, or the data is malformed.
+   */
+  offer(p: PregenChunk): boolean {
+    const { cx, cy } = p;
+    if (!Number.isInteger(cx) || !Number.isInteger(cy) || cy < 0 || cy >= CHUNK_ROWS || cx < 0 || cx >= this.chunksX) return false;
+    if (p.fg.length !== CHUNK_AREA || p.bg.length !== CHUNK_AREA || p.liq.length !== CHUNK_AREA || p.liqType.length !== CHUNK_AREA || p.meta.length !== CHUNK_AREA) return false;
+    const k = this.key(cx, cy);
+    if (this.chunks.has(k) || this.saved.has(k)) return false;
+    this.pregen.delete(k);
+    this.pregen.set(k, p);
+    while (this.pregen.size > this.maxPregen) {
+      const oldest = this.pregen.keys().next().value as number;
+      this.pregen.delete(oldest);
+    }
+    return true;
   }
 
   /** Get (load or generate) a chunk. cx wraps; cy must be in range. */
@@ -124,7 +177,20 @@ export class TileWorld {
       }
     }
     this.chunks.set(k, c);
-    const objects = this.source.generate(c);
+    let objects: WorldgenObject[];
+    const pre = this.pregen.get(k);
+    if (pre) {
+      this.pregen.delete(k);
+      c.fg.set(pre.fg);
+      c.bg.set(pre.bg);
+      c.liq.set(pre.liq);
+      c.liqType.set(pre.liqType);
+      c.meta.set(pre.meta);
+      objects = pre.objects;
+      this.pregenUsed++;
+    } else {
+      objects = this.source.generate(c);
+    }
     this.generatedCount++;
     if (this.onGenerated) this.onGenerated(c, objects);
     return c;
