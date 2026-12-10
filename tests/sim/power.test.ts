@@ -12,6 +12,7 @@ import { DAY } from '../../src/sim/state';
 import { Transaction, countItem, getInventory } from '../../src/sim/actor/inventory';
 import { placeObject, removeObject } from '../../src/sim/world/objects';
 import { networkOf, powerLinks } from '../../src/sim/industry/power';
+import { POWER_HISTORY, factoryStats, recentProduction } from '../../src/sim/industry/stats';
 import { primaryFaction } from '../../src/sim/research/research';
 import { META_PLACED } from '../../src/sim/world/constants';
 import { Simulation as Sim } from '../../src/sim/sim';
@@ -190,5 +191,38 @@ describe('power and machines', () => {
     sim2.advance(recipe.time * 2 + 2);
     const chest2 = sim2.state.objects[chest.id]!;
     expect(countItem(getInventory(sim2.ctx, chest2.inventoryId!), 'plank')).toBeGreaterThan(planks);
+  });
+  it('the factory record samples supply and demand each second and counts what machines make', () => {
+    const { sim, p, put, fill, has } = setup();
+    grant(sim, p, 'iron_working');
+    const gen = put('burner_generator', 0);
+    const furnace = put('electric_furnace', 2);
+    const chest = put('chest', 4);
+    fill(gen, { coal: 3 });
+    fill(chest, { iron_ore: 6, coal: 3 });
+    expect(sim.command(p.id, { type: 'setRecipe', objectId: furnace.id, recipe: 'iron_ingot' }).ok).toBe(true);
+    const start = factoryStats(sim.ctx).samples.length;
+    sim.advance(20);
+    const st = factoryStats(sim.ctx);
+    // One sample per second (medium tier), newest last.
+    expect(st.samples.length - start).toBeGreaterThanOrEqual(19);
+    expect(st.samples.length - start).toBeLessThanOrEqual(21);
+    const last = st.samples[st.samples.length - 1]!;
+    const net = networkOf(sim.ctx, furnace.id)!;
+    expect(last.demand).toBe(net.demand);
+    expect(last.capacity).toBe(net.capacity);
+    expect(last.served).toBeCloseTo(net.demand * net.satisfaction, 5);
+    // Ingots made by the machine are counted; hand crafting is not.
+    const made = has(chest, 'iron_ingot');
+    expect(made).toBeGreaterThan(0);
+    expect(st.totals.iron_ingot).toBe(made);
+    const prod = recentProduction(sim.ctx);
+    expect(prod[0]!.item).toBe('iron_ingot');
+    expect(prod[0]!.count).toBe(made);
+    // The record keeps five minutes and drops older samples.
+    sim.advance(POWER_HISTORY + 30);
+    expect(factoryStats(sim.ctx).samples.length).toBe(POWER_HISTORY);
+    // It is a transient cache: not part of the save.
+    expect(JSON.stringify(sim.state)).not.toContain('factoryStats');
   });
 });

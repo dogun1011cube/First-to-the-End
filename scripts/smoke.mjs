@@ -7,7 +7,7 @@
  * carry the ingots away with a filtered inserter and a belt, build a house that a settler moves
  * into (see their goal, talk to them, open the village panel with a traveller and a fever on, change a work
  * priority, buy from the walking merchant), pump water into a tank and let it out of an outlet, sort
- * stone off a belt into a chest and lift coal up a ramp belt, toggle plan mode, save and quit to the title,
+ * stone off a belt into a chest and lift coal up a ramp belt, read the factory panel's charts, toggle plan mode, save and quit to the title,
  * continue, check the world came back, and look at the night. Also checks that terrain chunks come
  * from the worldgen Web Worker. Fails on any step error or uncaught
  * console error. Screenshots go to SMOKE_OUT (default smoke-output/); SMOKE_DPR sets their scale.
@@ -189,7 +189,7 @@ try {
   });
 
   await step('every panel opens and closes', async () => {
-    for (const [key, panel] of [['KeyE', 'inventory'], ['KeyC', 'crafting'], ['KeyK', 'character'], ['KeyT', 'research'], ['KeyM', 'map']]) {
+    for (const [key, panel] of [['KeyE', 'inventory'], ['KeyC', 'crafting'], ['KeyK', 'character'], ['KeyT', 'research'], ['KeyM', 'map'], ['KeyF', 'factory']]) {
       await page.keyboard.press(key);
       await page.waitForSelector(`.panel-${panel}.open`, { timeout: 3000 });
       await page.waitForTimeout(panel === 'map' ? 1200 : 250);
@@ -434,6 +434,27 @@ try {
     console.log(`   sorted ${got.stoneBelow} stone below, ${got.logEnd} logs on; ramp lifted ${got.coalTop} coal`);
     if (got.stoneBelow !== 2 || got.logBelow !== 0 || got.logEnd !== 2) throw new Error(`sorter result ${JSON.stringify(got)}`);
     if (got.coalTop !== 3) throw new Error(`ramp delivered ${got.coalTop}/3`);
+  });
+
+  await step('the factory panel charts power and lists the grids', async () => {
+    await page.keyboard.press('KeyF');
+    await page.waitForSelector('.panel-factory.open .chart-svg path', { timeout: 5000 });
+    await page.waitForTimeout(1200);
+    const tiles = await page.textContent('.panel-factory .stat-tiles');
+    const nets = await page.locator('.panel-factory .net-row').count();
+    const made = await page.locator('.panel-factory .bar-row').count();
+    console.log(`   ${tiles?.replace(/\s+/g, ' ')} · ${nets} networks · ${made} items made`);
+    if (!/\d+ W/.test(tiles ?? '')) throw new Error(`no power figures: ${tiles}`);
+    if (nets < 2) throw new Error('the grid and pipe networks are not listed');
+    const box = await page.locator('.panel-factory .chart-svg').first().boundingBox();
+    await page.mouse.move(box.x + box.width * 0.97, box.y + box.height * 0.5);
+    await page.waitForSelector('.panel-factory .chart-tip.show', { timeout: 3000 });
+    await shot('08m-factory');
+    await page.locator('.panel-factory').getByRole('button', { name: /표로 보기|Show as table/ }).click();
+    await page.waitForSelector('.panel-factory .data-table tbody tr', { timeout: 3000 });
+    await page.keyboard.press('KeyF');
+    await page.waitForTimeout(200);
+    if (await page.locator('.panel-factory.open').count()) throw new Error('F did not close the factory panel');
   });
 
   await step('a settler moves into a house; talk, village panel and the walking merchant', async () => {

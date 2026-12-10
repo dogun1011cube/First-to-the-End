@@ -18,6 +18,7 @@ import { MapPanel } from './panels/map';
 import { TradePanel } from './panels/trade';
 import { MachinePanel } from './panels/machine';
 import { SettlerPanel, VillagePanel } from './panels/settlement';
+import { FactoryPanel } from './panels/factory';
 import { settingsView, helpView, confirmDialog } from './menus';
 import { h, clear } from './dom';
 import { button } from './widgets';
@@ -29,8 +30,8 @@ import { audio } from '../audio';
 
 const LEFT = ['inventory', 'container', 'machine'];
 const RIGHT = ['crafting'];
-const CENTER = ['character', 'research', 'map', 'market', 'settler', 'village'];
-const PANEL_KEYS: Partial<Record<Action, string>> = { inventory: 'inventory', crafting: 'crafting', character: 'character', research: 'research', map: 'map', village: 'village' };
+const CENTER = ['character', 'research', 'map', 'market', 'settler', 'village', 'factory'];
+const PANEL_KEYS: Partial<Record<Action, string>> = { inventory: 'inventory', crafting: 'crafting', character: 'character', research: 'research', map: 'map', village: 'village', factory: 'factory' };
 
 export interface GameUiCallbacks {
   quit(): Promise<void>;
@@ -57,10 +58,11 @@ export class GameUi implements UiHost {
       machine: new MachinePanel(this),
       settler: new SettlerPanel(this),
       village: new VillagePanel(this),
+      factory: new FactoryPanel(this),
     };
     const dock = h('div.panel-dock', null,
       h('div.dock-left', null, this.panels.inventory!.root, this.panels.container!.root, this.panels.machine!.root),
-      h('div.dock-center', null, this.panels.character!.root, this.panels.research!.root, this.panels.map!.root, this.panels.market!.root, this.panels.settler!.root, this.panels.village!.root),
+      h('div.dock-center', null, this.panels.character!.root, this.panels.research!.root, this.panels.map!.root, this.panels.market!.root, this.panels.settler!.root, this.panels.village!.root, this.panels.factory!.root),
       h('div.dock-right', null, this.panels.crafting!.root),
     );
     this.root = h('div.game-ui', null, this.hud.root, dock);

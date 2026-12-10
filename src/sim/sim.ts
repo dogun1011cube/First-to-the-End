@@ -34,6 +34,7 @@ import { marketsDay, registerMarketListeners } from './economy/market';
 import { registerPowerListeners, updatePower } from './industry/power';
 import { registerFluidListeners, updateFluids } from './industry/fluids';
 import { registerLogisticsListeners, updateBelts, updateInserters } from './industry/logistics';
+import { registerFactoryStats, sampleFactory } from './industry/stats';
 import { settlementModule } from './settlement';
 
 export const FRAME_DT = 1 / 60;
@@ -87,6 +88,7 @@ export class Simulation {
     registerPowerListeners(ctx);
     registerLogisticsListeners(ctx);
     registerFluidListeners(ctx);
+    registerFactoryStats(ctx);
     registerPlayerListeners(ctx);
     this.registerCore();
     for (const m of MODULES) m(this);
@@ -132,6 +134,7 @@ export class Simulation {
     this.system({ id: 'research.passive', tier: 'medium', update: (c, dt) => updatePassiveResearch(c, dt) });
     this.system({ id: 'discovery', tier: 'medium', update: (c) => updateDiscoveries(c) });
     this.system({ id: 'power', tier: 'medium', update: (c, dt) => updatePower(c, dt) });
+    this.system({ id: 'factoryStats', tier: 'medium', dependsOn: ['power'], update: (c) => sampleFactory(c) });
     this.system({ id: 'spoilage', tier: 'slow', update: (c, dt) => updateSpoilage(c, dt) });
     this.system({ id: 'doors.mend', tier: 'slow', update: (c) => { if (c.authority) mendDoors(c); } });
     this.system({ id: 'chunks.unload', tier: 'slow', update: () => this.unloadChunks() });
