@@ -4,13 +4,19 @@
  * good harvest, a sociable soul for friends). Progress is read from real state: counters (meals,
  * harvests, hauling, kills, festivals, gifts) from when the goal was taken up, levels (friends,
  * home comfort, a skill) as they are. Reaching it leaves a good memory, a notice and a line in the
- * chronicle; half a day later they find a new one. Slow tier, authority only.
+ * chronicle, plus the goal's reward (content-driven): skill levels, a warmer opinion of the players,
+ * a keepsake left in the village stores (or by their bed) and days of working faster. Half a day
+ * later they find a new one. Slow tier, authority only.
  */
 import { notify, type SimContext } from '../context';
 import { DAY } from '../state';
 import type { GoalDef, GoalMeasure } from '../content/types';
-import { relationOf, settlement, type NpcState, type SkillId } from './state';
-import { remember, settlers } from './npcs';
+import { anchorOf, relationOf, settlement, type NpcState, type SkillId } from './state';
+import { practise, remember, settlers } from './npcs';
+import { storesOf } from './stores';
+import { Transaction } from '../actor/inventory';
+import { rollLootTable } from '../world/objects';
+import { spawnStacks } from '../world/drops';
 
 const COUNTERS: ReadonlySet<GoalMeasure> = new Set(['meals', 'harvested', 'hauled', 'kills', 'festivals', 'gifts']);
 /** A newcomer settles in before taking up a goal; after reaching one, a pause before the next. */
@@ -84,5 +90,38 @@ export function updateGoals(ctx: SimContext): void {
     n.nextGoalAt = ctx.now + NEXT_GOAL_AFTER;
     notify(ctx, undefined, 'msg.goalDone', data, 'good');
     ctx.events.emit('history.recorded', { kind: 'settler', text: 'hist.goal', data, importance: 0.35 });
+    grantReward(ctx, n, p.def, n.goalsDone.length);
   }
+}
+
+/** Where a goal's keepsake went: the village stores, by their bed, or at their feet. */
+export type GiftPlace = 'stores' | 'home' | 'here';
+
+/** Hand out a reached goal's reward. Returns where a keepsake was left (if the goal has one). */
+export function grantReward(ctx: SimContext, n: NpcState, def: GoalDef, nth: number): GiftPlace | null {
+  const r = def.reward;
+  if (!r) return null;
+  for (const [skill, v] of Object.entries(r.skills ?? {}).sort()) practise(n, skill as SkillId, v);
+  if (r.opinion) for (const pid of Object.keys(ctx.state.players).sort()) n.opinion[pid] = Math.min(100, (n.opinion[pid] ?? 0) + r.opinion);
+  if (r.inspired) n.inspiredUntil = Math.max(n.inspiredUntil ?? 0, ctx.now + r.inspired * DAY);
+  if (!r.gift) return null;
+  const { picks } = rollLootTable(ctx, r.gift, `goalGift:${n.id}:${nth}`);
+  if (!picks.length) return null;
+  let place: GiftPlace | null = null;
+  for (const chest of storesOf(ctx, n)) {
+    const tx = new Transaction(ctx);
+    for (const pk of picks) tx.addItem(chest.inventoryId!, pk.item, pk.count);
+    if (tx.commit().ok) { place = 'stores'; break; }
+  }
+  if (!place) {
+    const bed = n.home ? ctx.state.objects[n.home] : undefined;
+    const at = bed ? anchorOf(ctx, n) : { x: n.x, y: n.y };
+    spawnStacks(ctx, picks.map((pk) => ({ item: pk.item, count: pk.count })), at.x, at.y - 0.5, n.id);
+    place = bed ? 'home' : 'here';
+  }
+  const first = picks[0]!;
+  const count = picks.filter((pk) => pk.item === first.item).reduce((s, pk) => s + pk.count, 0);
+  const kinds = new Set(picks.map((pk) => pk.item)).size;
+  notify(ctx, undefined, `msg.goalGift.${place}${kinds > 1 ? 'More' : ''}`, { nameKo: n.name.ko, nameEn: n.name.en, item: first.item, count, more: kinds - 1 }, 'good');
+  return place;
 }

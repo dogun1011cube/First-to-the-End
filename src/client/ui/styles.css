@@ -400,3 +400,4 @@ details.advanced summary { cursor: pointer; color: var(--dim); }
 .data-table th, .data-table td { padding: 3px 6px; border-bottom: 1px solid #ffffff10; text-align: right; font-variant-numeric: tabular-nums; }
 .data-table th:first-child, .data-table td:first-child { text-align: left; }
 .data-table th { color: var(--dim); font-weight: 600; }
+.goal-reward { font-size: 12px; color: var(--dim); margin-top: 4px; }

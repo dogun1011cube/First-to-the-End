@@ -85,9 +85,16 @@ export function isBrave(ctx: SimContext, n: NpcState): boolean {
   return traitsOf(ctx, n).some((t) => t.brave);
 }
 
-/** Work speed: traits times skill (each skill level +5 %), halved while sick. */
+/** Work speed: traits times skill (each skill level +5 %), +20 % while inspired, halved while sick. */
 export function workSpeed(ctx: SimContext, n: NpcState, skill: SkillId): number {
-  return traitProduct(ctx, n, 'work') * (1 + n.skills[skill] * 0.05) * (isSick(ctx, n) ? 0.5 : 1);
+  return traitProduct(ctx, n, 'work') * (1 + n.skills[skill] * 0.05) * (isInspired(ctx, n) ? INSPIRED_WORK : 1) * (isSick(ctx, n) ? 0.5 : 1);
+}
+
+/** Work pace while inspired (a goal reward). */
+export const INSPIRED_WORK = 1.2;
+
+export function isInspired(ctx: SimContext, n: NpcState): boolean {
+  return (n.inspiredUntil ?? -Infinity) > ctx.now;
 }
 
 // ───────────── sickness ─────────────

@@ -931,6 +931,42 @@ describe('personal goals', () => {
     expect(n.goal!.id).not.toBe('protector');
   });
 
+  it('reaching a goal brings its reward: skills, opinion, inspiration and a gift in the stores', () => {
+    const v = village({ settler: true });
+    const { ctx } = v.sim;
+    const n = v.n!;
+    // Protector: combat +1 and a guard's gift. With a chest by the house the gift goes into it.
+    const chest = v.put('chest', v.x + 8);
+    const combat = n.skills.combat;
+    n.goal = { id: 'protector', base: n.stats.kills, since: ctx.now };
+    n.stats.kills += 3;
+    updateGoals(ctx);
+    expect(n.skills.combat).toBeCloseTo(Math.min(10, combat + 1), 5);
+    const inv = getInventory(ctx, chest.inventoryId!);
+    expect(countItem(inv, 'bandage')).toBeGreaterThanOrEqual(2); // the table's guaranteed part
+    const gift = ctx.transient.notices.find((x) => x.key.startsWith('msg.goalGift.stores'));
+    expect(gift?.params).toMatchObject({ item: 'bandage' });
+    // Feel appreciated: players are liked more; no chest room left → the gift is left by the bed.
+    removeObject(ctx, chest, 'test', { drop: false });
+    const before = n.opinion[v.p.id] ?? 0;
+    n.goal = { id: 'be_appreciated', base: n.stats.gifts ?? 0, since: ctx.now };
+    n.stats.gifts = (n.stats.gifts ?? 0) + 3;
+    const drops = Object.keys(v.sim.state.drops).length;
+    updateGoals(ctx);
+    expect(n.opinion[v.p.id]).toBe(Math.min(100, before + 15));
+    expect(Object.keys(v.sim.state.drops).length).toBeGreaterThan(drops);
+    expect(ctx.transient.notices.some((x) => x.key.startsWith('msg.goalGift.home'))).toBe(true);
+    // Tidy village: inspired for a day — works 20 % faster until it wears off.
+    const pace = workSpeed(ctx, n, 'hauling');
+    n.goal = { id: 'tidy_village', base: n.stats.hauled, since: ctx.now };
+    n.stats.hauled += 60;
+    updateGoals(ctx);
+    expect(workSpeed(ctx, n, 'hauling') / pace).toBeCloseTo(1.2 * (1 + n.skills.hauling * 0.05) / (1 + (n.skills.hauling - 1) * 0.05), 5);
+    expect(n.inspiredUntil).toBe(ctx.now + DAY);
+    n.inspiredUntil = ctx.now - 1;
+    expect(workSpeed(ctx, n, 'hauling')).toBeCloseTo(pace * (1 + n.skills.hauling * 0.05) / (1 + (n.skills.hauling - 1) * 0.05), 5);
+  });
+
   it('goals play out in a running village and survive a save', async () => {
     const v = village({ settler: true });
     const n = v.n!;

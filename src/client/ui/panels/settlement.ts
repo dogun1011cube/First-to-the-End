@@ -22,6 +22,7 @@ import { DAY } from '../../../sim/state';
 import { JOBS, MAX_PRIORITY, npcName, relationOf, WORK_TYPES, workPriority, type NpcState, type SettlementState, type WorkType } from '../../../sim/settlement/state';
 import { moodLabel, moodParts } from '../../../sim/settlement/npcs';
 import { goalProgress } from '../../../sim/settlement/goals';
+import type { GoalReward } from '../../../sim/content/types';
 import { heldTool, toolUsesOf, villageStock, type ToolUse } from '../../../sim/settlement/stores';
 import { planList } from '../../../sim/settlement/construction';
 import { TALK_RANGE } from '../../../sim/settlement/commands';
@@ -31,6 +32,16 @@ const MOOD_COLOR: Record<string, string> = { happy: '#6ad04a', content: '#a0d050
 
 function village(host: UiHost): SettlementState | undefined {
   return host.session.sim.state.ext.settlement as SettlementState | undefined;
+}
+
+/** A goal's reward in words: "농사 숙련 +1 · 선물 · 의욕 1일". */
+function rewardText(r: GoalReward): string {
+  const parts: string[] = [];
+  for (const [k, v] of Object.entries(r.skills ?? {})) parts.push(t('reward.skill', { skill: t(`npcskill.${k}`), n: v }));
+  if (r.opinion) parts.push(t('reward.opinion', { n: r.opinion }));
+  if (r.gift) parts.push(t('reward.gift'));
+  if (r.inspired) parts.push(t('reward.inspired', { n: r.inspired }));
+  return parts.join(' · ');
 }
 
 export class SettlerPanel extends Panel {
@@ -60,6 +71,7 @@ export class SettlerPanel extends Panel {
       house ? `${house.ok}${house.reason ?? ''}${house.comfort}` : '-', p ? n.opinion[p.id] ?? 0 : 0, JSON.stringify(n.stats), JSON.stringify(n.skills), getLang(),
       Object.values(village(this.host)?.npcs ?? {}).map((o) => `${o.id}:${Math.round(n.opinion[o.id] ?? 0)}`).join(','),
       n.role, n.sickUntil !== undefined ? Math.ceil((n.sickUntil - this.session.sim.ctx.now) / (DAY / 24)) : '-', n.departAt ?? '-',
+      n.goal?.id ?? '-', n.inspiredUntil !== undefined ? Math.ceil((n.inspiredUntil - this.session.sim.ctx.now) / (DAY / 24)) : '-',
     ].join('|');
   }
 
@@ -88,6 +100,7 @@ export class SettlerPanel extends Panel {
     this.titleEl.textContent = `${t(visitor ? 'panel.visitor' : 'panel.settler')} — ${npcName(n, lang)}`;
     const label = moodLabel(n.mood);
     const sickHours = n.sickUntil !== undefined && n.sickUntil > ctx.now ? Math.max(1, Math.ceil((n.sickUntil - ctx.now) / (DAY / 24))) : 0;
+    const inspiredHours = n.inspiredUntil !== undefined && n.inspiredUntil > ctx.now ? Math.max(1, Math.ceil((n.inspiredUntil - ctx.now) / (DAY / 24))) : 0;
 
     // ── who ──
     const traits = h('div.chips', null, ...n.traits.map((id) => {
@@ -105,6 +118,7 @@ export class SettlerPanel extends Panel {
       h('div.section-title', null, t('settler.traits')), traits,
       moodBar.root, hpBar.root,
       sickHours ? h('div.warn-note', null, `🤒 ${t('settler.sick', { h: sickHours })}`) : null,
+      inspiredHours ? h('div.good-note', null, `✦ ${t('settler.inspired', { h: inspiredHours })}`) : null,
       !visitor && (n.leaving || n.unhappySince !== undefined) ? h('div.warn-note', null, t('settler.leaving')) : null,
     );
 
@@ -158,7 +172,8 @@ export class SettlerPanel extends Panel {
         work.appendChild(h('div.goal', { 'data-tip': gp.def.desc ? L(gp.def.desc) : '' },
           h('div.goal-name', null, name),
           gp.def.desc ? h('div.dim.goal-desc', null, L(gp.def.desc)) : null,
-          b.root));
+          b.root,
+          gp.def.reward ? h('div.goal-reward', null, t('settler.reward', { list: rewardText(gp.def.reward) })) : null));
       } else work.appendChild(h('div.dim', null, t('settler.noGoal')));
       if (n.goalsDone?.length) work.appendChild(h('div.dim', null, t('settler.goalsDone', { n: n.goalsDone.length })));
     }

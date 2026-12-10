@@ -316,6 +316,8 @@ function crossValidate(db: ContentDB): string[] {
   for (const g of db.maps.goals.values()) {
     for (const t of g.traits ?? []) if (!db.maps.traits.has(t)) e.push(`goal ${g.id}: unknown trait ${t}`);
     if (g.measure === 'skill' && !g.skill) e.push(`goal ${g.id}: measure skill needs a skill`);
+    for (const k of Object.keys(g.reward?.skills ?? {})) if (!['farming', 'hauling', 'building', 'combat'].includes(k)) e.push(`goal ${g.id}: unknown reward skill ${k}`);
+    if (g.reward?.gift && !db.maps.loot.has(g.reward.gift)) e.push(`goal ${g.id}: unknown gift loot table ${g.reward.gift}`);
   }
   const sc = findCycle(db.list('skills'));
   if (sc) e.push(`skill prerequisite cycle: ${sc.join(' -> ')}`);

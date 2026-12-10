@@ -95,6 +95,8 @@ export interface NpcState {
   /** Goals reached (latest last) and when the next may be taken up. */
   goalsDone?: string[];
   nextGoalAt?: number;
+  /** Works 20 % faster until this time (a goal reward). */
+  inspiredUntil?: number;
 }
 
 export interface HouseState {

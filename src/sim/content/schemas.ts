@@ -150,6 +150,10 @@ export const CONTENT_SCHEMAS: Record<ContentKind, Schema> = {
     measure: S.str({ enum: ['friends', 'meals', 'comfort', 'harvested', 'hauled', 'kills', 'festivals', 'skill', 'gifts'] }),
     target: S.num({ min: 1 }), skill: S.opt(S.str({ enum: ['farming', 'hauling', 'combat'] })), mood: S.num({ min: 0, max: 50 }),
     jobs: S.opt(S.arr(S.str({ enum: ['farmer', 'hauler', 'guard', 'idle'] }))), traits: S.opt(S.arr(ID)),
+    reward: S.opt(S.obj({
+      skills: S.opt(S.rec(S.num({ min: 0, max: 10 }))), opinion: S.opt(S.num({ min: 0, max: 100 })),
+      gift: S.opt(ID), inspired: S.opt(S.num({ min: 0, max: 10 })),
+    })),
   }),
   cultures: S.obj({
     id: ID, name: S.text(),

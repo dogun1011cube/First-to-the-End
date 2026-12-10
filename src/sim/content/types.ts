@@ -555,4 +555,17 @@ export interface GoalDef {
   /** Jobs and traits that make this goal three times likelier to be chosen. */
   jobs?: string[];
   traits?: string[];
+  reward?: GoalReward;
+}
+
+/** What reaching a goal brings besides its good memory. */
+export interface GoalReward {
+  /** Skill levels gained (farming, hauling, combat), each capped at 10. */
+  skills?: Record<string, number>;
+  /** Opinion of every player (−100..100) raised by this much. */
+  opinion?: number;
+  /** A keepsake rolled from this loot table, left in the village stores (or at their home) for the players. */
+  gift?: string;
+  /** Days of working 20 % faster. */
+  inspired?: number;
 }
