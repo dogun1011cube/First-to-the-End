@@ -100,6 +100,30 @@ const OBJ: Record<string, ObjPainter> = {
     }
     b.vline(3, H - 9, H - 2, p[0]!); b.vline(W - 4, H - 9, H - 2, p[0]!);
   },
+  storehouse(b, p, f, W, H) {
+    // A plank shed under a pitched roof, double doors that stand open while someone looks inside.
+    const roof = Math.round(H * 0.3);
+    for (let y = 0; y < roof; y++) {
+      const half = Math.round(((y + 1) / roof) * (W / 2));
+      b.hline(W / 2 - half, W / 2 + half - 1, y, y === roof - 1 ? p[0]! : p[1]!);
+      b.set(W / 2 - half, y, p[0]!); b.set(W / 2 + half - 1, y, p[0]!);
+    }
+    b.rect(1, roof, W - 2, H - roof, p[2]!);
+    for (let y = roof + 2; y < H; y += 3) b.hline(1, W - 2, y, mix(p[2]!, p[1]!, 0.5));
+    b.vline(1, roof, H - 1, p[0]!); b.vline(W - 2, roof, H - 1, p[0]!); b.hline(1, W - 2, H - 1, p[0]!);
+    const dw = Math.round(W * 0.42), dx = Math.round((W - dw) / 2), dy = roof + 4;
+    b.hline(dx + 1, dx + dw - 2, roof + 1, p[3]!); // the sign over the door
+    if (f === 1) {
+      b.rect(dx, dy, dw, H - 1 - dy, shade(p[0]!, 0.6));
+      b.rect(dx + 1, H - 5, 4, 4, p[2]!); b.hline(dx + 1, dx + 4, H - 5, p[3]!);
+      b.rect(dx + dw - 5, H - 4, 3, 3, p[1]!); b.set(dx + dw - 4, H - 4, p[3]!);
+    } else {
+      b.rect(dx, dy, dw, H - 1 - dy, p[1]!);
+      b.vline(dx + dw / 2, dy, H - 2, p[0]!);
+      b.hline(dx, dx + dw - 1, dy, p[0]!);
+      b.set(dx + dw / 2 - 2, dy + 4, p[3]!); b.set(dx + dw / 2 + 1, dy + 4, p[3]!);
+    }
+  },
   door(b, p, f, W, H) {
     if (f === 1) {
       b.rect(0, 0, 3, H, p[2]!); b.vline(0, 0, H - 1, p[0]!); b.vline(2, 0, H - 1, p[1]!);
@@ -319,7 +343,7 @@ const OBJ: Record<string, ObjPainter> = {
 const OBJ_FRAMES: Record<string, { n: number; fps: number }> = {
   campfire: { n: 3, fps: 0.12 }, torch: { n: 3, fps: 0.12 }, furnace: { n: 2, fps: 0.25 }, pot: { n: 3, fps: 0.18 },
   machine: { n: 3, fps: 0.35 }, terminal: { n: 2, fps: 0.5 }, lamp: { n: 1, fps: 0 }, bench_tech: { n: 2, fps: 0.5 }, lab: { n: 2, fps: 0.6 },
-  chest: { n: 2, fps: 0 }, door: { n: 2, fps: 0 },
+  chest: { n: 2, fps: 0 }, storehouse: { n: 2, fps: 0 }, door: { n: 2, fps: 0 },
   // Machines animate only while running (see the object renderer); frame 0 is "off".
   generator: { n: 4, fps: 0.15 }, elamp: { n: 2, fps: 0 }, belt: { n: 4, fps: 0.1 }, inserter: { n: 5, fps: 0.16 }, battery: { n: 5, fps: 0 }, efurnace: { n: 4, fps: 0.2 }, autocrafter: { n: 4, fps: 0.25 },
 };

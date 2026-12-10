@@ -5,13 +5,13 @@
  */
 export type Action =
   | 'left' | 'right' | 'up' | 'down' | 'jump' | 'run'
-  | 'inventory' | 'crafting' | 'character' | 'research' | 'map' | 'village' | 'pause' | 'drop' | 'quicksave' | 'zoomIn' | 'zoomOut' | 'debug' | 'respawn' | 'help'
+  | 'inventory' | 'crafting' | 'character' | 'research' | 'map' | 'village' | 'plan' | 'pause' | 'drop' | 'quicksave' | 'zoomIn' | 'zoomOut' | 'debug' | 'respawn' | 'help'
   | 'hot0' | 'hot1' | 'hot2' | 'hot3' | 'hot4' | 'hot5' | 'hot6' | 'hot7' | 'hot8' | 'hot9';
 
 const BINDINGS: Record<string, Action> = {
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
   Space: 'jump', ShiftLeft: 'run', ShiftRight: 'run',
-  KeyE: 'inventory', KeyI: 'inventory', Tab: 'inventory', KeyC: 'crafting', KeyK: 'character', KeyT: 'research', KeyM: 'map', KeyN: 'village', Escape: 'pause', KeyQ: 'drop',
+  KeyE: 'inventory', KeyI: 'inventory', Tab: 'inventory', KeyC: 'crafting', KeyK: 'character', KeyT: 'research', KeyM: 'map', KeyN: 'village', KeyB: 'plan', Escape: 'pause', KeyQ: 'drop',
   F5: 'quicksave', Equal: 'zoomIn', NumpadAdd: 'zoomIn', Minus: 'zoomOut', NumpadSubtract: 'zoomOut', F3: 'debug', KeyR: 'respawn', KeyH: 'help', F1: 'help',
   Digit1: 'hot0', Digit2: 'hot1', Digit3: 'hot2', Digit4: 'hot3', Digit5: 'hot4', Digit6: 'hot5', Digit7: 'hot6', Digit8: 'hot7', Digit9: 'hot8', Digit0: 'hot9',
 };

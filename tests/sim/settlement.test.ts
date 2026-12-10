@@ -14,7 +14,10 @@ import { makeSim, makePlayer, give, itemTotals } from '../helpers';
 import { Simulation } from '../../src/sim/sim';
 import type { ObjectState, PlayerState } from '../../src/sim/state';
 import { DAY } from '../../src/sim/state';
-import { Transaction, countItem, getInventory } from '../../src/sim/actor/inventory';
+import { Transaction, countItem, getInventory, makeStack } from '../../src/sim/actor/inventory';
+import { checkFood, FOOD_PER_DAY, heldTool, isStorehouse, villageStock, wearTool } from '../../src/sim/settlement/stores';
+import { toolFactor } from '../../src/sim/settlement/ai';
+import { planList } from '../../src/sim/settlement/construction';
 import { placeObject, removeObject } from '../../src/sim/world/objects';
 import { spawnDrop } from '../../src/sim/world/drops';
 import { META_PLACED } from '../../src/sim/world/constants';
@@ -940,6 +943,195 @@ describe('personal goals', () => {
     const r = loadGame(bundle.envelope, v.sim.ctx.content);
     expect(r.ok).toBe(true);
     expect(settlement(new Simulation(r.state!, v.sim.ctx.content).ctx).npcs[n.id]!.goal).toEqual(n.goal);
+  });
+});
+
+describe('village stores', () => {
+  it('a storehouse is where settlers eat from and hand things in first', () => {
+    const v = village({ settler: true });
+    const { sim, x } = v;
+    const n = v.n!;
+    n.job = 'hauler';
+    const chest = v.put('chest', x + 4);
+    const store = v.put('storehouse', x + 20);
+    expect(isStorehouse(sim.ctx, store)).toBe(true);
+    expect(isStorehouse(sim.ctx, chest)).toBe(false);
+    expect(new Transaction(sim.ctx).addItem(chest.inventoryId!, 'bread', 2).addItem(store.inventoryId!, 'bread', 2).commit().ok).toBe(true);
+    n.needs.hunger = 25;
+    sim.advance(1);
+    expect(n.task).toMatchObject({ kind: 'eat', target: store.id });
+    for (let i = 0; i < 40 && n.needs.hunger < 50; i++) sim.advance(0.5);
+    expect(countItem(getInventory(sim.ctx, store.inventoryId!), 'bread')).toBe(1);
+    expect(countItem(getInventory(sim.ctx, chest.inventoryId!), 'bread')).toBe(2);
+    // What they gather goes there too.
+    expect(new Transaction(sim.ctx).addItem(n.inventoryId, 'log', 10).commit().ok).toBe(true);
+    let target: string | undefined;
+    for (let i = 0; i < 60 && countItem(getInventory(sim.ctx, store.inventoryId!), 'log') < 10; i++) {
+      sim.advance(0.5);
+      if (n.task.kind === 'deliver') target = n.task.target;
+    }
+    expect(target).toBe(store.id);
+    expect(countItem(getInventory(sim.ctx, store.inventoryId!), 'log')).toBe(10);
+    expect(countItem(getInventory(sim.ctx, chest.inventoryId!), 'log')).toBe(0);
+  });
+
+  it('settlers fetch the best tool for their work, keep it, wear it out and fetch another', () => {
+    const v = village({ settler: true });
+    const { sim, x } = v;
+    const { ctx } = sim;
+    const n = v.n!;
+    n.job = 'farmer';
+    n.traits = [];
+    const store = v.put('storehouse', x + 20);
+    const storeInv = () => getInventory(ctx, store.inventoryId!);
+    expect(new Transaction(ctx).add(store.inventoryId!, makeStack(ctx, 'stone_hoe', 1)).add(store.inventoryId!, makeStack(ctx, 'bronze_hoe', 1))
+      .add(store.inventoryId!, makeStack(ctx, 'iron_sword', 1)).commit().ok).toBe(true);
+    expect(toolFactor(ctx, n, 'farm')).toBe(1);
+    for (let i = 0; i < 60 && !heldTool(ctx, n, 'farm'); i++) sim.advance(0.5);
+    expect(heldTool(ctx, n, 'farm')?.def.id).toBe('bronze_hoe');
+    expect(toolFactor(ctx, n, 'farm')).toBeCloseTo(1.8);
+    expect(countItem(getInventory(ctx, n.inventoryId), 'iron_sword')).toBe(0); // a farmer has no use for it
+    // The tool is never handed in with the rest.
+    expect(new Transaction(ctx).addItem(n.inventoryId, 'log', 10).commit().ok).toBe(true);
+    for (let i = 0; i < 60 && countItem(storeInv(), 'log') < 10; i++) sim.advance(0.5);
+    expect(countItem(storeInv(), 'log')).toBe(10);
+    expect(heldTool(ctx, n, 'farm')?.def.id).toBe('bronze_hoe');
+    // Worn out, it breaks; they go back for the stone one.
+    wearTool(ctx, n, 'farm', 10_000);
+    expect(heldTool(ctx, n, 'farm')).toBeNull();
+    expect(countItem(getInventory(ctx, n.inventoryId), 'bronze_hoe')).toBe(0);
+    expect(ctx.transient.notices.some((no) => no.key === 'msg.settlerToolBroke' && no.params?.item === 'bronze_hoe')).toBe(true);
+    for (let i = 0; i < 80 && !heldTool(ctx, n, 'farm'); i++) sim.advance(0.5);
+    expect(heldTool(ctx, n, 'farm')?.def.id).toBe('stone_hoe');
+    // A new job: the sword is taken and the hoe goes back.
+    n.job = 'guard';
+    for (let i = 0; i < 80 && (!heldTool(ctx, n, 'guard') || countItem(storeInv(), 'stone_hoe') === 0); i++) sim.advance(0.5);
+    expect(heldTool(ctx, n, 'guard')?.def.id).toBe('iron_sword');
+    expect(countItem(storeInv(), 'stone_hoe')).toBe(1);
+    expect(countItem(getInventory(ctx, n.inventoryId), 'stone_hoe')).toBe(0);
+  });
+
+  it('a guard with a weapon hits harder and the weapon wears', () => {
+    const fight = (armed: boolean) => {
+      const v = village({ settler: true });
+      const { sim, gy, x } = v;
+      const n = v.n!;
+      n.job = 'guard';
+      n.traits = [];
+      n.skills.combat = 2;
+      n.x = x - 5.5;
+      n.y = gy + 1;
+      if (armed) expect(new Transaction(sim.ctx).add(n.inventoryId, makeStack(sim.ctx, 'iron_sword', 1)).commit().ok).toBe(true);
+      v.p.location.x = x + 30;
+      const wolf = spawnCreature(sim.ctx, sim.ctx.content.maps.species.get('wolf')!, x - 12, gy + 1, regionIndex(sim.ctx, x - 12));
+      let t = 0;
+      for (; t < 60 && sim.state.creatures[wolf.id]; t += 0.25) sim.advance(0.25);
+      expect(sim.state.creatures[wolf.id]).toBeUndefined();
+      const sword = getInventory(sim.ctx, n.inventoryId).slots.find((s) => s?.item === 'iron_sword');
+      return { t, wear: sword ? 500 - (sword.inst?.durability ?? 500) : 0 };
+    };
+    const bare = fight(false), armed = fight(true);
+    expect(armed.t).toBeLessThan(bare.t);
+    expect(armed.wear).toBeGreaterThan(0);
+  });
+
+  it('the village counts its food and tools, and warns once a day before the food runs out', () => {
+    const v = village({ settler: true });
+    const { sim, x } = v;
+    const { ctx } = sim;
+    const store = v.put('storehouse', x + 20);
+    const warnings = () => ctx.transient.notices.filter((no) => no.key === 'msg.foodLow').length;
+    checkFood(ctx);
+    expect(warnings()).toBe(1);
+    checkFood(ctx);
+    expect(warnings()).toBe(1);
+    expect(new Transaction(ctx).addItem(store.inventoryId!, 'bread', 20).add(store.inventoryId!, makeStack(ctx, 'stone_hoe', 1)).commit().ok).toBe(true);
+    const st = villageStock(ctx);
+    expect(st.storehouses).toBe(1);
+    expect(st.meals).toBe(20);
+    expect(st.days).toBeCloseTo((20 * 30) / FOOD_PER_DAY, 3);
+    expect(st.tools.farm).toEqual({ stored: 1, held: 0 });
+    // A day later, with food for days, no new warning.
+    sim.state.meta.time += DAY;
+    checkFood(ctx);
+    expect(warnings()).toBe(1);
+  });
+});
+
+describe('construction plans', () => {
+  const plan = (v: Village, item: string, x: number, y: number) => processCommand(v.sim.ctx, v.p.id, { type: 'planPlace', item, x: x + 0.5, y: y + 0.5 });
+
+  it('plans are checked like placement, cost nothing, and can be cancelled', () => {
+    const v = village();
+    const { sim, x, gy } = v;
+    const before = JSON.stringify(getInventory(sim.ctx, v.p.inventoryId).slots);
+    expect(plan(v, 'stone', x + 26, gy).ok).toBe(true);
+    expect(plan(v, 'stone', x + 26, gy).error).toBe('occupied'); // already planned
+    expect(plan(v, 'stone', x + 26, gy + 1).error).toBe('occupied'); // the ground is there
+    expect(plan(v, 'plank_wall', x + 26, gy).ok).toBe(true); // a back wall behind the block
+    expect(plan(v, 'conveyor_belt', x + 28, gy).error).toBe('plan_unsupported');
+    expect(plan(v, 'stone', x + 120, gy).error).toBe('too_far');
+    expect(plan(v, 'chair', x + 29, gy).ok).toBe(true);
+    expect(plan(v, 'stone', x + 29, gy - 1).error).toBe('occupied'); // the chair is two tall
+    expect(planList(sim.ctx)).toHaveLength(3);
+    expect(JSON.stringify(getInventory(sim.ctx, v.p.inventoryId).slots)).toBe(before);
+    expect(processCommand(sim.ctx, v.p.id, { type: 'planCancel', x: x + 26.5, y: gy + 0.5 }).ok).toBe(true);
+    expect(planList(sim.ctx).map((p) => p.item).sort()).toEqual(['chair', 'plank_wall']);
+    expect(processCommand(sim.ctx, v.p.id, { type: 'planCancel', x: x + 40.5, y: gy + 0.5 }).error).toBe('no_plan');
+    expect(processCommand(sim.ctx, v.p.id, { type: 'planClear' }).ok).toBe(true);
+    expect(planList(sim.ctx)).toHaveLength(0);
+  });
+
+  it('a builder fetches materials from the storehouse and builds bottom-up with a hammer', () => {
+    const v = village({ settler: true });
+    const { sim, x, gy } = v;
+    const { ctx } = sim;
+    const n = v.n!;
+    n.job = 'builder';
+    n.traits = [];
+    const store = v.put('storehouse', x + 20);
+    expect(new Transaction(ctx).addItem(store.inventoryId!, 'stone', 10).addItem(store.inventoryId!, 'chair', 1)
+      .add(store.inventoryId!, makeStack(ctx, 'hammer', 1)).commit().ok).toBe(true);
+    // Planned top-down on purpose: the top block has nothing to hold on to until the ones below stand.
+    for (const y of [gy - 2, gy - 1, gy]) expect(plan(v, 'stone', x + 26, y).ok).toBe(true);
+    expect(plan(v, 'chair', x + 29, gy).ok).toBe(true);
+    for (let i = 0; i < 400 && planList(ctx).length; i++) sim.advance(0.5);
+    expect(planList(ctx)).toHaveLength(0);
+    const stone = sim.world.reg.tid('stone');
+    for (const y of [gy - 2, gy - 1, gy]) expect(sim.world.tiles.fg(x + 26, y)).toBe(stone);
+    const chair = sim.world.objectAt(x + 29, gy);
+    expect(chair?.def).toBe('chair');
+    expect(chair?.owner).toBe(v.p.social.factions[0] ?? v.p.id);
+    const inv = getInventory(ctx, store.inventoryId!);
+    expect(countItem(inv, 'stone') + countItem(getInventory(ctx, n.inventoryId), 'stone')).toBe(7); // nothing lost
+    expect(countItem(inv, 'chair')).toBe(0);
+    expect(n.stats.built).toBe(4);
+    expect(n.skills.building).toBeGreaterThan(0);
+    const hammer = getInventory(ctx, n.inventoryId).slots.find((s) => s?.item === 'hammer');
+    expect(hammer?.inst?.durability).toBeLessThan(400);
+  });
+
+  it('a plan says why it waits, goes up once it can, and is dropped if built by hand', () => {
+    const v = village({ settler: true });
+    const { sim, x, gy } = v;
+    const { ctx } = sim;
+    const n = v.n!;
+    n.job = 'builder';
+    n.traits = [];
+    const store = v.put('storehouse', x + 20);
+    expect(plan(v, 'plank', x + 26, gy).ok).toBe(true);
+    expect(plan(v, 'stone', x + 30, gy - 4).ok).toBe(true); // floating: nothing to attach to
+    sim.advance(2);
+    const [planks, floating] = [...planList(ctx)].sort((a, b) => a.x - b.x);
+    expect(planks!.blocked).toBe('no_material');
+    expect(floating!.blocked).toBe('no_attachment');
+    expect(new Transaction(ctx).addItem(store.inventoryId!, 'plank', 1).commit().ok).toBe(true);
+    for (let i = 0; i < 200 && planList(ctx).some((p) => p.item === 'plank'); i++) sim.advance(0.5);
+    expect(sim.world.reg.tiles[sim.world.tiles.fg(x + 26, gy)]?.id).toBe('plank_block');
+    // The player puts the floating block up themselves: the plan has nothing left to do.
+    sim.world.tiles.setFg(x + 30, gy - 4, sim.world.reg.tid('stone'), META_PLACED);
+    sim.advance(2);
+    expect(planList(ctx)).toHaveLength(0);
   });
 });
 

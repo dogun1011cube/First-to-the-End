@@ -29,6 +29,7 @@ import { noticeText } from '../ui/format';
 import type { SimContext } from '../../sim/context';
 import type { PlayerState } from '../../sim/state';
 import { WorldgenStreamer } from './worldgen';
+import { planLayerOf } from '../../sim/settlement/construction';
 
 const near = (x: number, ref: number, width: number) => x + width * Math.round((ref - x) / width);
 
@@ -93,6 +94,11 @@ export class WorldScene extends Phaser.Scene {
   uiBlocking: () => boolean = () => false;
   /** Set by the UI: offered every key action first; return true when the UI consumed it. */
   onAction: (a: Action) => boolean = () => false;
+  /** Plan mode (B): placeable items mark construction plans for builders instead of being placed. */
+  planMode = false;
+  private planBrush = '';
+  /** Set by the UI: say why a plan was refused (rate-limited by the caller). */
+  onPlanError: (code: string) => void = () => {};
   /** Called once when Phaser has created the scene (boot waits on it). */
   onCreated: () => void = () => {};
   /** Set by the UI: called every frame after the world is drawn (HUD refresh). */
@@ -252,6 +258,12 @@ export class WorldScene extends Phaser.Scene {
       ev.on('block.placed', (e) => {
         if (e.playerId === me()) audio.play('place');
       }),
+      // A builder finished a plan: a puff of dust and the knock of the hammer, if it is on screen.
+      ev.on('plan.built', (e) => {
+        if (!vis(e.x, e.y)) return;
+        fx.debris(ux(e.x + 0.5), e.y + 0.5, hex('#b0a080'), 5);
+        audio.play('place', 0.15);
+      }),
       ev.on('object.placed', (e) => {
         if (e.owner === me()) audio.play('place');
       }),
@@ -336,6 +348,7 @@ export class WorldScene extends Phaser.Scene {
       else if (a === 'drop' && !blocked) s.command({ type: 'drop', slot: me.selected, count: 1 });
       else if (a === 'zoomIn' || a === 'zoomOut') this.changeZoom(a === 'zoomIn' ? 1 : -1);
       else if (a === 'debug') this.debug = !this.debug;
+      else if (a === 'plan' && !blocked) this.planMode = !this.planMode;
       else if (a === 'respawn' && !me.status.alive) s.command({ type: 'respawn' });
       else if (a === 'quicksave') void s.save();
     }
@@ -349,7 +362,19 @@ export class WorldScene extends Phaser.Scene {
     const W = ctx.world.width;
     const aimX = near(this.aim.x, me.location.x, W);
     const active = !blocked && input.enabled;
-    const use = active && this.overCanvas && ptr.leftButtonDown() && me.status.alive;
+    let use = active && this.overCanvas && ptr.leftButtonDown() && me.status.alive;
+    // Plan mode: a placeable item in hand paints plans (one per tile the cursor crosses), spending nothing.
+    const held = ctx.state.inventories[me.inventoryId]?.slots[me.selected];
+    const plannable = this.planMode && !!held && !!planLayerOf(ctx, held.item);
+    if (plannable && use) {
+      const tile = `${Math.floor(ctx.world.wrap(aimX))},${Math.floor(this.aim.y)}`;
+      if (tile !== this.planBrush) {
+        this.planBrush = tile;
+        const r = s.command({ type: 'planPlace', item: held!.item, x: aimX, y: this.aim.y });
+        if (!r.ok && r.error && r.error !== 'occupied') this.onPlanError(r.error);
+      }
+      use = false;
+    } else this.planBrush = '';
     s.command({
       type: 'input',
       left: active && input.isHeld('left'), right: active && input.isHeld('right'), up: active && input.isHeld('up'), down: active && input.isHeld('down'),
@@ -357,6 +382,8 @@ export class WorldScene extends Phaser.Scene {
     });
     if (input.rightClicked) {
       input.rightClicked = false;
+      // In plan mode a right-click on a plan takes it back; anywhere else it is the usual interact.
+      if (active && this.overCanvas && this.planMode && s.command({ type: 'planCancel', x: aimX, y: this.aim.y }).ok) return;
       if (active && this.overCanvas && me.status.alive) {
         const r = s.command({ type: 'interact', x: aimX, y: this.aim.y });
         const d = r.data as { open?: string; objectId?: string; npcId?: string; marketId?: string } | undefined;
@@ -439,7 +466,7 @@ export class WorldScene extends Phaser.Scene {
       const lw = Math.ceil(vw) + 2 * m + 1, lh = Math.min(WORLD_HEIGHT - ly0, Math.ceil(vh) + 2 * m + 1);
       this.light.compute(lx0, ly0, lw, lh, this.lightSources(ctx, view));
     }
-    this.entities.update(ctx, dt, this.camX, view, this.light, s.playerId ?? '', { x: this.aim.x, y: this.aim.y, show: this.overCanvas && !this.uiBlocking() });
+    this.entities.update(ctx, dt, this.camX, view, this.light, s.playerId ?? '', { x: this.aim.x, y: this.aim.y, show: this.overCanvas && !this.uiBlocking(), plan: this.planMode });
 
     const biome = world.biomeAt(wx);
     const tint = biome.colors?.mid ? hex(biome.colors.mid) : hex('#5a8a5a');

@@ -6,16 +6,16 @@
 import { ext, type SimContext } from '../context';
 
 export type NpcRole = 'settler' | 'merchant' | 'visitor';
-export type NpcJob = 'idle' | 'farmer' | 'hauler' | 'guard';
-export const JOBS: readonly NpcJob[] = ['idle', 'farmer', 'hauler', 'guard'];
+export type NpcJob = 'idle' | 'farmer' | 'hauler' | 'builder' | 'guard';
+export const JOBS: readonly NpcJob[] = ['idle', 'farmer', 'hauler', 'builder', 'guard'];
 /** Kinds of work a settler can be given, each with a priority (1 = first, 3 = last, 0 = never). */
-export type WorkType = 'farm' | 'haul' | 'guard';
-export const WORK_TYPES: readonly WorkType[] = ['farm', 'haul', 'guard'];
+export type WorkType = 'farm' | 'haul' | 'build' | 'guard';
+export const WORK_TYPES: readonly WorkType[] = ['farm', 'haul', 'build', 'guard'];
 export const MAX_PRIORITY = 3;
-const JOB_WORK: Record<NpcJob, WorkType | null> = { idle: null, farmer: 'farm', hauler: 'haul', guard: 'guard' };
-const WORK_JOB: Record<WorkType, NpcJob> = { farm: 'farmer', haul: 'hauler', guard: 'guard' };
+const JOB_WORK: Record<NpcJob, WorkType | null> = { idle: null, farmer: 'farm', hauler: 'haul', builder: 'build', guard: 'guard' };
+const WORK_JOB: Record<WorkType, NpcJob> = { farm: 'farmer', haul: 'hauler', build: 'builder', guard: 'guard' };
 export type NeedId = 'hunger' | 'rest' | 'social';
-export type SkillId = 'farming' | 'hauling' | 'combat';
+export type SkillId = 'farming' | 'hauling' | 'building' | 'combat';
 
 export interface Memory {
   /** Memory kind (i18n `thought.<id>`). */
@@ -28,7 +28,7 @@ export interface Memory {
 }
 
 export interface NpcTask {
-  kind: 'wander' | 'go_home' | 'sleep' | 'eat' | 'harvest' | 'pick' | 'deliver' | 'guard' | 'flee' | 'leave' | 'visit' | 'chat' | 'brawl' | 'party' | 'shelter';
+  kind: 'wander' | 'go_home' | 'sleep' | 'eat' | 'harvest' | 'pick' | 'deliver' | 'guard' | 'flee' | 'leave' | 'visit' | 'chat' | 'brawl' | 'party' | 'shelter' | 'fetch' | 'build';
   x: number;
   y: number;
   /** Object, drop, creature or npc id the task is about. */
@@ -37,6 +37,8 @@ export interface NpcTask {
   /** Work done so far (seconds). */
   progress?: number;
   until?: number;
+  /** What the task is for, where the target does not say: the tool use being fetched, the plan being built. */
+  item?: string;
 }
 
 export interface NpcState {
@@ -87,7 +89,7 @@ export interface NpcState {
   stayRoll?: number;
   immuneUntil?: number;
   hurtAt?: number;
-  stats: { harvested: number; hauled: number; kills: number; meals: number; festivals?: number; gifts?: number };
+  stats: { harvested: number; hauled: number; kills: number; meals: number; festivals?: number; gifts?: number; built?: number };
   /** The personal goal being pursued (content/core/goals.json id), its counter at the start, and when it was taken up. */
   goal?: { id: string; base: number; since: number };
   /** Goals reached (latest last) and when the next may be taken up. */
@@ -120,6 +122,30 @@ export interface SettlementState {
   arrived: number;
   /** The storyteller (absent until the first settler arrives). */
   director?: DirectorState;
+  /** When the village was last warned that its food is running out. */
+  foodWarnAt?: number;
+  /** Construction plans waiting for a builder (absent until the first is placed). */
+  plans?: Record<string, PlanState>;
+}
+
+/** Which layer a plan builds in: a block, a back wall, or an object. */
+export type PlanLayer = 'fg' | 'bg' | 'obj';
+
+/**
+ * Something a player wants built: the item that builds it, where (tile, or an object's origin as
+ * `placementOrigin` gives it), for whom (the owner placed objects get) and why it waits, if it does.
+ */
+export interface PlanState {
+  id: string;
+  item: string;
+  layer: PlanLayer;
+  x: number;
+  y: number;
+  owner: string;
+  by: string;
+  at: number;
+  /** Why it cannot be built just now (`no_material`, `no_attachment`, `occupied`...); cleared when it can. */
+  blocked?: string;
 }
 
 export type EventKind = 'raid' | 'visitor' | 'festival' | 'sickness';
@@ -134,6 +160,14 @@ export interface DirectorState {
   pending?: { kind: EventKind; at: number; warned?: boolean; side?: number };
   raid?: { ids: string[]; species: string; size: number; started: number; kills: number; side: number };
   festival?: { until: number; x: number; y: number; started: number; attended: Record<string, number> };
+}
+
+/** Where a settler's life is centred: their post (merchants, travellers), their bed, else where they stand. */
+export function anchorOf(ctx: SimContext, n: NpcState): { x: number; y: number } {
+  if (n.post) return n.post;
+  const bed = n.home ? ctx.state.objects[n.home] : undefined;
+  if (bed) return { x: bed.x + 1.5, y: bed.y + 1 };
+  return { x: n.x, y: n.y };
 }
 
 export function settlement(ctx: SimContext): SettlementState {

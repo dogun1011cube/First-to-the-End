@@ -363,7 +363,7 @@ export function settingsScreen(host: MenuHost, onBack: () => void): HTMLElement 
 }
 
 export function helpView(): HTMLElement {
-  return h('div.help', null, ...['help.move', 'help.use', 'help.items', 'help.system', 'help.build', 'help.tips'].map((k) => h('p', null, t(k))));
+  return h('div.help', null, ...['help.move', 'help.use', 'help.items', 'help.system', 'help.build', 'help.plan', 'help.tips'].map((k) => h('p', null, t(k))));
 }
 
 export function helpScreen(onBack: () => void): HTMLElement {

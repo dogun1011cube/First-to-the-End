@@ -244,7 +244,8 @@ export interface WallDef {
 
 export type ObjectFunction =
   | { type: 'workstation'; tags: string[]; speed?: number }
-  | { type: 'storage'; slots: number; maxWeight: number; tags?: string[] }
+  /** `village`: a storehouse — settlers keep the village's food and tools here first. */
+  | { type: 'storage'; slots: number; maxWeight: number; tags?: string[]; village?: boolean }
   | { type: 'bed' }
   | { type: 'door'; hp?: number }
   | { type: 'light'; radius: number }

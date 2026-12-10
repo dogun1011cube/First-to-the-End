@@ -36,6 +36,8 @@ export class Hud {
   private diag: HTMLElement;
   private fps: HTMLElement;
   private saving: HTMLElement;
+  private plan: HTMLElement;
+  private planShown = false;
   private slowTimer = 0;
   private lastCause = '';
   // Boss bar: name/title, health with a trailing "recent damage" bar and phase notches.
@@ -80,6 +82,7 @@ export class Hud {
     this.diag = h('div.hud-diag');
     this.fps = h('div.hud-fps');
     this.saving = h('div.hud-saving');
+    this.plan = h('div.hud-plan', { role: 'status' });
     this.bossName = h('div.boss-name');
     this.bossTitle = h('div.boss-title');
     this.bossFill = h('div.boss-fill');
@@ -88,7 +91,7 @@ export class Hud {
     this.bossText = h('div.boss-text');
     this.boss = h('div.hud-boss', { role: 'status' }, this.bossName, h('div.boss-track', null, this.bossLag, this.bossFill, this.bossMarks, this.bossText), this.bossTitle);
     this.intro = h('div.hud-boss-intro');
-    this.root = h('div.hud', null, vitals, this.info, this.boss, this.intro, h('div.hud-bottom', null, this.heldName, hb), this.toasts, this.hover, this.death, this.diag, this.fps, this.saving);
+    this.root = h('div.hud', null, vitals, this.info, this.boss, this.intro, h('div.hud-bottom', null, this.heldName, hb), this.toasts, this.hover, this.death, this.diag, this.fps, this.saving, this.plan);
   }
 
   /** The nearest awake boss within a screen or two of the player. */
@@ -171,6 +174,11 @@ export class Hud {
   }
 
   update(dt: number): void {
+    if (this.scene.planMode !== this.planShown) {
+      this.planShown = this.scene.planMode;
+      this.plan.textContent = this.planShown ? t('hud.planMode') : '';
+      this.plan.classList.toggle('on', this.planShown);
+    }
     const s = this.session, p = s.player;
     if (!p) return;
     const ctx = s.sim.ctx, content = s.content;

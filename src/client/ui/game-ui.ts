@@ -22,7 +22,7 @@ import { settingsView, helpView, confirmDialog } from './menus';
 import { h, clear } from './dom';
 import { button } from './widgets';
 import { t } from '../i18n';
-import { fmt } from './format';
+import { errorText, fmt } from './format';
 import { dayNumber } from '../../sim/world/weather';
 import { hideTip } from './tooltip';
 import { audio } from '../audio';
@@ -74,6 +74,12 @@ export class GameUi implements UiHost {
     });
     scene.uiBlocking = () => this.blocking();
     scene.onAction = (a) => this.action(a);
+    let planErrAt = -1e9;
+    scene.onPlanError = (code) => {
+      if (performance.now() - planErrAt < 1200) return;
+      planErrAt = performance.now();
+      this.toast(errorText(code), 'warn');
+    };
     scene.onFrame = (dt) => this.update(dt);
   }
 
@@ -83,6 +89,7 @@ export class GameUi implements UiHost {
     hideTip();
     this.scene.uiBlocking = () => false;
     this.scene.onAction = () => false;
+    this.scene.onPlanError = () => {};
     this.scene.onFrame = () => {};
     this.root.remove();
   }

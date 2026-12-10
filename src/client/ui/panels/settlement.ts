@@ -15,13 +15,15 @@ import { Panel, invSig, type UiHost } from './base';
 import { h } from '../dom';
 import { bar, button, setBar, slotEl, fillSlot } from '../widgets';
 import { getLang, L, t } from '../../i18n';
-import { clockText, errorText, fmt, resolveParams } from '../format';
+import { clockText, errorText, fmt, itemName, resolveParams } from '../format';
 import { bindItemTip } from '../tooltip';
 import { audio } from '../../audio';
 import { DAY } from '../../../sim/state';
 import { JOBS, MAX_PRIORITY, npcName, relationOf, WORK_TYPES, workPriority, type NpcState, type SettlementState, type WorkType } from '../../../sim/settlement/state';
 import { moodLabel, moodParts } from '../../../sim/settlement/npcs';
 import { goalProgress } from '../../../sim/settlement/goals';
+import { heldTool, toolUsesOf, villageStock, type ToolUse } from '../../../sim/settlement/stores';
+import { planList } from '../../../sim/settlement/construction';
 import { TALK_RANGE } from '../../../sim/settlement/commands';
 import { wrapDx } from '../../../sim/world/constants';
 
@@ -132,8 +134,19 @@ export class SettlerPanel extends Panel {
       work.appendChild(h('div.dim', null, t(`job.${n.job}.d`)));
     }
     work.appendChild(h('div.section-title', null, t('settler.skills')));
-    for (const k of ['farming', 'hauling', 'combat'] as const) work.appendChild(h('div.kv', null, h('span', null, t(`npcskill.${k}`)), h('span.v', null, fmt(n.skills[k], 1))));
-    work.appendChild(h('div.dim', null, t('settler.stats', { h: n.stats.harvested, c: n.stats.hauled, k: n.stats.kills, m: n.stats.meals })));
+    for (const k of ['farming', 'hauling', 'building', 'combat'] as const) work.appendChild(h('div.kv', null, h('span', null, t(`npcskill.${k}`)), h('span.v', null, fmt(n.skills[k] ?? 0, 1))));
+    work.appendChild(h('div.dim', null, t('settler.stats', { h: n.stats.harvested, c: n.stats.hauled, b: n.stats.built ?? 0, k: n.stats.kills, m: n.stats.meals })));
+    const uses = toolUsesOf(n);
+    if (uses.length) {
+      work.appendChild(h('div.section-title', null, t('settler.tools')));
+      for (const u of uses) {
+        const tool = heldTool(ctx, n, u);
+        const st = tool ? ctx.state.inventories[n.inventoryId]?.slots[tool.slot] : undefined;
+        const left = tool?.def.durability ? ` (${Math.ceil(st?.inst?.durability ?? tool.def.durability)}/${tool.def.durability})` : '';
+        work.appendChild(h('div.kv', { 'data-tip': t(`tool.${u}.d`) }, h('span', null, t(`tool.${u}`)),
+          h('span.v', { style: tool ? '' : 'color:var(--warn)' }, tool ? `${L(tool.def.name, tool.def.id)}${left}` : t('settler.noTool'))));
+      }
+    }
     if (!visitor) {
       work.appendChild(h('div.section-title', null, t('settler.goal')));
       const gp = goalProgress(ctx, n);
@@ -211,7 +224,10 @@ export class VillagePanel extends Panel {
     const d = s.director;
     const ev = d ? [d.pending?.warned ? 'w' : '', d.raid ? d.raid.ids.filter((id) => this.session.sim.state.creatures[id]).length : '-', d.festival ? Math.ceil((d.festival.until - now) / 10) : '-'].join(':') : '';
     const sick = Object.values(s.npcs).filter((n) => (n.sickUntil ?? 0) > now).map((n) => n.id).join(',');
-    return `${npcs}|${houses}|${s.incoming ?? ''}|${s.merchant.nextVisit}|${this.session.sim.state.history.length}|${ev}|${sick}|${getLang()}`;
+    const plans = planList(this.session.sim.ctx).map((p) => `${p.id}${p.blocked ?? ''}`).join(',');
+    const st = villageStock(this.session.sim.ctx);
+    const stock = `${plans}|` + `${st.storehouses}:${st.meals}:${Object.values(st.tools).map((x) => `${x.stored}/${x.held}`).join(',')}`;
+    return `${npcs}|${houses}|${s.incoming ?? ''}|${s.merchant.nextVisit}|${this.session.sim.state.history.length}|${ev}|${sick}|${stock}|${getLang()}`;
   }
 
   protected render(): void {
@@ -250,12 +266,58 @@ export class VillagePanel extends Panel {
         h('span.v', { style: `color:${hs.ok ? 'var(--good)' : 'var(--bad)'}` }, status)));
     }
 
+    if (village(this.host)) homes.append(this.stores(), this.plans(settlers));
+
     const news = h('div.char-col', null, h('div.section-title', null, t('village.news')));
     const items = this.session.sim.state.history.filter((e) => e.kind === 'settler' || e.kind === 'merchant' || e.kind === 'event').slice(-12).reverse();
     if (!items.length) news.appendChild(h('div.dim', null, t('village.noNews')));
     for (const e of items) news.appendChild(h('div.kv', null, h('span', null, t(e.text, resolveParams(this.content, e.data ?? {}))), h('span.v.dim', null, t('village.day', { d: e.day + 1 }))));
 
     this.body.append(h('div.char-layout', null, people, homes, news), this.priorities(settlers));
+  }
+
+  /** What the village has in its stores: storehouses, days of food, tools in store and in hand. */
+  private stores(): HTMLElement {
+    const st = villageStock(this.session.sim.ctx);
+    const box = h('div.village-stores', null, h('div.section-title', null, `▤ ${t('village.stores')}`));
+    box.appendChild(h('div.dim', null, st.storehouses ? t('village.storehouses', { n: st.storehouses }) : t('village.noStorehouse')));
+    const low = st.days < 1;
+    box.appendChild(h('div.kv', null, h('span', null, t('village.food')),
+      h('span.v', { style: `color:${low ? 'var(--bad)' : 'var(--good)'}` }, st.meals ? t('village.foodDays', { n: st.meals, d: Number.isFinite(st.days) ? fmt(st.days, 1) : '∞' }) : t('village.foodNone'))));
+    for (const u of ['farm', 'guard', 'build'] as ToolUse[]) {
+      box.appendChild(h('div.kv', { 'data-tip': t(`tool.${u}.d`) }, h('span', null, t(`tool.${u}`)), h('span.v', null, t('village.toolCount', { s: st.tools[u].stored, h: st.tools[u].held }))));
+    }
+    return box;
+  }
+
+  /** Construction plans: how many, who builds them, and what they wait for. */
+  private plans(settlers: NpcState[]): HTMLElement {
+    const ctx = this.session.sim.ctx;
+    const list = planList(ctx);
+    const box = h('div.village-plans', null, h('div.section-title', null, `⌂ ${t('village.plans')}`));
+    const builders = settlers.filter((n) => !n.leaving && workPriority(n, 'build') > 0).length;
+    box.appendChild(h('div.kv', null, h('span', null, t('village.planCount', { n: list.length })), h('span.v', null, t('village.builders', { n: builders }))));
+    if (list.length && !builders) box.appendChild(h('div.warn-note', null, t('village.noBuilder')));
+    const missing = new Map<string, number>();
+    let waiting = 0;
+    for (const p of list) {
+      if (p.blocked === 'no_material') missing.set(p.item, (missing.get(p.item) ?? 0) + 1);
+      else if (p.blocked) waiting++;
+    }
+    if (missing.size) {
+      const names = [...missing].map(([item, k]) => `${itemName(this.content, item)} ${k}`).join(', ');
+      box.appendChild(h('div.warn-note', null, t('village.planMissing', { list: names })));
+    }
+    if (waiting) box.appendChild(h('div.dim', null, t('village.planWaiting', { n: waiting })));
+    box.appendChild(h('div.dim', null, t('village.planHint')));
+    if (list.some((p) => p.by === this.player?.id)) {
+      box.appendChild(button(t('village.planClear'), () => {
+        const r = this.cmd({ type: 'planClear' });
+        if (r.ok) audio.play('click');
+        this.invalidate();
+      }));
+    }
+    return box;
   }
 
   private setWork(npc: string, work: WorkType, level: number): void {
@@ -280,7 +342,7 @@ export class VillagePanel extends Panel {
         const prev = p === 0 ? MAX_PRIORITY : p - 1;
         return h('td', null, h('button.prio', {
           class: `prio p${p}`, 'data-work': w, 'data-npc': n.id,
-          'data-tip': t('village.prioCell', { name: npcName(n, lang), work: t(`work.${w}`), skill: fmt(n.skills[w === 'farm' ? 'farming' : w === 'haul' ? 'hauling' : 'combat'], 1) }),
+          'data-tip': t('village.prioCell', { name: npcName(n, lang), work: t(`work.${w}`), skill: fmt(n.skills[w === 'farm' ? 'farming' : w === 'haul' ? 'hauling' : w === 'build' ? 'building' : 'combat'] ?? 0, 1) }),
           onclick: () => this.setWork(n.id, w, next),
           oncontextmenu: ((e: Event) => { e.preventDefault(); this.setWork(n.id, w, prev); }) as EventListener,
         }, p ? String(p) : '–'));

@@ -3459,6 +3459,26 @@
   }
  },
  {
+  "id": "storehouse",
+  "name": {
+   "en": "Village Storehouse",
+   "ko": "마을 창고"
+  },
+  "category": "placeable",
+  "material": "wood",
+  "stackSize": 10,
+  "weight": 12,
+  "volume": 12,
+  "value": 40,
+  "color": "#a07848",
+  "place": {
+   "object": "storehouse"
+  },
+  "art": {
+   "shape": "chest"
+  }
+ },
+ {
   "id": "wood_door",
   "name": {
    "en": "Wooden Door",

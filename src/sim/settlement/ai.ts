@@ -24,10 +24,14 @@ import { damageCreature } from '../combat/combat';
 import { K_CROP } from '../content/tiles';
 import { CHUNK_SHIFT, META_VAR_MASK, WORLD_HEIGHT, wrapDx } from '../world/constants';
 import { dayFraction } from '../world/weather';
-import { findStandSpot } from '../world/spawn';
+import { findStandSpot, nearestStandSpot } from '../world/spawn';
 import { rollStacks, spawnDrop } from '../world/drops';
 import { breakTile, placeTile, tileDropDefs } from '../world/terrain';
-import { does, settlement, workOrder, type NpcState, type NpcTask } from './state';
+import { anchorOf, does, settlement, workOrder, type NpcState, type NpcTask, type PlanState } from './state';
+import { buildPlan, BUILD_TIME, inBuildReach, materialsNeeded, planDone, planError, plans, plansNear, standsInPlan } from './construction';
+import { chests, distTo, heldTool, isStorehouse, keptToolSlots, servesNpc, storedTool, storesOf, takeTool, toolUsesOf, wearTool, type ToolUse } from './stores';
+export { anchorOf } from './state';
+export { CHEST_R } from './stores';
 import { findRoute, SPAN, type Waypoint } from './path';
 import { brawlFoe, brawlStep, chatPartner, finishChat, startBrawl } from './social';
 import { attend, festivalOn, raidAlarm } from './director';
@@ -39,13 +43,14 @@ export const WALK = 4.2;
 export const HURRY = 6;
 /** Work radius around home (crops, loose items) and how far they look for a chest. */
 export const WORK_R = 32;
-export const CHEST_R = 40;
 /** Hostile creatures this close make settlers react. */
 export const THREAT_R = 10;
 export const GUARD_R = 16;
 const DECIDE_EVERY = 30; // ticks (0.5 s)
 const DELIVER_AT = 8;
 const SEEDS_KEPT = 10;
+/** A builder fetches (and keeps) at most this many of one material at a time. */
+const MATERIAL_CARRY = 20;
 const STUCK_TELEPORT = 6;
 const STUCK_GIVE_UP = 12;
 const WATCH_R = 28;
@@ -59,6 +64,8 @@ interface NpcMotion {
   door?: string;
   /** Targets that failed recently (unreachable): id → time. */
   failed: Record<string, number>;
+  /** When the stores were last searched for a better tool. */
+  toolAt?: number;
   /** Planned route to the task's position (`none`: no route found, steer straight). */
   route?: { pts: Waypoint[]; i: number; tx: number; ty: number; at: number; none: boolean; sx: number };
 }
@@ -98,13 +105,6 @@ export function npcLoaded(ctx: SimContext, x: number, y: number): boolean {
   return true;
 }
 
-/** Where a settler's life is centred: their bed, else where they stand. */
-export function anchorOf(ctx: SimContext, n: NpcState): { x: number; y: number } {
-  if (n.post) return n.post;
-  const bed = n.home ? ctx.state.objects[n.home] : undefined;
-  if (bed) return { x: bed.x + 1.5, y: bed.y + 1 };
-  return { x: n.x, y: n.y };
-}
 
 function bedSpot(ctx: SimContext, n: NpcState): { x: number; y: number } | null {
   if (!n.home) return null;
@@ -140,34 +140,15 @@ function hostileNear(ctx: SimContext, x: number, y: number, r: number): { id: st
   return best;
 }
 
-/** Player-built chests (storage that is not a machine or a loot container), refreshed every 5 s. */
-function chests(ctx: SimContext): ObjectState[] {
-  const c = cache(ctx, 'npc.chests', () => ({ t: -1e9, ids: [] as string[] }));
-  if (ctx.now - c.t > 5) {
-    c.t = ctx.now;
-    c.ids = [];
-    for (const o of Object.values(ctx.state.objects)) {
-      if (!o.inventoryId || o.owner === 'world') continue;
-      const fns = ctx.content.maps.objects.get(o.def)?.functions ?? [];
-      if (!fns.some((f) => f.type === 'storage') || fns.some((f) => f.type === 'power' || f.type === 'crafter' || f.type === 'loot')) continue;
-      c.ids.push(o.id);
-    }
-    c.ids.sort();
-  }
-  return c.ids.map((id) => ctx.state.objects[id]).filter((o): o is ObjectState => !!o);
-}
 
-function distTo(ctx: SimContext, ax: number, ay: number, bx: number, by: number): number {
-  return Math.hypot(wrapDx(ax, bx, ctx.world.width), by - ay);
-}
-
-/** Best food in a chest near home: [chest, slot, food value]. */
+/** Best food in the stores a settler uses (a storehouse first, then chests near home): [chest, slot, food value]. */
 function chestFood(ctx: SimContext, n: NpcState): { chest: ObjectState; slot: number; food: number } | null {
   const a = anchorOf(ctx, n);
   let best: { chest: ObjectState; slot: number; food: number; d: number } | null = null;
   for (const o of chests(ctx)) {
-    const d = distTo(ctx, a.x, a.y, o.x + 1, o.y);
-    if (d > CHEST_R) continue;
+    if (!servesNpc(ctx, n, o)) continue;
+    // The storehouse is where the village keeps its food: it counts as 30 tiles nearer.
+    const d = distTo(ctx, a.x, a.y, o.x + 1, o.y) - (isStorehouse(ctx, o) ? 30 : 0);
     const inv = ctx.state.inventories[o.inventoryId!];
     if (!inv) continue;
     for (let i = 0; i < inv.slots.length; i++) {
@@ -237,37 +218,53 @@ function looseDrop(ctx: SimContext, n: NpcState, m: NpcMotion): DropState | null
   return best;
 }
 
-/** Items this settler should hand in (all but the seeds a farmer keeps). */
-function deliverable(ctx: SimContext, n: NpcState): number {
-  const inv = getInventory(ctx, n.inventoryId);
-  let count = 0;
-  const seedsSeen: Record<string, number> = {};
-  for (const st of inv.slots) {
-    if (!st) continue;
-    if (does(n, 'farm') && ctx.content.maps.items.get(st.item)?.place?.tile) {
-      const kept = seedsSeen[st.item] ?? 0;
-      const keep = Math.max(0, Math.min(st.count, SEEDS_KEPT - kept));
-      seedsSeen[st.item] = kept + keep;
-      count += st.count - keep;
-    } else count += st.count;
+/** What a settler keeps rather than hands in, item → count: a farmer's seeds, a builder's materials for plans near home. */
+function keepAllowance(ctx: SimContext, n: NpcState): Map<string, number> {
+  const keep = new Map<string, number>();
+  if (does(n, 'farm')) {
+    const inv = getInventory(ctx, n.inventoryId);
+    for (const st of inv.slots) {
+      const tile = st ? ctx.content.maps.items.get(st.item)?.place?.tile : undefined;
+      if (tile && ctx.world.reg.tiles[ctx.world.reg.tileIndex.get(tile) ?? 0]?.grow) keep.set(st!.item, SEEDS_KEPT);
+    }
   }
-  return count;
+  if (does(n, 'build')) {
+    const a = anchorOf(ctx, n);
+    for (const [item, k] of materialsNeeded(ctx, a.x, a.y, WORK_R)) keep.set(item, (keep.get(item) ?? 0) + Math.min(k, MATERIAL_CARRY));
+  }
+  return keep;
+}
+
+/** For each slot, how many of it to hand in (tools for the settler's work and kept items stay). */
+function handInCounts(ctx: SimContext, n: NpcState): number[] {
+  const inv = getInventory(ctx, n.inventoryId);
+  const keep = keepAllowance(ctx, n);
+  const tools = keptToolSlots(ctx, n);
+  return inv.slots.map((st, i) => {
+    if (!st || tools.has(i)) return 0;
+    const k = Math.min(st.count, keep.get(st.item) ?? 0);
+    if (k) keep.set(st.item, (keep.get(st.item) ?? 0) - k);
+    return st.count - k;
+  });
+}
+
+/** Items this settler should hand in. */
+function deliverable(ctx: SimContext, n: NpcState): number {
+  return handInCounts(ctx, n).reduce((a, b) => a + b, 0);
 }
 
 function stacksUsed(ctx: SimContext, n: NpcState): number {
   return getInventory(ctx, n.inventoryId).slots.filter((s) => s).length;
 }
 
+/** Where to hand things in: a storehouse in reach (counted 30 tiles nearer), else the nearest chest near home. */
 function nearestChest(ctx: SimContext, n: NpcState, m: NpcMotion): ObjectState | null {
-  const a = anchorOf(ctx, n);
   let best: ObjectState | null = null, bestD = Infinity;
   for (const o of chests(ctx)) {
     if ((m.failed[o.id] ?? -1e9) > ctx.now - 60) continue;
-    const da = distTo(ctx, a.x, a.y, o.x + 1, o.y);
-    if (da > CHEST_R) continue;
-    if (!ctx.state.inventories[o.inventoryId!]) continue;
+    if (!servesNpc(ctx, n, o) || !ctx.state.inventories[o.inventoryId!]) continue;
     // A full chest may still top up stacks; a delivery that moves nothing marks it failed for a minute.
-    const d = distTo(ctx, n.x, n.y, o.x + 1, o.y);
+    const d = distTo(ctx, n.x, n.y, o.x + 1, o.y) - (isStorehouse(ctx, o) ? 30 : 0);
     if (d < bestD) { best = o; bestD = d; }
   }
   return best;
@@ -349,7 +346,7 @@ export function decide(ctx: SimContext, n: NpcState, m: NpcMotion, loaded: boole
   // ── festival: everyone who can, comes ──
   if (joinFestival(ctx, n)) return;
   // Keep working on a started job (or fight).
-  if ((t.kind === 'eat' || t.kind === 'harvest' || t.kind === 'pick' || t.kind === 'deliver' || t.kind === 'chat' || t.kind === 'go_home' || t.kind === 'brawl') && stillValid(ctx, n, m)) return;
+  if ((t.kind === 'eat' || t.kind === 'harvest' || t.kind === 'pick' || t.kind === 'deliver' || t.kind === 'fetch' || t.kind === 'build' || t.kind === 'chat' || t.kind === 'go_home' || t.kind === 'brawl') && stillValid(ctx, n, m)) return;
   // ── grudges: two rivals in a foul mood can come to blows ──
   const foe = brawlFoe(ctx, n);
   if (foe && ctx.rng(`brawl:${n.id}`).chance(0.03)) {
@@ -386,8 +383,10 @@ export function decide(ctx: SimContext, n: NpcState, m: NpcMotion, loaded: boole
   const order = workOrder(n);
   const carries = order.includes('farm') || order.includes('haul');
   const full = carries && stacksUsed(ctx, n) >= getInventory(ctx, n.inventoryId).slots.length;
-  const toHand = carries ? deliverable(ctx, n) : 0;
+  // Everyone hands in what their work has no use for (a tool from a job they no longer do, say).
+  const toHand = deliverable(ctx, n);
   if (carries && (toHand >= DELIVER_AT || full && toHand > 0) && startDeliver(ctx, n, m)) return;
+  if (!full && fetchTool(ctx, n, m)) return;
   for (const w of order) {
     if (w === 'farm' && !full) {
       const c = ripeCrop(ctx, n, m);
@@ -401,6 +400,8 @@ export function decide(ctx: SimContext, n: NpcState, m: NpcMotion, loaded: boole
         setTask(ctx, n, { kind: 'pick', x: d.x, y: d.y, target: d.id, progress: 0 });
         return;
       }
+    } else if (w === 'build') {
+      if (startBuild(ctx, n, m)) return;
     } else if (w === 'guard') {
       // Patrolling always has something to do: lower priorities wait.
       if (toHand > 0 && startDeliver(ctx, n, m)) return;
@@ -411,6 +412,86 @@ export function decide(ctx: SimContext, n: NpcState, m: NpcMotion, loaded: boole
   if (toHand > 0 && startDeliver(ctx, n, m)) return;
   if (full && toHand > 0 && onceADay(ctx, n, 'nochest')) notify(ctx, undefined, 'msg.settlerNoChest', { nameKo: n.name.ko, nameEn: n.name.en }, 'warn');
   wander(ctx, n, 10, m);
+}
+
+/** Others already on a plan (building it, or fetching its material). */
+function planClaimed(ctx: SimContext, n: NpcState, planId: string): boolean {
+  for (const o of Object.values(settlement(ctx).npcs)) {
+    if (o.id === n.id) continue;
+    if (o.task.kind === 'build' && o.task.target === planId || o.task.kind === 'fetch' && o.task.item === `plan:${planId}`) return true;
+  }
+  return false;
+}
+
+/** Where to stand to build a plan: beside it, on the side nearer the builder. */
+function buildSpot(ctx: SimContext, n: NpcState, plan: PlanState): { x: number; y: number } {
+  const w = plan.layer === 'obj' ? ctx.content.maps.objects.get(ctx.content.maps.items.get(plan.item)?.place?.object ?? '')?.size[0] ?? 1 : 1;
+  const left = wrapDx(plan.x, n.x, ctx.world.width) < w / 2;
+  return nearestStandSpot(ctx, plan.x + (left ? -1.5 : w + 1.5), plan.y + (plan.layer === 'obj' ? 0 : 1));
+}
+
+/**
+ * Builder: take the lowest buildable plan near home (things are built bottom-up), carrying its
+ * material or fetching it from the stores. Plans that cannot go up yet record why.
+ */
+function startBuild(ctx: SimContext, n: NpcState, m: NpcMotion): boolean {
+  const a = anchorOf(ctx, n);
+  const W = ctx.world.width;
+  const list = plansNear(ctx, a.x, a.y, WORK_R)
+    .filter((p) => (m.failed[p.id] ?? -1e9) <= ctx.now - 30 && !planClaimed(ctx, n, p.id))
+    .sort((p, q) => q.y - p.y || Math.abs(wrapDx(n.x, p.x, W)) - Math.abs(wrapDx(n.x, q.x, W)) || (p.id < q.id ? -1 : 1));
+  const inv = getInventory(ctx, n.inventoryId);
+  const stores = storesOf(ctx, n).filter((o) => (m.failed[o.id] ?? -1e9) <= ctx.now - 60);
+  for (const p of list) {
+    if (planDone(ctx, p)) { delete plans(ctx)[p.id]; continue; }
+    const err = planError(ctx, p);
+    if (err) { p.blocked = err; continue; }
+    if (countItem(inv, p.item) > 0) {
+      delete p.blocked;
+      const spot = buildSpot(ctx, n, p);
+      setTask(ctx, n, { kind: 'build', x: spot.x, y: spot.y, target: p.id, progress: 0 });
+      return true;
+    }
+    const src = stores.find((o) => countItem(getInventory(ctx, o.inventoryId!), p.item) > 0);
+    if (src) {
+      delete p.blocked;
+      setTask(ctx, n, { kind: 'fetch', x: src.x + 1, y: src.y + 1, target: src.id, item: `plan:${p.id}`, progress: 0 });
+      return true;
+    }
+    p.blocked = 'no_material';
+  }
+  return false;
+}
+
+/** Take the material for a plan (and for others like it near home, up to MATERIAL_CARRY) from a chest. */
+function takeMaterial(ctx: SimContext, n: NpcState, chestId: string, item: string): boolean {
+  const chest = ctx.state.objects[chestId];
+  if (!chest?.inventoryId) return false;
+  const a = anchorOf(ctx, n);
+  const want = Math.min(MATERIAL_CARRY, materialsNeeded(ctx, a.x, a.y, WORK_R).get(item) ?? 1) - countItem(getInventory(ctx, n.inventoryId), item);
+  const from = getInventory(ctx, chest.inventoryId);
+  let left = Math.min(want, capacityFor(ctx, getInventory(ctx, n.inventoryId), item));
+  let took = false;
+  for (let i = 0; i < from.slots.length && left > 0; i++) {
+    const st = from.slots[i];
+    if (st?.item !== item) continue;
+    const k = Math.min(left, st.count);
+    if (new Transaction(ctx).transferSlot(from.id, i, k, n.inventoryId).commit().ok) { left -= k; took = true; }
+  }
+  return took;
+}
+
+/** Go and get a better tool for this settler's work from the stores (looked for every 15 s). */
+function fetchTool(ctx: SimContext, n: NpcState, m: NpcMotion): boolean {
+  if (ctx.now - (m.toolAt ?? -1e9) < 15) return false;
+  m.toolAt = ctx.now;
+  for (const use of toolUsesOf(n)) {
+    const t = storedTool(ctx, n, use, (id) => (m.failed[id] ?? -1e9) > ctx.now - 60);
+    if (!t) continue;
+    setTask(ctx, n, { kind: 'fetch', x: t.chest.x + 1, y: t.chest.y + 1, target: t.chest.id, item: use, progress: 0 });
+    return true;
+  }
+  return false;
 }
 
 function traitsFear(ctx: SimContext, n: NpcState): number {
@@ -443,6 +524,11 @@ function stillValid(ctx: SimContext, n: NpcState, m: NpcMotion): boolean {
   switch (t.kind) {
     case 'eat': return !t.target || !!ctx.state.objects[t.target];
     case 'deliver': return !!t.target && !!ctx.state.objects[t.target];
+    case 'fetch': return !!t.target && !!ctx.state.objects[t.target] && (!t.item?.startsWith('plan:') || !!plans(ctx)[t.item.slice(5)]);
+    case 'build': {
+      const plan = t.target ? plans(ctx)[t.target] : undefined;
+      return !!plan && countItem(getInventory(ctx, n.inventoryId), plan.item) > 0;
+    }
     case 'pick': return !!t.target && !!ctx.state.drops[t.target];
     case 'harvest': return true;
     // A newcomer (or someone sent home) keeps walking until they are at the bed.
@@ -626,7 +712,7 @@ function work(ctx: SimContext, n: NpcState, m: NpcMotion, dt: number): void {
     }
     case 'harvest': {
       if (!arrived(ctx, n, 1.4)) return;
-      t.progress = (t.progress ?? 0) + dt * workSpeed(ctx, n, 'farming');
+      t.progress = (t.progress ?? 0) + dt * workSpeed(ctx, n, 'farming') * toolFactor(ctx, n, 'farm');
       if (t.progress < 1.6) return;
       harvest(ctx, n, t.target!);
       setTask(ctx, n, { kind: 'wander', x: n.x, y: n.y, until: ctx.now + 0.5 });
@@ -649,6 +735,49 @@ function work(ctx: SimContext, n: NpcState, m: NpcMotion, dt: number): void {
       const moved = deliver(ctx, n, t.target!);
       if (!moved) m.failed[t.target!] = ctx.now;
       setTask(ctx, n, { kind: 'wander', x: n.x, y: n.y, until: ctx.now + 1 });
+      return;
+    }
+    case 'fetch': {
+      if (!arrived(ctx, n, 2.2)) return;
+      t.progress = (t.progress ?? 0) + dt;
+      if (t.progress < 0.8) return;
+      if (t.item?.startsWith('plan:')) {
+        const plan = plans(ctx)[t.item.slice(5)];
+        if (!plan || !takeMaterial(ctx, n, t.target!, plan.item)) m.failed[t.target!] = ctx.now;
+      } else {
+        const use = t.item as ToolUse;
+        const best = storedTool(ctx, n, use, (id) => id !== t.target);
+        if (!best || !takeTool(ctx, n, t.target!, best.slot, use)) m.failed[t.target!] = ctx.now;
+        m.toolAt = -1e9; // another use may want a tool too
+      }
+      setTask(ctx, n, { kind: 'wander', x: n.x, y: n.y, until: ctx.now + 0.5 });
+      return;
+    }
+    case 'build': {
+      const plan = t.target ? plans(ctx)[t.target] : undefined;
+      if (!plan) { setTask(ctx, n, { kind: 'wander', x: n.x, y: n.y, until: ctx.now + 0.5 }); return; }
+      if (standsInPlan(ctx, n, plan)) {
+        // Step out of the way first: nobody builds a wall around themselves.
+        const spot = buildSpot(ctx, n, plan);
+        t.x = spot.x;
+        t.y = spot.y;
+        return;
+      }
+      if (!inBuildReach(ctx, n, plan)) return;
+      n.facing = wrapDx(n.x, plan.x + 0.5, ctx.world.width) >= 0 ? 1 : -1;
+      t.progress = (t.progress ?? 0) + dt * workSpeed(ctx, n, 'building') * toolFactor(ctx, n, 'build');
+      if (t.progress < BUILD_TIME[plan.layer]) return;
+      const err = buildPlan(ctx, n, plan);
+      if (err) {
+        plan.blocked = err;
+        m.failed[plan.id] = ctx.now;
+      } else {
+        n.stats.built = (n.stats.built ?? 0) + 1;
+        practise(n, 'building', plan.layer === 'obj' ? 0.08 : 0.03);
+        wearTool(ctx, n, 'build');
+        remember(ctx, n, 'good_work');
+      }
+      setTask(ctx, n, { kind: 'wander', x: n.x, y: n.y, until: ctx.now + 0.3 });
       return;
     }
     case 'chat': {
@@ -690,9 +819,16 @@ function work(ctx: SimContext, n: NpcState, m: NpcMotion, dt: number): void {
       if (Math.abs(dx) < reach && Math.abs(c.y - (sp?.body.h ?? 1) / 2 - (n.y - 1.3)) < 2.4 && m.hitCd <= 0) {
         m.hitCd = 0.9;
         n.facing = dx >= 0 ? 1 : -1;
-        // Guards hit properly; anyone else defending themselves, bare-handed, less so.
-        const dmg = (6 + 1.5 * n.skills.combat) * (does(n, 'guard') ? 1 : 0.6);
-        damageCreature(ctx, c, { physical: dmg }, n.id, { dir: n.facing, power: 6 }, false);
+        // Guards hit properly; anyone else defending themselves, bare-handed, less so. A weapon from
+        // the stores hits as hard as it does for a player, scaled by skill, and wears with each blow.
+        const bare = (6 + 1.5 * n.skills.combat) * (does(n, 'guard') ? 1 : 0.6);
+        const weapon = heldTool(ctx, n, 'guard');
+        const scale = 0.8 + 0.05 * n.skills.combat;
+        const dmg: Record<string, number> = weapon && weapon.power * scale > bare
+          ? Object.fromEntries(Object.entries(weapon.def.weapon!.damage).map(([k, v]) => [k, (v ?? 0) * scale]))
+          : { physical: bare };
+        damageCreature(ctx, c, dmg, n.id, { dir: n.facing, power: 6 }, false);
+        if (weapon) wearTool(ctx, n, 'guard');
         practise(n, 'combat', 0.03);
         if (!ctx.state.creatures[c.id]) {
           n.stats.kills++;
@@ -705,6 +841,12 @@ function work(ctx: SimContext, n: NpcState, m: NpcMotion, dt: number): void {
     default:
       return;
   }
+}
+
+/** How much faster a tool from the stores makes the work (1 without one). */
+export function toolFactor(ctx: SimContext, n: NpcState, use: ToolUse): number {
+  const t = heldTool(ctx, n, use);
+  return t ? 1 + 0.5 * t.power : 1;
 }
 
 function harvest(ctx: SimContext, n: NpcState, key: string): void {
@@ -726,6 +868,7 @@ function harvest(ctx: SimContext, n: NpcState, key: string): void {
   const seed = ctx.content.placedBy.get(`tile:${def.id}`);
   if (seed && countItem(inv, seed) > 0 && placeTile(ctx, t, x, y) === null) new Transaction(ctx).remove(inv.id, seed, 1).commit();
   n.stats.harvested++;
+  wearTool(ctx, n, 'farm');
   practise(n, 'farming', 0.05);
   remember(ctx, n, 'good_work');
 }
@@ -748,18 +891,11 @@ function deliver(ctx: SimContext, n: NpcState, chestId: string): boolean {
   if (!chest?.inventoryId) return false;
   const inv = getInventory(ctx, n.inventoryId);
   let moved = false;
-  const keptSeeds: Record<string, number> = {};
+  const counts = handInCounts(ctx, n);
   for (let i = 0; i < inv.slots.length; i++) {
     const st = inv.slots[i];
-    if (!st) continue;
-    let count = st.count;
-    if (does(n, 'farm') && ctx.content.maps.items.get(st.item)?.place?.tile) {
-      const kept = keptSeeds[st.item] ?? 0;
-      const keep = Math.max(0, Math.min(st.count, SEEDS_KEPT - kept));
-      keptSeeds[st.item] = kept + keep;
-      count -= keep;
-    }
-    if (count <= 0) continue;
+    const count = counts[i] ?? 0;
+    if (!st || count <= 0) continue;
     const target = ctx.state.inventories[chest.inventoryId];
     if (!target) return moved;
     const fit = Math.min(count, capacityFor(ctx, target, st.item));
@@ -841,7 +977,9 @@ export function updateNpcs(ctx: SimContext, dt: number): void {
     const goal = nextWaypoint(ctx, n, m, budget);
     const dx = wrapDx(n.x, goal.x, w.width);
     const k = n.task.kind;
-    const stand = k === 'eat' || k === 'harvest' || k === 'deliver' || k === 'chat' || k === 'brawl' || k === 'party' || k === 'shelter' ? arrived(ctx, n, k === 'chat' ? 1.6 : k === 'harvest' || k === 'brawl' || k === 'party' ? 1.2 : 0.8) : false;
+    const plan = k === 'build' && n.task.target ? plans(ctx)[n.task.target] : undefined;
+    const stand = plan ? inBuildReach(ctx, n, plan) && !standsInPlan(ctx, n, plan)
+      : k === 'eat' || k === 'harvest' || k === 'deliver' || k === 'fetch' || k === 'chat' || k === 'brawl' || k === 'party' || k === 'shelter' ? arrived(ctx, n, k === 'chat' ? 1.6 : k === 'harvest' || k === 'brawl' || k === 'party' ? 1.2 : 0.8) : false;
     let dir = stand || Math.abs(dx) < 0.35 ? 0 : Math.sign(dx);
     if (n.task.kind === 'guard' && n.task.target) {
       const c = ctx.state.creatures[n.task.target];

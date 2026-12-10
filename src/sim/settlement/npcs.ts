@@ -117,7 +117,7 @@ export function recover(ctx: SimContext, n: NpcState, cured: boolean): void {
 }
 
 export function practise(n: NpcState, skill: SkillId, amount: number): void {
-  n.skills[skill] = Math.min(10, Math.round((n.skills[skill] + amount) * 1000) / 1000);
+  n.skills[skill] = Math.min(10, Math.round(((n.skills[skill] ?? 0) + amount) * 1000) / 1000);
 }
 
 // ───────────── generation ─────────────
@@ -158,7 +158,7 @@ export function createNpc(ctx: SimContext, opts: NpcSpawn): NpcState {
   const a = culture ? pick(culture.first, rng.next()) : { ko: '이', en: 'I' };
   const b = culture ? pick(culture.second, rng.next()) : { ko: '름', en: 'rum' };
   const traits = rollTraits(ctx, `npctraits:${id}`);
-  const skills: Record<SkillId, number> = { farming: rng.int(0, 3), hauling: rng.int(0, 3), combat: rng.int(0, 3) };
+  const skills: Record<SkillId, number> = { farming: rng.int(0, 3), hauling: rng.int(0, 3), building: 0, combat: rng.int(0, 3) };
   const tdefs = traits.map((t) => ctx.content.maps.traits.get(t)).filter((t): t is TraitDef => !!t);
   for (const t of tdefs) for (const [k, v] of Object.entries(t.skills ?? {})) if (k in skills) skills[k as SkillId] = Math.min(10, skills[k as SkillId] + v);
   const hpMult = tdefs.reduce((m, t) => m * (t.health ?? 1), 1);
@@ -185,6 +185,8 @@ export function createNpc(ctx: SimContext, opts: NpcSpawn): NpcState {
     arrivedAt: ctx.now, talkedAt: {},
     stats: { harvested: 0, hauled: 0, kills: 0, meals: 0 },
   };
+  // Drawn last so that names, looks and the other skills stay what they were before building existed.
+  n.skills.building = Math.min(10, n.skills.building + rng.int(0, 2));
   if (opts.role === 'settler' && !opts.job) n.job = bestJob(n);
   s.npcs[id] = n;
   return n;

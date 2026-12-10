@@ -28,6 +28,8 @@ export interface GameEvents {
   'wall.broken': { x: number; y: number; wall: string; by: string };
   'tree.felled': { x: number; y: number; logs: number; by: string };
   'block.placed': { playerId: string; item: string; x: number; y: number };
+  /** A settler built a construction plan. */
+  'plan.built': { planId: string; npcId: string; item: string; layer: string; x: number; y: number };
   'structure.collapsed': { x: number; y: number };
   'object.placed': { objectId: string; def: string; owner: string; x: number; y: number };
   'object.removed': { objectId: string; def: string; cause: string; owner: string; x: number; y: number };

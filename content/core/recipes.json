@@ -3075,6 +3075,33 @@
   "station": "workbench"
  },
  {
+  "id": "storehouse",
+  "category": "furniture",
+  "inputs": [
+   {
+    "item": "plank",
+    "count": 16
+   },
+   {
+    "item": "log",
+    "count": 4
+   },
+   {
+    "item": "rope",
+    "count": 2
+   }
+  ],
+  "outputs": [
+   {
+    "item": "storehouse",
+    "count": 1
+   }
+  ],
+  "time": 8,
+  "xp": 6,
+  "station": "workbench"
+ },
+ {
   "id": "wood_door",
   "category": "furniture",
   "inputs": [

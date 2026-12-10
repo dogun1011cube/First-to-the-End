@@ -187,6 +187,8 @@ details.advanced summary { cursor: pointer; color: var(--dim); }
 .hud-fps { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); font: 12px ui-monospace, monospace; text-shadow: 0 1px 2px #000; }
 .hud-saving { position: absolute; right: 14px; bottom: 14px; font-size: 12px; color: var(--dim); opacity: 0; transition: opacity .3s; }
 .hud-saving.on { opacity: 1; }
+.hud-plan { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); display: none; padding: 4px 12px; border-radius: 6px; background: rgba(40, 80, 150, .82); border: 1px solid #7fb0ff; color: #e6f0ff; font-size: 13px; pointer-events: none; text-shadow: 0 1px 2px #000; }
+.hud-plan.on { display: block; }
 
 /* Slots */
 .slot { position: relative; width: var(--slot); height: var(--slot); background: rgba(22,26,38,0.92); border: 1px solid #0c0e14; border-radius: 4px; box-shadow: inset 0 0 0 1px #ffffff14, inset 0 -2px 0 #0006; display: flex; align-items: center; justify-content: center; pointer-events: auto; cursor: pointer; }

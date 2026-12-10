@@ -6,6 +6,8 @@
  * coordinates are unwrapped to the copy of the world nearest the camera.
  */
 import { raidAlarm as settlementAlarm } from '../../sim/settlement/director';
+import { heldTool, type ToolUse } from '../../sim/settlement/stores';
+import { planAt, planLayerOf, planList } from '../../sim/settlement/construction';
 import { doorMaxHp } from '../../sim/world/doors';
 import Phaser from 'phaser';
 import type { SimContext } from '../../sim/context';
@@ -44,8 +46,11 @@ interface NpcView {
   workPhase: number;
 }
 
-/** What a person holds: what they carry, else the tool of their job. */
-const JOB_TOOL: Record<string, string> = { farmer: 'sickle', guard: 'stone_spear' };
+/** The tool use behind a task or a job (what a settler would have in hand for it). */
+function toolUseFor(task: string, job: string): ToolUse | null {
+  if (task === 'guard' || task === 'harvest' || task === 'build') return task === 'harvest' ? 'farm' : task;
+  return job === 'farmer' ? 'farm' : job === 'guard' ? 'guard' : job === 'builder' ? 'build' : null;
+}
 
 interface PlayerView {
   body: Phaser.GameObjects.Sprite;
@@ -69,6 +74,8 @@ export class EntityRenderer {
   private wires: Phaser.GameObjects.Graphics;
   private warnings: Phaser.GameObjects.Graphics;
   private doorMarks: Phaser.GameObjects.Graphics;
+  private planSprites = new Map<string, Phaser.GameObjects.Image>();
+  private planMarks: Phaser.GameObjects.Graphics;
   private seen = new Set<string>();
   time = 0;
 
@@ -98,6 +105,8 @@ export class EntityRenderer {
     layers.overlay.add(this.warnings);
     this.doorMarks = scene.add.graphics();
     layers.overlay.add(this.doorMarks);
+    this.planMarks = scene.add.graphics();
+    layers.overlay.add(this.planMarks);
   }
 
   /** Sagging wires from poles to what they connect, and a blinking bolt over unpowered machines. */
@@ -146,7 +155,7 @@ export class EntityRenderer {
     }
   }
 
-  update(ctx: SimContext, dt: number, refX: number, view: { x0: number; y0: number; x1: number; y1: number }, light: LightMap, localId: string, cursor: { x: number; y: number; show: boolean }): void {
+  update(ctx: SimContext, dt: number, refX: number, view: { x0: number; y0: number; x1: number; y1: number }, light: LightMap, localId: string, cursor: { x: number; y: number; show: boolean; plan?: boolean }): void {
     this.time += dt;
     const W = ctx.world.width;
     const inView = (x: number, y: number, m = 4) => x > view.x0 - m && x < view.x1 + m && y > view.y0 - m && y < view.y1 + m;
@@ -287,6 +296,8 @@ export class EntityRenderer {
     }
     for (const [id, v] of this.players) if (!this.seen.has(id)) { v.body.destroy(); v.held.destroy(); v.name?.destroy(); this.players.delete(id); }
 
+    this.drawPlans(ctx, refX, inView);
+
     // ── settlers and merchants ──
     this.seen.clear();
     const village = ctx.state.ext.settlement as SettlementState | undefined;
@@ -386,7 +397,7 @@ export class EntityRenderer {
     if (v.label !== label) { v.name.setText(label).setColor(labelColor); v.label = label; }
     const t = n.task;
     const sleeping = t.kind === 'sleep';
-    const working = (t.kind === 'harvest' || t.kind === 'deliver') && (t.progress ?? 0) > 0
+    const working = (t.kind === 'harvest' || t.kind === 'deliver' || t.kind === 'build') && (t.progress ?? 0) > 0
       || t.kind === 'guard' && !!t.target && Math.abs(wrapDx(n.x, t.x, ctx.world.width)) < 2.2;
     let frame: number = PF.idle;
     if (sleeping) frame = PF.dead;
@@ -406,17 +417,22 @@ export class EntityRenderer {
     const hurt = n.hurtAt !== undefined && ctx.now - n.hurtAt < 0.15;
     const tint = lightTint(light.sample(x, y - 1.4), 0.24);
     v.body.setTint(hurt ? 0xff5050 : tint);
-    // Held item: the first thing carried, else the job's tool.
+    // Held item: the real tool for the work in hand (from the stores), else the first thing carried.
     const inv = ctx.state.inventories[n.inventoryId];
-    const carried = inv?.slots.find((s) => s)?.item;
-    const item = sleeping ? undefined : carried ?? (n.role === 'settler' ? JOB_TOOL[n.job] : undefined);
+    const use = n.role === 'settler' ? toolUseFor(t.kind, n.job) : null;
+    const toolSlot = use ? heldTool(ctx, n, use)?.slot : undefined;
+    const tool = toolSlot !== undefined ? inv?.slots[toolSlot]?.item : undefined;
+    const toolTask = t.kind === 'guard' || t.kind === 'harvest' || t.kind === 'build';
+    const carried = toolTask && tool ? tool : inv?.slots.find((s) => s)?.item;
+    const item = sleeping ? undefined : carried;
     if (item && ctx.content.maps.items.has(item)) {
       v.held.setTexture(this.art.iconTexture(item)).setVisible(true);
       const [hx, hy] = handOffset(frame);
       const dir = n.facing;
-      let rot = item === carried ? 0 : -0.6 * dir;
+      const asTool = item === tool;
+      let rot = asTool ? -0.6 * dir : 0;
       if (frame >= PF.swing0 && frame < PF.swing0 + PF.swingN) rot = (-2.0 + (frame - PF.swing0) * 1.1) * dir;
-      v.held.setPosition(x * TS + (hx - 8) * dir, y * TS - PLAYER_FH + hy + 1).setScale(item === carried ? 0.5 : 0.7).setFlipX(dir < 0).setRotation(rot).setOrigin(dir > 0 ? 0.25 : 0.75, 0.75).setTint(tint);
+      v.held.setPosition(x * TS + (hx - 8) * dir, y * TS - PLAYER_FH + hy + 1).setScale(asTool ? 0.7 : 0.5).setFlipX(dir < 0).setRotation(rot).setOrigin(dir > 0 ? 0.25 : 0.75, 0.75).setTint(tint);
     } else v.held.setVisible(false);
     // Name, mood/emote and health.
     const top = y * TS - PLAYER_FH - 2 + (sleeping ? 10 : 0);
@@ -442,7 +458,40 @@ export class EntityRenderer {
     }
   }
 
-  private drawCursor(ctx: SimContext, me: PlayerState | undefined, refX: number, cur: { x: number; y: number; show: boolean }): void {
+  /**
+   * Construction plans as blueprints: the item's look, faded and tinted, in a frame whose colour says
+   * how it stands (blue: ready for a builder, amber: waiting for material, grey: waiting for support).
+   */
+  private drawPlans(ctx: SimContext, refX: number, inView: (x: number, y: number, m?: number) => boolean): void {
+    const W = ctx.world.width;
+    const g = this.planMarks;
+    g.clear();
+    const live = new Set<string>();
+    for (const pl of planList(ctx)) {
+      const px = near(pl.x, refX, W);
+      if (!inView(px, pl.y, 6)) continue;
+      const color = !pl.blocked ? 0x7fb0ff : pl.blocked === 'no_material' ? 0xffb050 : 0x9a9aa6;
+      let img = this.planSprites.get(pl.id);
+      if (!img) {
+        img = this.scene.add.image(0, 0, 'px').setOrigin(0, 1);
+        this.layers.overlay.add(img);
+        this.planSprites.set(pl.id, img);
+      }
+      live.add(pl.id);
+      const od = pl.layer === 'obj' ? ctx.content.maps.objects.get(ctx.content.maps.items.get(pl.item)?.place?.object ?? '') : undefined;
+      if (od && this.art.objectSprite(od.id)) {
+        const [w, h] = od.size;
+        img.setTexture(`obj:${od.id}`, 0).setDisplaySize(w * TS, h * TS).setPosition(px * TS, (pl.y + 1) * TS).setAlpha(0.4).setTint(color);
+        g.lineStyle(1, color, 0.85).strokeRect(px * TS + 0.5, (pl.y - h + 1) * TS + 0.5, w * TS - 1, h * TS - 1);
+      } else {
+        img.setTexture(this.art.iconTexture(pl.item)).setDisplaySize(TS, TS).setPosition(px * TS, (pl.y + 1) * TS).setAlpha(pl.layer === 'bg' ? 0.25 : 0.45).setTint(color);
+        g.lineStyle(1, color, pl.layer === 'bg' ? 0.45 : 0.85).strokeRect(px * TS + 0.5, pl.y * TS + 0.5, TS - 1, TS - 1);
+      }
+    }
+    for (const [id, img] of this.planSprites) if (!live.has(id)) { img.destroy(); this.planSprites.delete(id); }
+  }
+
+  private drawCursor(ctx: SimContext, me: PlayerState | undefined, refX: number, cur: { x: number; y: number; show: boolean; plan?: boolean }): void {
     this.cursor.clear();
     this.ghost.setVisible(false);
     if (!me || !me.status.alive || !cur.show) return;
@@ -453,6 +502,21 @@ export class EntityRenderer {
     const stack = ctx.state.inventories[me.inventoryId]?.slots[me.selected];
     const def = stack ? ctx.content.maps.items.get(stack.item) : undefined;
     const vx = near(tx, refX, W);
+    if (cur.plan && stack && planLayerOf(ctx, stack.item)) {
+      // Plan mode: the blueprint goes where the item would, reach aside (builders do the walking).
+      const layer = planLayerOf(ctx, stack.item)!;
+      const od = layer === 'obj' ? ctx.content.maps.objects.get(def!.place!.object!) : undefined;
+      if (od && this.art.objectSprite(od.id)) {
+        const o = placementOrigin(od, ctx.world.wrap(cur.x), cur.y);
+        const free = !Array.from({ length: od.size[0] * od.size[1] }, (_, i) => [o.x + (i % od.size[0]), o.y - Math.floor(i / od.size[0])])
+          .some(([cx, cy]) => planAt(ctx, cx!, cy!, false) || ctx.world.tiles.fg(ctx.world.wrap(cx!), cy!) !== 0 && ctx.world.solidAt(ctx.world.wrap(cx!), cy!) || ctx.world.objectAt(ctx.world.wrap(cx!), cy!));
+        this.ghost.setTexture(`obj:${od.id}`, 0).setVisible(true).setFlipX(false).setPosition(near(o.x, refX, W) * TS, (o.y + 1) * TS).setTint(free ? 0x80b0ff : 0xff6060);
+        return;
+      }
+      const taken = layer === 'bg' ? ctx.world.tiles.bg(wx, ty) !== 0 || !!planAt(ctx, wx, ty, true) : ctx.world.solidAt(wx, ty) || !!ctx.world.objectAt(wx, ty) || !!planAt(ctx, wx, ty, false);
+      this.cursor.lineStyle(1, taken ? 0xff6a6a : 0x80b0ff, 0.95).strokeRect(vx * TS + 0.5, ty * TS + 0.5, TS - 1, TS - 1);
+      return;
+    }
     if (def?.place && !def.tool) {
       if (def.place.object) {
         const od = ctx.content.maps.objects.get(def.place.object);
@@ -492,7 +556,9 @@ export class EntityRenderer {
     for (const v of this.players.values()) { v.body.destroy(); v.held.destroy(); v.name?.destroy(); }
     for (const v of this.npcs.values()) this.destroyNpc(v);
     this.objects.clear(); this.creatures.clear(); this.drops.clear(); this.projectiles.clear(); this.players.clear(); this.npcs.clear();
-    this.crack.destroy(); this.cursor.destroy(); this.ghost.destroy();
+    this.crack.destroy(); this.cursor.destroy(); this.ghost.destroy(); this.planMarks.destroy();
+    for (const img of this.planSprites.values()) img.destroy();
+    this.planSprites.clear();
   }
 
   /** Sprite of the local player (camera follow target). */

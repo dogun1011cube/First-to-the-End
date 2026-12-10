@@ -1,7 +1,7 @@
 /**
  * Settlement system pack: settlers, houses, the walking merchant. Registered with the simulation
  * as a system module (frame: movement and work; medium: needs and mood; slow: houses, arrivals,
- * merchant visits) plus listeners for beds being placed or removed and for slept-through nights.
+ * merchant visits, events, goals, the low-food warning) plus listeners for beds being placed or removed and for slept-through nights.
  */
 import type { Simulation } from '../sim';
 import type { SimContext } from '../context';
@@ -13,7 +13,9 @@ import { updateMerchant } from './merchant';
 import { houseGone, recheckHousesNear, updateVillage } from './village';
 import { raidKilled, updateDirector } from './director';
 import { updateGoals } from './goals';
+import { checkFood } from './stores';
 import './commands';
+import './construction';
 
 export function settlementModule(sim: Simulation): void {
   const ctx = sim.ctx;
@@ -27,6 +29,7 @@ export function settlementModule(sim: Simulation): void {
       updateMerchant(c);
       updateDirector(c);
       updateGoals(c);
+      checkFood(c);
     },
   });
   // Beds become houses at once; furniture, lights and doors re-judge the houses around them.
@@ -43,6 +46,10 @@ export function settlementModule(sim: Simulation): void {
     if (h) houseGone(ctx, h);
     recheckHousesNear(ctx, e.x, e.y);
   }, { name: 'settlement.objectRemoved' });
+  // A wall or roof block a builder put up may be what finishes a house.
+  ctx.events.on('plan.built', (e) => {
+    if (ctx.authority && e.layer !== 'obj') recheckHousesNear(ctx, e.x, e.y);
+  }, { name: 'settlement.planBuilt' });
   ctx.events.on('entity.died', (e) => {
     if (ctx.authority && e.kind === 'creature' && ctx.state.ext.settlement) raidKilled(ctx, e.entityId);
   }, { name: 'settlement.raidKill' });

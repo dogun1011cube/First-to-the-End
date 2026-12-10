@@ -14,7 +14,7 @@ import { dayFraction } from '../world/weather';
 import { findStandSpot, nearestStandSpot } from '../world/spawn';
 import { settlement, type NpcState } from './state';
 import { createNpc, NPC_H, NPC_W, onNpcMarketClosed, settlers, startLeaving } from './npcs';
-import { anchorOf } from './ai';
+import { anchorOf } from './state';
 
 /** Days between visits, and how long a visit lasts at most. */
 export const VISIT_EVERY = 3;
