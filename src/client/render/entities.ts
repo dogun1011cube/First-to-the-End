@@ -189,7 +189,7 @@ export class EntityRenderer {
       const st = o.state as { open?: boolean; running?: boolean; status?: string; lit?: boolean; dir?: number; charge?: number };
       const power = ctx.content.fn(o.def, 'power');
       const fluid = fluidFn(ctx, o.def);
-      if (fluid && fluid.role !== 'pump') {
+      if (fluid && fluid.role !== 'pump' && fluid.role !== 'intake') {
         frame = this.fluidFrame(ctx, o, fluid.role, spr.frames.length, spr.fps);
         this.drawFluid(ctx, o, fluid.role, x, def.size);
       } else if (ctx.content.fn(o.def, 'conveyor')) {

@@ -4369,5 +4369,53 @@
   "art": {
    "shape": "object"
   }
+ },
+ {
+  "id": "steam_engine",
+  "name": {
+   "en": "Steam Engine",
+   "ko": "증기 기관"
+  },
+  "desc": {
+   "en": "Place touching a water pipe; give it fuel.",
+   "ko": "물 파이프에 닿게 설치하고 연료를 넣습니다."
+  },
+  "category": "placeable",
+  "material": "iron",
+  "stackSize": 10,
+  "weight": 30,
+  "volume": 8,
+  "value": 70,
+  "color": "#9a8a6a",
+  "place": {
+   "object": "steam_engine"
+  },
+  "art": {
+   "shape": "object"
+  }
+ },
+ {
+  "id": "lava_generator",
+  "name": {
+   "en": "Geothermal Generator",
+   "ko": "지열 발전기"
+  },
+  "desc": {
+   "en": "Place touching a pipe full of lava.",
+   "ko": "용암이 찬 파이프에 닿게 설치합니다."
+  },
+  "category": "placeable",
+  "material": "iron",
+  "stackSize": 10,
+  "weight": 40,
+  "volume": 8,
+  "value": 120,
+  "color": "#ff7a28",
+  "place": {
+   "object": "lava_generator"
+  },
+  "art": {
+   "shape": "object"
+  }
  }
 ]

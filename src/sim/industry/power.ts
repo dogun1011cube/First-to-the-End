@@ -194,16 +194,56 @@ export function fuelValue(ctx: SimContext, item: string): number {
   return ctx.content.maps.items.get(item)?.fuel?.energy ?? 0;
 }
 
+/**
+ * Sources fed by another system (steam engines and lava generators drink from the liquid network):
+ * how many watts the feed could give this second, and taking what `joules` of output used up.
+ * Registered by that system so this module need not know about liquids.
+ */
+export interface SourceFeed {
+  /** Watts the liquid allows this second (Infinity if the liquid is not the limit). */
+  capacity(ctx: SimContext, o: ObjectState, f: PowerFn, dt: number): number;
+  use(ctx: SimContext, o: ObjectState, f: PowerFn, joules: number): void;
+}
+const FEEDS = new Map<string, SourceFeed>();
+
+export function registerSourceFeed(source: 'steam' | 'lava', feed: SourceFeed): void {
+  FEEDS.set(source, feed);
+}
+
+/** Whether a source burns fuel from its slots (burners and steam engines). */
+export function burnsFuel(f: PowerFn): boolean {
+  return f.source === 'fuel' || f.source === 'steam';
+}
+
 /** Watts a generator can supply this second (refuelling a fuel generator if it needs to). */
 function generatorCapacity(ctx: SimContext, o: ObjectState, f: PowerFn, dt: number): number {
   const watts = f.watts ?? 0;
+  const feed = f.source ? FEEDS.get(f.source) : undefined;
+  if (f.source === 'lava') {
+    const cap = feed ? Math.min(watts, feed.capacity(ctx, o, f, dt)) : 0;
+    o.state.status = cap > 0 ? 'working' : 'no_lava';
+    return cap;
+  }
+  if (f.source === 'steam') {
+    const water = feed ? feed.capacity(ctx, o, f, dt) : 0;
+    if (water <= 0) { o.state.status = 'no_water'; return 0; }
+    const burn = burnerCapacity(ctx, o, f, dt);
+    o.state.status = burn > 0 ? 'working' : 'no_fuel';
+    return Math.min(water, burn);
+  }
   if (f.source === 'solar') {
     const def = ctx.content.maps.objects.get(o.def);
     const [w, h] = def?.size ?? [1, 1];
     const open = ctx.world.skyExposed(o.x + w / 2, o.y - h + 1);
     return open ? watts * sunlight(ctx, o.x) : 0;
   }
-  // Fuel: keep at least one second of full output in the burner.
+  return burnerCapacity(ctx, o, f, dt);
+}
+
+/** A burner's watts this second, refuelling from its slots or a touching chest when low. */
+function burnerCapacity(ctx: SimContext, o: ObjectState, f: PowerFn, dt: number): number {
+  const watts = f.watts ?? 0;
+  // Keep at least one second of full output in the burner.
   let burn = Number(o.state.burn ?? 0);
   if (burn < watts * dt) {
     const invs = sources(ctx, o);
@@ -213,7 +253,7 @@ function generatorCapacity(ctx: SimContext, o: ObjectState, f: PowerFn, dt: numb
       if (s) { pick = { inv: id, item: s.item }; break; }
     }
     if (pick && new Transaction(ctx).remove(pick.inv, pick.item, 1).commit().ok) {
-      burn += fuelValue(ctx, pick.item) * FUEL_JOULES;
+      burn += fuelValue(ctx, pick.item) * FUEL_JOULES * (f.efficiency ?? 1);
       o.state.fuelItem = pick.item;
     }
     o.state.burn = burn;
@@ -322,9 +362,12 @@ export function updatePower(ctx: SimContext, dt: number): void {
     // Fuel generators only spin up (and burn fuel) for what the sun does not cover.
     let fuelCap = 0, standby = 0;
     for (const g of fuel) {
-      g.cap = need - solarUse > 0 ? generatorCapacity(ctx, g.o, g.f, dt) : 0;
+      const spin = need - solarUse > 0;
+      g.cap = spin ? generatorCapacity(ctx, g.o, g.f, dt) : 0;
       fuelCap += g.cap;
-      if (g.cap === 0 && (Number(g.o.state.burn ?? 0) > 0 || hasFuel(ctx, g.o))) standby += g.f.watts ?? 0;
+      const feed = g.f.source ? FEEDS.get(g.f.source) : undefined;
+      if (!spin && feed) g.o.state.status = 'idle';
+      if (g.cap === 0 && (burnsFuel(g.f) ? Number(g.o.state.burn ?? 0) > 0 || hasFuel(ctx, g.o) : !!feed && feed.capacity(ctx, g.o, g.f, dt) > 0)) standby += g.f.watts ?? 0;
     }
     const fuelUse = Math.min(fuelCap, need - solarUse);
     const production = solarUse + fuelUse;
@@ -338,7 +381,9 @@ export function updatePower(ctx: SimContext, dt: number): void {
     for (const [list, cap, use] of [[solar, solarCap, solarUse], [fuel, fuelCap, fuelUse]] as const) {
       for (const g of list) {
         const out = cap > 0 ? g.cap * (use / cap) : 0;
-        if (g.f.source !== 'solar') drain(g.o, out * dt);
+        if (burnsFuel(g.f)) drain(g.o, out * dt);
+        const feed = g.f.source ? FEEDS.get(g.f.source) : undefined;
+        if (feed && out > 0) feed.use(ctx, g.o, g.f, out * dt);
         g.o.state.running = out > 0;
         g.o.state.output = Math.round(out);
         if (ctx.content.fn(g.o.def, 'light')) g.o.state.lit = out > 0;

@@ -303,6 +303,35 @@ const OBJ: Record<string, ObjPainter> = {
     b.vline(1, 4, H - 1, p[1]!); b.vline(W - 2, 4, H - 1, p[1]!);
     b.hline(1, W - 2, 5, p[0]!);
   },
+  steamengine(b, p, f, W, H) {
+    // Boiler drum with a firebox on the left, a piston and a flywheel on the right, a chimney that
+    // puffs while running (frame 0 = cold).
+    b.rect(1, 5, 11, H - 7, p[1]!); b.hline(2, 10, 4, p[2]!); b.hline(1, 11, 5, p[2]!);
+    for (let x = 3; x < 11; x += 3) b.vline(x, 6, H - 3, shade(p[1]!, 0.8));
+    b.rect(2, H - 6, 5, 3, p[0]!);
+    if (f > 0) { b.hline(3, 5, H - 4, hex('#ff8a2a')); b.set(4 - (f % 2), H - 5, hex('#ffd060')); }
+    b.rect(3, 0, 2, 5, p[0]!);
+    if (f > 0) { const k = f - 1; b.set(4 + (k % 2), Math.max(0, 1 - k), withAlpha(p[3]!, 200)); b.set(3 + k, 0, withAlpha(p[3]!, 150)); }
+    b.rect(12, 7, 5, 3, p[1]!); b.hline(12, 16, 7, p[2]!);
+    const px = 12 + [0, 1, 3, 1][f % 4]!;
+    b.rect(px, 8, 2, 1, p[3]!);
+    const cx = W - 5, cy = H - 7;
+    for (let a = 0; a < 16; a++) { const t = (a / 16) * Math.PI * 2; b.set(cx + Math.round(Math.cos(t) * 3.5), cy + Math.round(Math.sin(t) * 3.5), p[2]!); }
+    const t0 = (f / 4) * Math.PI * 2;
+    b.line(cx, cy, cx + Math.round(Math.cos(t0) * 3), cy + Math.round(Math.sin(t0) * 3), p[3]!);
+    b.line(px + 1, 8, cx + Math.round(Math.cos(t0) * 2), cy + Math.round(Math.sin(t0) * 2), p[0]!);
+    b.rect(0, H - 2, W, 2, p[0]!); b.hline(1, W - 2, H - 2, shade(p[1]!, 0.7));
+  },
+  lavagen(b, p, f, W, H) {
+    // Heavy brick housing around a glowing core with turbine vanes; the core pulses while running.
+    b.rect(0, 2, W, H - 2, p[1]!); b.hline(0, W - 1, 2, p[2]!); b.vline(W - 1, 2, H - 1, p[0]!);
+    for (let y = 4; y < H - 1; y += 3) for (let x = (y % 2) * 2; x < W; x += 4) b.set(x, y, p[0]!);
+    b.rect(4, 5, W - 8, H - 8, p[0]!);
+    const glow = f > 0 ? p[3]! : shade(p[3]!, 0.25);
+    b.rect(5, 6, W - 10, H - 10, glow);
+    if (f > 0) { b.set(5 + (f % (W - 10)), 6, hex('#ffe080')); b.set(W - 6 - (f % 3), H - 5, hex('#ffe080')); }
+    b.rect(6, 0, 4, 2, p[0]!); b.set(7, 0, f > 0 ? withAlpha(p[3]!, 180) : p[0]!);
+  },
   ramp(b, p, f, W, H) {
     // A belt climbing from the bottom-left corner to the top-right one over a braced frame, its
     // chevrons scrolling like a flat belt's. Drawn climbing right; mirrored for left.
@@ -427,7 +456,7 @@ const OBJ_FRAMES: Record<string, { n: number; fps: number }> = {
   // Machines animate only while running (see the object renderer); frame 0 is "off".
   generator: { n: 4, fps: 0.15 }, elamp: { n: 2, fps: 0 }, belt: { n: 4, fps: 0.1 }, inserter: { n: 5, fps: 0.16 }, battery: { n: 5, fps: 0 }, efurnace: { n: 4, fps: 0.2 }, autocrafter: { n: 4, fps: 0.25 },
   // Pipes: one frame per set of joined sides. Outlets: closed/open. Pumps and sprinklers run like machines.
-  ramp: { n: 4, fps: 0.1 }, sorter: { n: 4, fps: 0.1 },
+  ramp: { n: 4, fps: 0.1 }, sorter: { n: 4, fps: 0.1 }, steamengine: { n: 4, fps: 0.18 }, lavagen: { n: 4, fps: 0.3 },
   pipe: { n: 16, fps: 0 }, pump: { n: 3, fps: 0.15 }, outlet: { n: 2, fps: 0 }, sprinkler: { n: 3, fps: 0.2 },
 };
 

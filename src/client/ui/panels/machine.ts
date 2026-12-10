@@ -101,6 +101,8 @@ export function machineSection(session: Session, o: ObjectState, act: MachineAct
     live.push(() => {
       out.textContent = t('machine.output', { n: fmt(Number(o.state.output ?? 0)), max: fmt(f.watts ?? 0) });
       if (f.source === 'solar') fuel.textContent = Number(o.state.output ?? 0) > 0 || o.state.running ? t('machine.sunny') : t('machine.noSun');
+      else if (f.source === 'lava') fuel.textContent = o.state.status === 'no_lava' ? t('machine.noLava') : t('machine.lavaOk');
+      else if (f.source === 'steam' && o.state.status === 'no_water') fuel.textContent = t('machine.noWater');
       else {
         const burn = Number(o.state.burn ?? 0);
         const secs = burn / Math.max(1, f.watts ?? 1);
@@ -110,7 +112,9 @@ export function machineSection(session: Session, o: ObjectState, act: MachineAct
       }
     });
     el.append(out, fuel);
-    if (f.source !== 'solar') el.appendChild(h('div.hint', null, t('machine.fuelHint', { kj: fmt(FUEL_JOULES / 1000) })));
+    if (f.source === 'steam') el.appendChild(h('div.hint', null, t('machine.steamHint', { kj: fmt((FUEL_JOULES * (f.efficiency ?? 1)) / 1000) })));
+    else if (f.source === 'lava') el.appendChild(h('div.hint', null, t('machine.lavaHint')));
+    else if (f.source !== 'solar') el.appendChild(h('div.hint', null, t('machine.fuelHint', { kj: fmt(FUEL_JOULES / 1000) })));
   } else if (f?.role === 'sink') {
     el.appendChild(h('div', null, t('machine.draw', { n: fmt(f.watts ?? 0) })));
   } else if (f?.role === 'battery') {

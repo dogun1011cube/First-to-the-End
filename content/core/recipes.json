@@ -3975,5 +3975,78 @@
     "mechanics"
    ]
   }
+ },
+ {
+  "id": "steam_engine",
+  "category": "power",
+  "inputs": [
+   {
+    "item": "iron_ingot",
+    "count": 12
+   },
+   {
+    "item": "gear",
+    "count": 4
+   },
+   {
+    "item": "pipe",
+    "count": 4
+   },
+   {
+    "item": "wire",
+    "count": 4
+   }
+  ],
+  "outputs": [
+   {
+    "item": "steam_engine",
+    "count": 1
+   }
+  ],
+  "time": 10,
+  "xp": 10,
+  "station": "anvil",
+  "requires": {
+   "techs": [
+    "electricity",
+    "mechanics"
+   ]
+  }
+ },
+ {
+  "id": "lava_generator",
+  "category": "power",
+  "inputs": [
+   {
+    "item": "steel_ingot",
+    "count": 10
+   },
+   {
+    "item": "pipe",
+    "count": 6
+   },
+   {
+    "item": "wire",
+    "count": 8
+   },
+   {
+    "item": "stone_brick",
+    "count": 10
+   }
+  ],
+  "outputs": [
+   {
+    "item": "lava_generator",
+    "count": 1
+   }
+  ],
+  "time": 14,
+  "xp": 14,
+  "station": "anvil",
+  "requires": {
+   "techs": [
+    "geothermal"
+   ]
+  }
  }
 ]

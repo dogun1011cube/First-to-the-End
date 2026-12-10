@@ -257,7 +257,11 @@ export type ObjectFunction =
   | { type: 'market'; treasury: number; tax?: number; stock: Array<{ item: string; target: number }> }
   /** Electric network member: generator ('source', fuel or solar), consumer ('sink') or pole ('node'). */
   /** Power grid member. Batteries charge and discharge at up to `watts` and hold `store` joules. */
-  | { type: 'power'; role: 'source' | 'sink' | 'node' | 'battery'; watts?: number; range?: number; source?: 'fuel' | 'solar'; store?: number }
+  /**
+   * Power: sources burn fuel, follow the sun, or (steam / lava) feed on the liquid network they
+   * touch; `efficiency` scales the joules a fuel unit gives (steam engines get more than burners).
+   */
+  | { type: 'power'; role: 'source' | 'sink' | 'node' | 'battery'; watts?: number; range?: number; source?: 'fuel' | 'solar' | 'steam' | 'lava'; store?: number; efficiency?: number }
   /** A 1×1 belt that carries dropped items lying on it (and walkers) at `speed` tiles/s. */
   /** Belt; a `ramp` lifts what it carries one tile up (entered from the belt below its low end). */
   | { type: 'conveyor'; speed: number; ramp?: boolean }
@@ -272,7 +276,7 @@ export type ObjectFunction =
    * units (255 = one full tile); pumps draw and outlets release up to `rate` units/s; sprinklers
    * use `rate` units/s of water to water crops within `radius`.
    */
-  | { type: 'fluid'; role: 'pipe' | 'pump' | 'tank' | 'outlet' | 'sprinkler'; capacity: number; rate?: number; radius?: number };
+  | { type: 'fluid'; role: 'pipe' | 'pump' | 'tank' | 'outlet' | 'sprinkler' | 'intake'; capacity: number; rate?: number; radius?: number; /** intake: joules a unit of liquid gives a machine */ joulesPerUnit?: number };
 
 export interface ObjectDef {
   id: string;

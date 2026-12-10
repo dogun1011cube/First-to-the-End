@@ -6,10 +6,10 @@ import { describe, expect, it } from 'vitest';
 import { makeSim, makePlayer } from '../helpers';
 import type { Simulation } from '../../src/sim/sim';
 import type { ObjectState, PlayerState } from '../../src/sim/state';
-import { Transaction } from '../../src/sim/actor/inventory';
+import { Transaction, countItem, getInventory } from '../../src/sim/actor/inventory';
 import { placeObject, removeObject } from '../../src/sim/world/objects';
 import { fluidNetworkOf, fluidNetworks, sprinklerWaters, updateFluids } from '../../src/sim/industry/fluids';
-import { networkOf } from '../../src/sim/industry/power';
+import { FUEL_JOULES, fuelValue, networkOf } from '../../src/sim/industry/power';
 import { LIQ_FULL, LIQ_LAVA, LIQ_WATER, META_PLACED } from '../../src/sim/world/constants';
 import { Simulation as Sim } from '../../src/sim/sim';
 
@@ -188,6 +188,66 @@ describe('liquid networks', () => {
     expect(spr.state.watering).toBe(false);
     r.sim.advance(2.5);
     expect(sprinklerWaters(r.sim.ctx, r.x + 6, r.gy)).toBe(false);
+  });
+
+  it('a steam engine boils piped water with fuel; a geothermal generator runs on piped lava', () => {
+    const r = setup();
+    const tank = r.put('fluid_tank', -3);
+    r.put('pipe', -1);
+    const engine = r.put('steam_engine', 0);
+    r.put('power_pole', 4);
+    const lamps = [r.put('electric_lamp', 6), r.put('electric_lamp', 7), r.put('electric_lamp', 8)];
+    expect(networkOf(r.sim.ctx, engine.id)).toBe(networkOf(r.sim.ctx, lamps[0]!.id));
+    expect(fluidNetworkOf(r.sim.ctx, engine.id)).toBe(fluidNetworkOf(r.sim.ctx, tank.id));
+    const fill = (o: ObjectState, item: string, n: number) => {
+      const tx = new Transaction(r.sim.ctx);
+      tx.addItem(o.inventoryId!, item, n);
+      expect(tx.commit().ok).toBe(true);
+    };
+    fill(engine, 'coal', 3);
+    // No water yet: cold, lamps dark, fuel untouched.
+    r.sim.advance(2.5);
+    expect(engine.state.status).toBe('no_water');
+    expect(lamps.every((l) => !l.state.lit)).toBe(true);
+    expect(countItem(getInventory(r.sim.ctx, engine.inventoryId!), 'coal')).toBe(3);
+
+    tank.state.liq = 2000;
+    tank.state.liqType = LIQ_WATER;
+    r.sim.advance(1.5);
+    const before = netAmount(r.sim, tank);
+    r.sim.advance(20);
+    expect(engine.state.status).toBe('working');
+    expect(lamps.every((l) => l.state.lit)).toBe(true);
+    expect(Number(engine.state.output)).toBe(24);
+    // 24 W for 20 s at 100 J per unit ≈ 4.8 units of water.
+    const used = before - netAmount(r.sim, tank);
+    expect(used).toBeGreaterThanOrEqual(4);
+    expect(used).toBeLessThanOrEqual(6);
+    // A fuel unit gives half again a burner's joules.
+    expect(Number(engine.state.burn)).toBeLessThanOrEqual(fuelValue(r.sim.ctx, 'coal') * FUEL_JOULES * 1.5);
+    expect(countItem(getInventory(r.sim.ctx, engine.inventoryId!), 'coal')).toBe(2);
+
+    // Geothermal: lava in, power out, no fuel.
+    const r2 = setup();
+    const t2 = r2.put('fluid_tank', -3);
+    r2.put('pipe', -1);
+    const gen = r2.put('lava_generator', 0);
+    r2.put('power_pole', 3);
+    const lamp = r2.put('electric_lamp', 5);
+    r2.sim.advance(2.5);
+    expect(gen.state.status).toBe('no_lava');
+    expect(lamp.state.lit).toBeFalsy();
+    t2.state.liq = 600;
+    t2.state.liqType = LIQ_LAVA;
+    r2.sim.advance(1.5);
+    const lava0 = netAmount(r2.sim, t2);
+    r2.sim.advance(50);
+    expect(gen.state.status).toBe('working');
+    expect(lamp.state.lit).toBe(true);
+    // 8 W for 50 s at 200 J per unit = 2 units.
+    expect(lava0 - netAmount(r2.sim, t2)).toBeGreaterThanOrEqual(1);
+    expect(lava0 - netAmount(r2.sim, t2)).toBeLessThanOrEqual(3);
+    expect(fluidNetworkOf(r2.sim.ctx, t2.id)!.type).toBe(LIQ_LAVA);
   });
 
   it('taking a pipe away splits the network and spills what it held; contents survive a save', async () => {

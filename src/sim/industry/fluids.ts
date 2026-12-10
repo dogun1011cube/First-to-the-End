@@ -2,6 +2,8 @@
  * SYSTEM: liquid networks — pumps, pipes, tanks, outlets and sprinklers.
  *
  * Objects with a 'fluid' function form networks with the fluid objects they touch edge to edge.
+ * Machines with an 'intake' (steam engines, lava generators) are members too and drink from the
+ * network through the power system's source feeds (registered here).
  * A network holds one liquid at a time (water or lava) and spreads it over its members in
  * proportion to their capacity, so a tank shows how full the network is. Every quarter second:
  * powered pumps draw liquid from the world around their base (their own tiles, the tiles below,
@@ -18,7 +20,7 @@ import type { ObjectFunction } from '../content/types';
 import type { ObjectState, PlayerState } from '../state';
 import { canUseObject } from '../world/objects';
 import { LIQ_FULL, LIQ_LAVA, LIQ_WATER } from '../world/constants';
-import { networkOf, registerSinkDemand } from './power';
+import { networkOf, registerSinkDemand, registerSourceFeed, type PowerFn, type SourceFeed } from './power';
 
 export type FluidFn = Extract<ObjectFunction, { type: 'fluid' }>;
 
@@ -300,6 +302,59 @@ export function toggleFluid(ctx: SimContext, p: PlayerState, objectId: string): 
   return null;
 }
 
+/**
+ * Take up to `units` of a liquid out of the network an object belongs to: from the object itself
+ * first, then from the other members. Returns what was taken.
+ */
+export function drawFromNetwork(ctx: SimContext, o: ObjectState, type: number, units: number): number {
+  const n = fluidNetworkOf(ctx, o.id);
+  if (!n || units <= 0) return 0;
+  tally(ctx, n);
+  if (n.type !== type) return 0;
+  let left = Math.min(units, n.amount);
+  const order = [o.id, ...n.members.filter((id) => id !== o.id)];
+  for (const id of order) {
+    if (left <= 0) break;
+    const m = ctx.state.objects[id];
+    const have = Number(m?.state.liq ?? 0);
+    if (!m || have <= 0) continue;
+    const take = Math.min(have, left);
+    if (have - take > 0) m.state.liq = have - take;
+    else { delete m.state.liq; delete m.state.liqType; }
+    left -= take;
+  }
+  const taken = Math.min(units, n.amount) - left;
+  n.amount -= taken;
+  return taken;
+}
+
+/** Liquid of a kind in an object's network (0 if the network holds another, or none). */
+function networkHolds(ctx: SimContext, o: ObjectState, type: number): number {
+  const n = fluidNetworkOf(ctx, o.id);
+  if (!n) return 0;
+  tally(ctx, n);
+  return n.type === type ? n.amount : 0;
+}
+
+/** Steam engines drink water, lava generators lava: watts are limited by what the network holds. */
+function liquidFeed(type: number): SourceFeed {
+  const jpu = (ctx: SimContext, o: ObjectState) => fluidFn(ctx, o.def)?.joulesPerUnit ?? 100;
+  return {
+    capacity: (ctx, o, _f: PowerFn, dt) => (networkHolds(ctx, o, type) * jpu(ctx, o)) / dt,
+    use: (ctx, o, _f, joules) => {
+      const debt = Number(o.state.liqDebt ?? 0) + joules / jpu(ctx, o);
+      const want = Math.floor(debt);
+      const got = drawFromNetwork(ctx, o, type, want);
+      const rest = debt - got;
+      // What could not be drawn is forgiven (the capacity check keeps this tiny), so no debt piles up.
+      if (rest > 0 && rest < 1) o.state.liqDebt = rest;
+      else delete o.state.liqDebt;
+    },
+  };
+}
+const WATER_FEED = liquidFeed(LIQ_WATER);
+const LAVA_FEED = liquidFeed(LIQ_LAVA);
+
 /** Pumps ask the grid for power only while they have something to pump. */
 const pumpDemand = (ctx: SimContext, o: ObjectState): boolean | undefined =>
   fluidFn(ctx, o.def)?.role === 'pump' ? pumpWants(ctx, o) : undefined;
@@ -313,4 +368,6 @@ export function registerFluidListeners(ctx: SimContext): void {
   }, { name: 'fluids.spill' });
   ctx.events.on('object.removed', (e) => dirty(e.def), { name: 'fluids.removed' });
   registerSinkDemand(pumpDemand);
+  registerSourceFeed('steam', WATER_FEED);
+  registerSourceFeed('lava', LAVA_FEED);
 }
