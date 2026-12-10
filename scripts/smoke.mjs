@@ -6,7 +6,8 @@
  * (sell logs, buy a torch), smelt iron in a generator-powered electric furnace,
  * carry the ingots away with a filtered inserter and a belt, build a house that a settler moves
  * into (see their goal, talk to them, open the village panel with a traveller and a fever on, change a work
- * priority, buy from the walking merchant), save and quit to the title,
+ * priority, buy from the walking merchant), pump water into a tank and let it out of an outlet, sort
+ * stone off a belt into a chest and lift coal up a ramp belt, toggle plan mode, save and quit to the title,
  * continue, check the world came back, and look at the night. Also checks that terrain chunks come
  * from the worldgen Web Worker. Fails on any step error or uncaught
  * console error. Screenshots go to SMOKE_OUT (default smoke-output/); SMOKE_DPR sets their scale.
@@ -327,6 +328,114 @@ try {
     if (st.filter !== 'iron_ingot') throw new Error('the inserter filter was not set from its panel');
   });
 
+  await step('pump water into a tank, let it out through an outlet', async () => {
+    const stallX = await page.evaluate(() => Object.values(window.__ftte.scene.session.sim.state.objects).find((o) => o.def === 'trader_stall').x);
+    await page.evaluate((x) => { window.__ftte.debug.teleport(x + 110); window.__ftte.debug.timeOfDay(0.45); }, stallX);
+    await page.waitForTimeout(500);
+    await page.evaluate(() => window.__ftte.debug.clearCreatures(90));
+    // A flat stone floor; a walled pool with a pump; a pipe over the wall to a tank; a pipe and an outlet; power on the left.
+    const rig = await page.evaluate(() => {
+      const d = window.__ftte.debug, s = window.__ftte.scene.session, w = s.sim.world, T = w.tiles, stone = w.reg.tid('stone');
+      const x0 = Math.floor(s.player.location.x) + 4, gy = Math.floor(s.player.location.y) - 1;
+      for (let x = x0 - 9; x <= x0 + 34; x++) {
+        for (let y = gy - 30; y <= gy; y++) { T.setFg(x, y, 0, 0); T.setLiquid(x, y, 0, 0); }
+        T.setFg(x, gy + 1, stone, 1);
+      }
+      for (let dy = 0; dy <= 3; dy++) { T.setFg(x0 - 1, gy - dy, stone, 1); T.setFg(x0 + 4, gy - dy, stone, 1); }
+      for (let dx = 0; dx <= 3; dx++) { T.setLiquid(x0 + dx, gy, 255, 1); T.setLiquid(x0 + dx, gy - 1, 255, 1); }
+      const ids = { pump: d.placeAt('electric_pump', x0 + 1, gy), tank: d.placeAt('fluid_tank', x0 + 8, gy), outlet: d.placeAt('outlet', x0 + 11, gy) };
+      for (const [x, y] of [[x0 + 1, gy - 2], [x0 + 1, gy - 3], [x0 + 2, gy - 3], [x0 + 3, gy - 3], [x0 + 4, gy - 3], [x0 + 5, gy - 3], [x0 + 6, gy - 3], [x0 + 7, gy - 3], [x0 + 7, gy - 2], [x0 + 10, gy]]) d.placeAt('pipe', x, y);
+      const gen = d.placeAt('burner_generator', x0 - 7, gy);
+      d.placeAt('power_pole', x0 - 4, gy);
+      d.fill(gen, 'coal', 10);
+      s.sim.state.objects[ids.outlet].state.closed = true;
+      return { ...ids, x0, gy };
+    });
+    if (!rig.pump || !rig.tank || !rig.outlet) throw new Error('could not build the pump rig');
+    const net = () => page.evaluate((id) => {
+      const s = window.__ftte.scene.session.sim.state;
+      let n = 0;
+      for (const o of Object.values(s.objects)) if (['pipe', 'fluid_tank', 'electric_pump', 'outlet'].includes(o.def)) n += Number(o.state.liq ?? 0);
+      return { n, pump: s.objects[id].state.status };
+    }, rig.pump);
+    const t0 = Date.now();
+    while ((await net()).n < 600 && Date.now() - t0 < 15000) await page.waitForTimeout(400);
+    const filled = await net();
+    console.log(`   network holds ${filled.n} units, pump ${filled.pump}`);
+    if (filled.n < 600) throw new Error(`the pump did not fill the tank (pump ${filled.pump})`);
+    await page.evaluate((x) => window.__ftte.debug.teleport(x + 6), rig.x0);
+    await page.waitForTimeout(400);
+    await shot('08j-fluids');
+    // Open the outlet from its panel: liquid comes out.
+    const pos = await tileScreen(rig.x0 + 11, rig.gy);
+    await page.mouse.click(pos.x, pos.y, { button: 'right' });
+    await page.waitForSelector('.panel-machine.open .progress-fill.fluid', { timeout: 3000 });
+    const panel = await page.textContent('.panel-machine');
+    if (!/물|Water/.test(panel ?? '')) throw new Error(`outlet panel does not show the water: ${panel}`);
+    await page.locator('.panel-machine').getByRole('button', { name: /^(열기|Open)$/ }).click();
+    await page.waitForTimeout(1500);
+    const out = await page.evaluate((r) => {
+      const s = window.__ftte.scene.session; const o = s.sim.state.objects[r.outlet];
+      return { closed: !!o.state.closed, liq: s.sim.world.tiles.liq(r.x0 + 11, r.gy) + s.sim.world.tiles.liq(r.x0 + 12, r.gy) + s.sim.world.tiles.liq(r.x0 + 13, r.gy) };
+    }, rig);
+    if (out.closed) throw new Error('the outlet did not open from its panel');
+    if (out.liq <= 0) throw new Error('no water came out of the open outlet');
+    await shot('08k-outlet');
+    await page.keyboard.press('Escape');
+    await page.evaluate((id) => { window.__ftte.scene.session.sim.state.objects[id].state.closed = true; }, rig.outlet);
+  });
+
+  await step('a sorter belt drops stone into the chest below; a ramp belt lifts items a row', async () => {
+    const rig = await page.evaluate(() => {
+      const d = window.__ftte.debug, s = window.__ftte.scene.session, w = s.sim.world, T = w.tiles, stone = w.reg.tid('stone');
+      const x1 = Math.floor(s.player.location.x) + 14, gy = Math.floor(s.player.location.y) - 1;
+      s.player.location.facing = 1;
+      // Sorter line two rows up on blocks; the sorter sits over a chest.
+      for (const [x, y] of [[x1, gy - 1], [x1 + 1, gy - 1], [x1 + 4, gy - 1], [x1 + 4, gy], [x1 + 5, gy], [x1 + 6, gy], [x1 + 11, gy], [x1 + 12, gy], [x1 + 13, gy]]) T.setFg(x, y, stone, 1);
+      const below = d.placeAt('chest', x1 + 2, gy);
+      const end = d.placeAt('chest', x1 + 5, gy - 1);
+      for (const x of [x1, x1 + 1, x1 + 3, x1 + 4]) d.placeAt('conveyor_belt', x, gy - 2);
+      const sorter = d.placeAt('sorter_belt', x1 + 2, gy - 2);
+      // Ramp line: two belts on the floor, a ramp a row up, a belt and a chest beyond it.
+      d.placeAt('conveyor_belt', x1 + 8, gy);
+      d.placeAt('conveyor_belt', x1 + 9, gy);
+      const ramp = d.placeAt('ramp_belt', x1 + 10, gy - 1);
+      d.placeAt('conveyor_belt', x1 + 11, gy - 1);
+      const top = d.placeAt('chest', x1 + 12, gy - 1);
+      d.give('stone', 1); d.give('log', 1);
+      return { x1, gy, below, end, sorter, ramp, top };
+    });
+    if (!rig.below || !rig.end || !rig.sorter || !rig.ramp || !rig.top) throw new Error('could not build the belt lines');
+    await page.evaluate(() => window.__ftte.debug.clearCreatures(90));
+    await page.evaluate((r) => window.__ftte.debug.teleport(r.x1 + 2, r.gy + 1), rig);
+    await page.waitForTimeout(300);
+    const pos = await tileScreen(rig.x1 + 2, rig.gy - 2);
+    await page.mouse.click(pos.x, pos.y, { button: 'right' });
+    await page.waitForSelector('.panel-machine.open .machine-filter', { timeout: 3000 });
+    await page.selectOption('select.machine-filter', 'stone');
+    await page.waitForTimeout(300);
+    await page.keyboard.press('Escape');
+    await page.evaluate((r) => {
+      const d = window.__ftte.debug;
+      d.teleport(r.x1 - 6, r.gy + 1);
+      ['log', 'stone', 'log', 'stone'].forEach((it, i) => d.dropAt(it, 1, r.x1 + 0.4 + i * 0.6, r.gy - 2));
+      ['coal', 'coal', 'coal'].forEach((it, i) => d.dropAt(it, 1, r.x1 + 8.4 + i * 0.6, r.gy));
+      d.teleport(r.x1 + 6, r.gy + 1);
+    }, rig);
+    const count = (id, item) => page.evaluate(([id, item]) => {
+      const s = window.__ftte.scene.session.sim.state;
+      return s.inventories[s.objects[id].inventoryId].slots.reduce((n, x) => n + (x?.item === item ? x.count : 0), 0);
+    }, [id, item]);
+    await page.waitForTimeout(1300);
+    await shot('08l-belts');
+    const t0 = Date.now();
+    while (((await count(rig.below, 'stone')) < 2 || (await count(rig.end, 'log')) < 2 || (await count(rig.top, 'coal')) < 3) && Date.now() - t0 < 10000) await page.waitForTimeout(400);
+    const got = { stoneBelow: await count(rig.below, 'stone'), logBelow: await count(rig.below, 'log'), logEnd: await count(rig.end, 'log'), coalTop: await count(rig.top, 'coal') };
+    console.log(`   sorted ${got.stoneBelow} stone below, ${got.logEnd} logs on; ramp lifted ${got.coalTop} coal`);
+    if (got.stoneBelow !== 2 || got.logBelow !== 0 || got.logEnd !== 2) throw new Error(`sorter result ${JSON.stringify(got)}`);
+    if (got.coalTop !== 3) throw new Error(`ramp delivered ${got.coalTop}/3`);
+  });
+
   await step('a settler moves into a house; talk, village panel and the walking merchant', async () => {
     // Build away from the camp and the machines, at midday.
     const stallX = await page.evaluate(() => Object.values(window.__ftte.scene.session.sim.state.objects).find((o) => o.def === 'trader_stall').x);
@@ -391,6 +500,7 @@ try {
     await page.waitForTimeout(1200);
     const events = await page.textContent('.panel-village .village-events');
     if (!/나그네|traveller/i.test(events) || !/열병|Fever/.test(events)) throw new Error('village panel does not show the events');
+    if (!/창고|Stores/.test(text) || !/건설 계획|Construction plans/.test(text)) throw new Error('village panel lacks the stores or plans section');
     // Work priorities: a click on the haul cell moves it one step (1 → 2 → 3 → off → 1).
     const cell = page.locator(`.panel-village button.prio[data-npc="${id}"][data-work="haul"]`);
     const shown = (await cell.textContent()).trim();
@@ -401,6 +511,10 @@ try {
     if (haul !== (was === 0 ? 1 : was >= 3 ? 0 : was + 1)) throw new Error(`priority cell went ${was} → ${haul}`);
     await shot('08h-village');
     await page.keyboard.press('Escape');
+    // B: plan mode on and off — the banner shows while it is on.
+    await page.keyboard.press('KeyB');
+    await page.waitForSelector('.hud-plan:not(:empty)', { timeout: 2000 });
+    await page.keyboard.press('KeyB');
     // The merchant: bring them over and trade through their market.
     const mid = await page.evaluate(() => window.__ftte.debug.merchantNow());
     if (!mid) throw new Error('the merchant did not come');

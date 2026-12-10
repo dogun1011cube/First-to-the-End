@@ -205,7 +205,7 @@ export class Hud {
       const cause = this.scene.lastDeathCause;
       if (cause !== this.lastCause) {
         this.lastCause = cause;
-        this.deathCause.textContent = cause ? causeName(cause) : '';
+        this.deathCause.textContent = cause ? causeName(cause, this.session.content) : '';
       }
     }
     // Slower text refresh.

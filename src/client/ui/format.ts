@@ -37,9 +37,13 @@ export function biomeName(content: ContentDB, id: string): string {
   return d ? L(d.name, id) : id;
 }
 
-export function causeName(cause: string): string {
+/** A death or damage cause: `fall`, or `creature:<species>` (named when content is given). */
+export function causeName(cause: string, content?: ContentDB): string {
   const k = `cause.${cause}`;
-  return hasKey(k) ? t(k) : cause;
+  if (hasKey(k)) return t(k);
+  const [kind, id] = cause.split(':', 2) as [string, string | undefined];
+  if (kind === 'creature' && id && content?.maps.species.has(id)) return t('cause.creatureBy', { name: speciesName(content, id) });
+  return hasKey(`cause.${kind}`) ? t(`cause.${kind}`) : cause;
 }
 
 /** A discovery key such as `biome:forest`, `item:copper_ore` or `structure:ruin`. */
@@ -71,7 +75,7 @@ export function resolveParams(content: ContentDB, params: Record<string, string 
   if (typeof params.species === 'string') out.species = speciesName(content, params.species);
   if (typeof params.tech === 'string') out.tech = techName(content, params.tech);
   if (typeof params.attr === 'string') out.attr = attrName(content, params.attr);
-  if (typeof params.cause === 'string') out.cause = causeName(params.cause);
+  if (typeof params.cause === 'string') out.cause = causeName(params.cause, content);
   if (typeof params.key === 'string') out.key = discoveryName(content, params.key);
   if (typeof params.mode === 'string') out.mode = hasKey(`mode.${params.mode}`) ? t(`mode.${params.mode}`) : params.mode;
   // People are named per language; house verdicts and traits are translated.

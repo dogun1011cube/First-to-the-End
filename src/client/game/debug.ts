@@ -10,6 +10,7 @@ import { DAY } from '../../sim/state';
 import { canStand } from '../../sim/world/spawn';
 import { META_PLACED, WORLD_HEIGHT, wrapDx } from '../../sim/world/constants';
 import { placeObject } from '../../sim/world/objects';
+import { spawnDrop } from '../../sim/world/drops';
 import { primaryFaction } from '../../sim/research/research';
 import { PLAYER_H, PLAYER_W, motionOf } from '../../sim/actor/physics';
 import { settlement } from '../../sim/settlement/state';
@@ -32,6 +33,10 @@ export interface DebugTools {
   gotoStructure(kind: string): string | null;
   /** Place an object `dx` tiles beside the player on the ground below (levelling it). Returns its id, or null if another object is in the way. */
   place(def: string, dx: number): string | null;
+  /** Place an object with its bottom-left tile at (x, y), as built (no levelling, no anchor check). Returns its id, or null if another object is in the way. */
+  placeAt(def: string, x: number, y: number): string | null;
+  /** Put a resting item down at (x, y) — on a belt top it starts riding. Returns the drop id. */
+  dropAt(item: string, count: number, x: number, y: number): string | null;
   /** Put items into an object's inventory. */
   fill(objectId: string, item: string, count: number): boolean;
   /** Grant a technology to the local player's faction. */
@@ -128,6 +133,19 @@ export function debugTools(scene: WorldScene): DebugTools {
         if (!c.world.solidAt(x + i, gy + 1)) T.setFg(x + i, gy + 1, stone, META_PLACED);
       }
       return placeObject(c, def, x, gy, p.id).id;
+    },
+    placeAt(defId, x, y) {
+      const c = ctx();
+      const p = scene.session?.player;
+      const def = c?.content.maps.objects.get(defId);
+      if (!c || !p || !def) return null;
+      for (let i = 0; i < def.size[0]; i++) for (let j = 0; j < def.size[1]; j++) if (c.world.objectAt(x + i, y - j)) return null;
+      return placeObject(c, def, c.world.wrap(x), y, p.id).id;
+    },
+    dropAt(item, count, x, y) {
+      const c = ctx();
+      if (!c || !c.content.maps.items.has(item)) return null;
+      return spawnDrop(c, { item, count }, c.world.wrap(x), y, { vx: 0, vy: 0 })?.id ?? null;
     },
     fill(objectId, item, count) {
       const c = ctx();
