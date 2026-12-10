@@ -1,7 +1,206 @@
 [
-  {"id":"survivor","name":{"en":"Survivor","ko":"생존자"},"desc":{"en":"Hardy and self-reliant. Starts with provisions.","ko":"강인하고 자립적입니다. 식량을 갖고 시작합니다."},"attributes":{"endurance":1,"adaptability":1},"items":[{"item":"berries","count":6},{"item":"water_flask","count":2},{"item":"bandage","count":1}],"wallet":20,"skills":[]},
-  {"id":"engineer","name":{"en":"Engineer","ko":"기술자"},"desc":{"en":"Builds faster and crafts better tools.","ko":"더 빨리 짓고 더 좋은 도구를 만듭니다."},"attributes":{"engineering":2},"items":[{"item":"stone_hammer","count":1},{"item":"rope","count":2},{"item":"water_flask","count":1}],"wallet":15,"skills":["carpentry"]},
-  {"id":"scholar","name":{"en":"Scholar","ko":"학자"},"desc":{"en":"Learns and researches quickly.","ko":"빠르게 배우고 연구합니다."},"attributes":{"intelligence":2},"items":[{"item":"water_flask","count":1},{"item":"berries","count":3}],"wallet":25,"skills":["analytical_mind"]},
-  {"id":"trader","name":{"en":"Trader","ko":"상인"},"desc":{"en":"Better prices and extra starting credits.","ko":"좋은 가격과 추가 자금으로 시작합니다."},"attributes":{"social":2},"items":[{"item":"water_flask","count":1}],"wallet":80,"skills":["haggler"]},
-  {"id":"ranger","name":{"en":"Ranger","ko":"레인저"},"desc":{"en":"Keen-eyed hunter and explorer.","ko":"예리한 사냥꾼이자 탐험가."},"attributes":{"perception":1,"dexterity":1},"items":[{"item":"stone_spear","count":1},{"item":"water_flask","count":1}],"wallet":15,"skills":["pathfinder"]}
+ {
+  "id": "survivor",
+  "name": {
+   "en": "Survivor",
+   "ko": "생존자"
+  },
+  "desc": {
+   "en": "Hardy and self-reliant. Starts with provisions.",
+   "ko": "강인하고 자립적입니다. 식량을 갖고 시작합니다."
+  },
+  "attributes": {
+   "endurance": 1,
+   "adaptability": 1
+  },
+  "items": [
+   {
+    "item": "stone_pickaxe",
+    "count": 1
+   },
+   {
+    "item": "stone_axe",
+    "count": 1
+   },
+   {
+    "item": "berries",
+    "count": 6
+   },
+   {
+    "item": "water_flask",
+    "count": 2
+   },
+   {
+    "item": "bandage",
+    "count": 1
+   },
+   {
+    "item": "torch_item",
+    "count": 8
+   }
+  ],
+  "wallet": 20,
+  "skills": []
+ },
+ {
+  "id": "engineer",
+  "name": {
+   "en": "Engineer",
+   "ko": "기술자"
+  },
+  "desc": {
+   "en": "Builds faster and crafts better tools.",
+   "ko": "더 빨리 짓고 더 좋은 도구를 만듭니다."
+  },
+  "attributes": {
+   "engineering": 2
+  },
+  "items": [
+   {
+    "item": "stone_pickaxe",
+    "count": 1
+   },
+   {
+    "item": "stone_axe",
+    "count": 1
+   },
+   {
+    "item": "stone_hammer",
+    "count": 1
+   },
+   {
+    "item": "rope",
+    "count": 2
+   },
+   {
+    "item": "water_flask",
+    "count": 1
+   },
+   {
+    "item": "torch_item",
+    "count": 8
+   }
+  ],
+  "wallet": 15,
+  "skills": [
+   "carpentry"
+  ]
+ },
+ {
+  "id": "scholar",
+  "name": {
+   "en": "Scholar",
+   "ko": "학자"
+  },
+  "desc": {
+   "en": "Learns and researches quickly.",
+   "ko": "빠르게 배우고 연구합니다."
+  },
+  "attributes": {
+   "intelligence": 2
+  },
+  "items": [
+   {
+    "item": "stone_pickaxe",
+    "count": 1
+   },
+   {
+    "item": "stone_axe",
+    "count": 1
+   },
+   {
+    "item": "water_flask",
+    "count": 1
+   },
+   {
+    "item": "berries",
+    "count": 3
+   },
+   {
+    "item": "torch_item",
+    "count": 8
+   }
+  ],
+  "wallet": 25,
+  "skills": [
+   "analytical_mind"
+  ]
+ },
+ {
+  "id": "trader",
+  "name": {
+   "en": "Trader",
+   "ko": "상인"
+  },
+  "desc": {
+   "en": "Better prices and extra starting credits.",
+   "ko": "좋은 가격과 추가 자금으로 시작합니다."
+  },
+  "attributes": {
+   "social": 2
+  },
+  "items": [
+   {
+    "item": "stone_pickaxe",
+    "count": 1
+   },
+   {
+    "item": "stone_axe",
+    "count": 1
+   },
+   {
+    "item": "water_flask",
+    "count": 1
+   },
+   {
+    "item": "torch_item",
+    "count": 8
+   }
+  ],
+  "wallet": 80,
+  "skills": [
+   "haggler"
+  ]
+ },
+ {
+  "id": "ranger",
+  "name": {
+   "en": "Ranger",
+   "ko": "레인저"
+  },
+  "desc": {
+   "en": "Keen-eyed hunter and explorer.",
+   "ko": "예리한 사냥꾼이자 탐험가."
+  },
+  "attributes": {
+   "perception": 1,
+   "dexterity": 1
+  },
+  "items": [
+   {
+    "item": "stone_pickaxe",
+    "count": 1
+   },
+   {
+    "item": "stone_axe",
+    "count": 1
+   },
+   {
+    "item": "stone_spear",
+    "count": 1
+   },
+   {
+    "item": "water_flask",
+    "count": 1
+   },
+   {
+    "item": "torch_item",
+    "count": 8
+   }
+  ],
+  "wallet": 15,
+  "skills": [
+   "pathfinder"
+  ]
+ }
 ]

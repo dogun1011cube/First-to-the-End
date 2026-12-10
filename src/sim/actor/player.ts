@@ -11,11 +11,13 @@ import type { PlayerState, Vitals } from '../state';
 import { addItems, createInventory, makeStack } from './inventory';
 import { mint } from '../economy/market';
 import { stat } from './stats';
+import { findStandSpot } from '../world/spawn';
+import { HOTBAR } from '../state';
 
 export const CREATION_POINTS = 8;
 export const CREATION_MAX = 12;
-export const HOTBAR_SIZE = 8;
-export const PLAYER_SLOTS = 30;
+export const HOTBAR_SIZE = HOTBAR;
+export const PLAYER_SLOTS = 40;
 
 export interface CreatePlayerInput {
   name: string;
@@ -24,7 +26,7 @@ export interface CreatePlayerInput {
   /** Extra points spent at character creation (sum <= CREATION_POINTS). */
   allocation?: Partial<Record<AttrId, number>>;
   appearance?: Partial<PlayerState['identity']['appearance']>;
-  siteId?: string;
+  mode?: 'survival' | 'creative';
 }
 
 export function validateCreation(ctx: SimContext, input: CreatePlayerInput): string | null {
@@ -56,19 +58,18 @@ export function createPlayer(ctx: SimContext, input: CreatePlayerInput): PlayerS
     base[a] = clamp((def?.base ?? 5) + (bg?.attributes[a] ?? 0) + (input.allocation?.[a] ?? 0), def?.min ?? 1, CREATION_MAX + (bg?.attributes[a] ?? 0));
   }
   const id = newId(ctx, 'p');
-  const siteId = input.siteId ?? ctx.state.universe.homePlanet + ':home';
-  const site = ctx.state.sites[siteId] ?? Object.values(ctx.state.sites)[0];
-  if (!site) throw new Error('no site to spawn in');
+  const spawn = findStandSpot(ctx, ctx.state.world.spawn.x, ctx.state.world.spawn.y);
   const inv = createInventory(ctx, { slots: PLAYER_SLOTS, maxWeight: 100, owner: id });
   const faction = newId(ctx, 'f');
   ctx.state.factions[faction] = { id: faction, name: `${input.name.trim()}`, kind: 'player', members: [id], treasury: 0, reputation: {}, techs: [], color: '#4fc3f7' };
   ctx.state.research[faction] = { factionId: faction, points: 0, active: null, progress: {}, completed: [], log: [] };
+  const mode = input.mode === 'creative' && ctx.state.meta.settings.creativeAllowed ? 'creative' : 'survival';
   const p: PlayerState = {
     id,
     identity: {
       name: input.name.trim(),
       accountId: input.accountId,
-      appearance: { body: 0, skin: '#e0b48a', hair: '#3b2a1e', outfit: '#3f6e8c', ...input.appearance },
+      appearance: { body: 0, skin: '#e0b48a', hair: '#3b2a1e', outfit: '#3f6e8c', hairStyle: 0, ...input.appearance },
       createdAt: ctx.now,
       background: bg?.id ?? 'survivor',
     },
@@ -76,15 +77,15 @@ export function createPlayer(ctx: SimContext, input: CreatePlayerInput): PlayerS
     progression: { level: 1, xp: 0, totalXp: 0, categoryXp: {}, recent: {}, achievements: [] },
     skills: { unlocked: [...(bg?.skills ?? [])], points: 1, respecs: 0 },
     inventoryId: inv.id,
+    selected: 0,
     equipment: {},
-    hotbar: new Array(HOTBAR_SIZE).fill(null),
     vitals: freshVitals(),
     effects: [],
-    location: { siteId: site.id, x: site.spawn.x, y: site.spawn.y + 1, z: site.spawn.z, yaw: 0 },
+    location: { x: spawn.x, y: spawn.y, facing: 1 },
     social: { reputation: {}, factions: [faction] },
-    knowledge: { recipes: [], discoveries: [], sites: [site.id], surveyed: [] },
+    knowledge: { recipes: [], discoveries: [], biomes: [], structures: [] },
     wallet: bg?.wallet ?? 0,
-    status: { alive: true, mode: 'survival', deaths: 0 },
+    status: { alive: true, mode, deaths: 0 },
     stats: {},
   };
   ctx.state.players[id] = p;
@@ -92,10 +93,7 @@ export function createPlayer(ctx: SimContext, input: CreatePlayerInput): PlayerS
   p.vitals.health = stat(ctx, p, 'max_health');
   p.vitals.stamina = stat(ctx, p, 'max_stamina');
   inv.maxWeight = stat(ctx, p, 'carry_weight') * 1.5;
-  if (bg) {
-    addItems(ctx, inv.id, bg.items.map((s) => makeStack(ctx, s.item, s.count)));
-    for (const s of bg.items) autoHotbar(ctx, p, s.item);
-  }
+  if (bg) addItems(ctx, inv.id, bg.items.map((s) => makeStack(ctx, s.item, s.count)));
   // Starting money enters the economy through the ledger so conservation checks stay exact.
   if (p.wallet > 0) mint(ctx, p.wallet, `start:${id}`);
   ctx.events.emit('player.created', { playerId: id });
@@ -103,26 +101,9 @@ export function createPlayer(ctx: SimContext, input: CreatePlayerInput): PlayerS
   return p;
 }
 
-const HOTBAR_CATEGORIES = new Set(['tool', 'weapon', 'consumable', 'placeable']);
-
-/** Put a newly obtained usable item on the first free hotbar slot (if not already there). */
-export function autoHotbar(ctx: SimContext, p: PlayerState, itemId: string): void {
-  const def = ctx.content.maps.items.get(itemId);
-  if (!def || !HOTBAR_CATEGORIES.has(def.category) || p.hotbar.includes(itemId)) return;
-  const free = p.hotbar.indexOf(null);
-  if (free >= 0) p.hotbar[free] = itemId;
-}
-
 /** Player-owned reactions to cross-system events. */
 export function registerPlayerListeners(ctx: SimContext): void {
-  ctx.events.on('item.crafted', (e) => {
-    const p = ctx.state.players[e.actor];
-    if (p) for (const o of e.outputs) autoHotbar(ctx, p, o.item);
-  }, { name: 'player.autoHotbar.craft' });
-  ctx.events.on('trade.completed', (e) => {
-    const p = ctx.state.players[e.buyer];
-    if (p) autoHotbar(ctx, p, e.item);
-  }, { name: 'player.autoHotbar.trade' });
+  void ctx;
 }
 
 export function getPlayer(ctx: SimContext, id: string): PlayerState {
@@ -141,7 +122,7 @@ export function validatePlayer(ctx: SimContext, p: PlayerState): string[] {
     else if (def && (v < def.min || v > def.max)) errs.push(`attribute ${a} out of bounds`);
   }
   if (!ctx.state.inventories[p.inventoryId]) errs.push('missing inventory');
-  if (!ctx.state.sites[p.location.siteId]) errs.push('unknown site');
+  if (!Number.isFinite(p.location.x) || !Number.isFinite(p.location.y)) errs.push('location invalid');
   for (const [k, v] of Object.entries(p.vitals)) if (!Number.isFinite(v)) errs.push(`vital ${k} invalid`);
   for (const s of p.skills.unlocked) if (!ctx.content.skill(s)) errs.push(`unknown skill ${s}`);
   if (p.wallet < 0 || !Number.isFinite(p.wallet)) errs.push('wallet invalid');

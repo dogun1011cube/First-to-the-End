@@ -1,0 +1,12 @@
+[
+{"id":"oak","name":{"en":"Oak","ko":"참나무"},"trunk":"trunk_oak","leaves":"leaves_oak","shape":"round","height":[6,12],"seed":"sapling"},
+{"id":"birch","name":{"en":"Birch","ko":"자작나무"},"trunk":"trunk_birch","leaves":"leaves_birch","shape":"tall","height":[8,14],"seed":"sapling"},
+{"id":"pine","name":{"en":"Pine","ko":"소나무"},"trunk":"trunk_pine","leaves":"leaves_pine","shape":"pine","height":[9,16],"seed":"sapling"},
+{"id":"snow_pine","name":{"en":"Snow Pine","ko":"설송"},"trunk":"trunk_pine","leaves":"leaves_snow","shape":"pine","height":[7,13],"seed":"sapling"},
+{"id":"palm","name":{"en":"Palm","ko":"야자수"},"trunk":"trunk_palm","leaves":"leaves_palm","shape":"palm","height":[8,13],"seed":"coconut"},
+{"id":"jungle_giant","name":{"en":"Jungle Giant","ko":"밀림 거목"},"trunk":"trunk_jungle","leaves":"leaves_jungle","shape":"tall","height":[14,24],"seed":"sapling"},
+{"id":"acacia","name":{"en":"Acacia","ko":"아카시아"},"trunk":"trunk_oak","leaves":"leaves_birch","shape":"round","height":[5,8],"seed":"sapling"},
+{"id":"dead_tree","name":{"en":"Dead Tree","ko":"고사목"},"trunk":"trunk_dead","shape":"dead","height":[4,9]},
+{"id":"cactus","name":{"en":"Cactus","ko":"선인장"},"trunk":"cactus","shape":"cactus","height":[3,6]},
+{"id":"glowcap","name":{"en":"Giant Glowcap","ko":"거대 빛버섯"},"trunk":"mushroom_stem","leaves":"mushroom_cap","shape":"mushroom","height":[5,10]}
+]

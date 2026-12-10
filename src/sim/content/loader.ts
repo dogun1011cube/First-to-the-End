@@ -9,17 +9,19 @@ import { validate } from '../../core/schema';
 import { satisfies } from '../../core/semver';
 import { CONTENT_SCHEMAS, MANIFEST_SCHEMA } from './schemas';
 import {
-  CONTENT_KINDS, type AttributeDef, type BiomeDef, type BuildingDef, type BuildingFunction, type ContentKind, type ContentPack,
-  type DamageTypeDef, type EffectDef, type ItemDef, type MaterialDef, type ModManifest, type ModPack, type NodeDef,
+  CONTENT_KINDS, type AttributeDef, type BiomeDef, type ContentKind, type ContentPack,
+  type DamageTypeDef, type EffectDef, type ItemDef, type MaterialDef, type ModManifest, type ModPack,
   type RecipeDef, type SkillDef, type SpeciesArchetypeDef, type StatDef, type TechDef, type EquipmentSetDef, type BackgroundDef,
+  type TileDef, type WallDef, type ObjectDef, type ObjectFunction, type TreeDef, type LootTableDef,
 } from './types';
+import { TileRegistry } from './tiles';
 
 export const GAME_VERSION = '0.1.0';
 
 type KindMap = {
   attributes: AttributeDef; stats: StatDef; damageTypes: DamageTypeDef; materials: MaterialDef; items: ItemDef;
-  recipes: RecipeDef; buildings: BuildingDef; nodes: NodeDef; biomes: BiomeDef; skills: SkillDef; techs: TechDef;
-  effects: EffectDef; species: SpeciesArchetypeDef; sets: EquipmentSetDef; backgrounds: BackgroundDef;
+  recipes: RecipeDef; tiles: TileDef; walls: WallDef; objects: ObjectDef; trees: TreeDef; biomes: BiomeDef; skills: SkillDef; techs: TechDef;
+  effects: EffectDef; species: SpeciesArchetypeDef; sets: EquipmentSetDef; backgrounds: BackgroundDef; loot: LootTableDef;
 };
 
 export interface LoadReport {
@@ -32,11 +34,15 @@ export interface LoadReport {
 export class ContentDB {
   readonly maps: { [K in ContentKind]: Map<string, KindMap[K]> } = {
     attributes: new Map(), stats: new Map(), damageTypes: new Map(), materials: new Map(), items: new Map(), recipes: new Map(),
-    buildings: new Map(), nodes: new Map(), biomes: new Map(), skills: new Map(), techs: new Map(), effects: new Map(), species: new Map(),
-    sets: new Map(), backgrounds: new Map(),
+    tiles: new Map(), walls: new Map(), objects: new Map(), trees: new Map(), biomes: new Map(), skills: new Map(), techs: new Map(), effects: new Map(), species: new Map(),
+    sets: new Map(), backgrounds: new Map(), loot: new Map(),
   };
-  /** Recipes and buildings gated by each tech (derived from their `requires.techs`). */
-  readonly techUnlocks = new Map<string, { recipes: string[]; buildings: string[] }>();
+  /** Recipes and objects gated by each tech (derived from their `requires.techs`). */
+  readonly techUnlocks = new Map<string, { recipes: string[]; objects: string[] }>();
+  /** Numeric tile/wall registry used by the chunked world (index 0 = air / no wall). */
+  reg: TileRegistry = new TileRegistry();
+  /** Items that place each tile/wall/object id. */
+  readonly placedBy = new Map<string, string>();
   readonly mods: ModManifest[] = [];
   /** Recipe ids grouped by workstation tag ('' = hand crafting). */
   readonly recipesByStation = new Map<string, string[]>();
@@ -48,19 +54,29 @@ export class ContentDB {
     if (!d) throw new Error(`Unknown item: ${id}`);
     return d;
   }
-  building(id: string): BuildingDef {
-    const d = this.maps.buildings.get(id);
-    if (!d) throw new Error(`Unknown building: ${id}`);
+  object(id: string): ObjectDef {
+    const d = this.maps.objects.get(id);
+    if (!d) throw new Error(`Unknown object: ${id}`);
+    return d;
+  }
+  tile(id: string): TileDef {
+    const d = this.maps.tiles.get(id);
+    if (!d) throw new Error(`Unknown tile: ${id}`);
+    return d;
+  }
+  wall(id: string): WallDef {
+    const d = this.maps.walls.get(id);
+    if (!d) throw new Error(`Unknown wall: ${id}`);
+    return d;
+  }
+  tree(id: string): TreeDef {
+    const d = this.maps.trees.get(id);
+    if (!d) throw new Error(`Unknown tree: ${id}`);
     return d;
   }
   recipe(id: string): RecipeDef {
     const d = this.maps.recipes.get(id);
     if (!d) throw new Error(`Unknown recipe: ${id}`);
-    return d;
-  }
-  node(id: string): NodeDef {
-    const d = this.maps.nodes.get(id);
-    if (!d) throw new Error(`Unknown node: ${id}`);
     return d;
   }
   material(id: string): MaterialDef {
@@ -82,11 +98,11 @@ export class ContentDB {
     if (!d) throw new Error(`Unknown biome: ${id}`);
     return d;
   }
-  functionsOf(buildingId: string): BuildingFunction[] {
-    return this.maps.buildings.get(buildingId)?.functions ?? [];
+  functionsOf(objectId: string): ObjectFunction[] {
+    return this.maps.objects.get(objectId)?.functions ?? [];
   }
-  fn<T extends BuildingFunction['type']>(buildingId: string, type: T): Extract<BuildingFunction, { type: T }> | undefined {
-    return this.functionsOf(buildingId).find((f) => f.type === type) as Extract<BuildingFunction, { type: T }> | undefined;
+  fn<T extends ObjectFunction['type']>(objectId: string, type: T): Extract<ObjectFunction, { type: T }> | undefined {
+    return this.functionsOf(objectId).find((f) => f.type === type) as Extract<ObjectFunction, { type: T }> | undefined;
   }
   list<K extends ContentKind>(kind: K): KindMap[K][] {
     return [...this.maps[kind].values()] as KindMap[K][];
@@ -98,14 +114,21 @@ export class ContentDB {
     this.techUnlocks.clear();
     const tu = (t: string) => {
       let e = this.techUnlocks.get(t);
-      if (!e) this.techUnlocks.set(t, (e = { recipes: [], buildings: [] }));
+      if (!e) this.techUnlocks.set(t, (e = { recipes: [], objects: [] }));
       return e;
     };
     for (const r of this.maps.recipes.values()) for (const t of r.requires?.techs ?? []) tu(t).recipes.push(r.id);
-    for (const b of this.maps.buildings.values()) for (const t of b.requires?.techs ?? []) tu(t).buildings.push(b.id);
+    for (const b of this.maps.objects.values()) for (const t of b.requires?.techs ?? []) tu(t).objects.push(b.id);
     for (const t of this.maps.techs.values()) {
       for (const r of t.unlocks.recipes ?? []) if (!tu(t.id).recipes.includes(r)) tu(t.id).recipes.push(r);
-      for (const b of t.unlocks.buildings ?? []) if (!tu(t.id).buildings.includes(b)) tu(t.id).buildings.push(b);
+      for (const b of t.unlocks.objects ?? []) if (!tu(t.id).objects.includes(b)) tu(t.id).objects.push(b);
+    }
+    this.reg = new TileRegistry(this);
+    this.placedBy.clear();
+    for (const it of this.maps.items.values()) {
+      if (it.place?.tile) this.placedBy.set(`tile:${it.place.tile}`, it.id);
+      if (it.place?.wall) this.placedBy.set(`wall:${it.place.wall}`, it.id);
+      if (it.place?.object) this.placedBy.set(`object:${it.place.object}`, it.id);
     }
     for (const r of this.maps.recipes.values()) {
       const key = r.station ?? '';
@@ -186,7 +209,9 @@ function crossValidate(db: ContentDB): string[] {
   const hasItem = (id: string) => db.maps.items.has(id);
   for (const it of db.maps.items.values()) {
     if (it.material && !db.maps.materials.has(it.material)) e.push(`item ${it.id}: unknown material ${it.material}`);
-    if (it.placeable && !db.maps.buildings.has(it.placeable)) e.push(`item ${it.id}: unknown building ${it.placeable}`);
+    if (it.place?.tile && !db.maps.tiles.has(it.place.tile)) e.push(`item ${it.id}: unknown tile ${it.place.tile}`);
+    if (it.place?.wall && !db.maps.walls.has(it.place.wall)) e.push(`item ${it.id}: unknown wall ${it.place.wall}`);
+    if (it.place?.object && !db.maps.objects.has(it.place.object)) e.push(`item ${it.id}: unknown object ${it.place.object}`);
     if (it.weapon?.ammo && !hasItem(it.weapon.ammo)) e.push(`item ${it.id}: unknown ammo ${it.weapon.ammo}`);
     for (const c of it.consumable?.effects ?? []) {
       if (c.type === 'effect' && !db.maps.effects.has(c.id)) e.push(`item ${it.id}: unknown effect ${c.id}`);
@@ -199,34 +224,51 @@ function crossValidate(db: ContentDB): string[] {
     for (const s of r.requires?.skills ?? []) if (!db.maps.skills.has(s)) e.push(`recipe ${r.id}: unknown skill ${s}`);
     for (const t of r.requires?.techs ?? []) if (!db.maps.techs.has(t)) e.push(`recipe ${r.id}: unknown tech ${t}`);
   }
-  for (const b of db.maps.buildings.values()) {
-    if (!db.maps.materials.has(b.material)) e.push(`building ${b.id}: unknown material ${b.material}`);
-    for (const s of b.cost) if (!hasItem(s.item)) e.push(`building ${b.id}: unknown cost item ${s.item}`);
+  for (const t of db.maps.tiles.values()) {
+    if (t.material && !db.maps.materials.has(t.material)) e.push(`tile ${t.id}: unknown material ${t.material}`);
+    for (const d of t.drops ?? []) if (!hasItem(d.item)) e.push(`tile ${t.id}: unknown drop ${d.item}`);
+    for (const d of t.grow?.yields ?? []) if (!hasItem(d.item)) e.push(`tile ${t.id}: unknown yield ${d.item}`);
+    if (t.grow?.tree && !db.maps.trees.has(t.grow.tree)) e.push(`tile ${t.id}: unknown tree ${t.grow.tree}`);
+    for (const g of t.ground ?? []) if (!db.maps.tiles.has(g)) e.push(`tile ${t.id}: unknown ground ${g}`);
+    if (t.spread && (!db.maps.tiles.has(t.spread.into) || !db.maps.tiles.has(t.spread.from))) e.push(`tile ${t.id}: bad spread`);
+  }
+  for (const w of db.maps.walls.values()) {
+    if (w.material && !db.maps.materials.has(w.material)) e.push(`wall ${w.id}: unknown material ${w.material}`);
+    for (const d of w.drops ?? []) if (!hasItem(d.item)) e.push(`wall ${w.id}: unknown drop ${d.item}`);
+  }
+  for (const b of db.maps.objects.values()) {
+    if (b.item && !hasItem(b.item)) e.push(`object ${b.id}: unknown item ${b.item}`);
+    for (const d of b.drops ?? []) if (!hasItem(d.item)) e.push(`object ${b.id}: unknown drop ${d.item}`);
     for (const f of b.functions ?? []) {
-      if (f.type === 'producer') for (const r of f.recipes) if (!db.maps.recipes.has(r)) e.push(`building ${b.id}: unknown producer recipe ${r}`);
-      if ((f.type === 'generator' || f.type === 'heat') && f.fuel && !hasItem(f.fuel)) e.push(`building ${b.id}: unknown fuel ${f.fuel}`);
-      if (f.type === 'farm') for (const c of f.crops) if (!hasItem(c)) e.push(`building ${b.id}: unknown crop ${c}`);
+      if (f.type === 'heat' && f.fuel && !hasItem(f.fuel)) e.push(`object ${b.id}: unknown fuel ${f.fuel}`);
+      if (f.type === 'loot' && !db.maps.loot.has(f.table)) e.push(`object ${b.id}: unknown loot table ${f.table}`);
     }
-    for (const t of b.requires?.techs ?? []) if (!db.maps.techs.has(t)) e.push(`building ${b.id}: unknown tech ${t}`);
-    for (const s of b.requires?.skills ?? []) if (!db.maps.skills.has(s)) e.push(`building ${b.id}: unknown skill ${s}`);
+    for (const t of b.requires?.techs ?? []) if (!db.maps.techs.has(t)) e.push(`object ${b.id}: unknown tech ${t}`);
+    for (const s of b.requires?.skills ?? []) if (!db.maps.skills.has(s)) e.push(`object ${b.id}: unknown skill ${s}`);
+  }
+  for (const t of db.maps.trees.values()) {
+    if (!db.maps.tiles.has(t.trunk)) e.push(`tree ${t.id}: unknown trunk ${t.trunk}`);
+    if (t.leaves && !db.maps.tiles.has(t.leaves)) e.push(`tree ${t.id}: unknown leaves ${t.leaves}`);
+    if (t.seed && !hasItem(t.seed)) e.push(`tree ${t.id}: unknown seed ${t.seed}`);
   }
   for (const m of db.maps.materials.values()) if (m.recycle && !hasItem(m.recycle.into)) e.push(`material ${m.id}: unknown recycle item ${m.recycle.into}`);
-  for (const n of db.maps.nodes.values()) for (const y of n.yields) if (!hasItem(y.item)) e.push(`node ${n.id}: unknown yield ${y.item}`);
   for (const b of db.maps.biomes.values()) {
-    for (const n of b.nodes) if (!db.maps.nodes.has(n.node)) e.push(`biome ${b.id}: unknown node ${n.node}`);
+    for (const t of [b.surface, b.soil, ...(b.stone ? [b.stone] : []), ...(b.plants ?? []).map((p) => p.tile)]) if (!db.maps.tiles.has(t)) e.push(`biome ${b.id}: unknown tile ${t}`);
+    if (!db.maps.walls.has(b.wall)) e.push(`biome ${b.id}: unknown wall ${b.wall}`);
+    for (const t of b.trees ?? []) if (!db.maps.trees.has(t.tree)) e.push(`biome ${b.id}: unknown tree ${t.tree}`);
     for (const f of b.fauna ?? []) if (!db.maps.species.has(f)) e.push(`biome ${b.id}: unknown species ${f}`);
   }
   for (const s of db.maps.skills.values()) {
     for (const p of s.prerequisites) if (!db.maps.skills.has(p)) e.push(`skill ${s.id}: unknown prerequisite ${p}`);
     for (const ef of s.effects) {
       if (ef.type === 'unlock_recipe' && ef.id && !db.maps.recipes.has(ef.id)) e.push(`skill ${s.id}: unknown recipe ${ef.id}`);
-      if (ef.type === 'unlock_building' && ef.id && !db.maps.buildings.has(ef.id)) e.push(`skill ${s.id}: unknown building ${ef.id}`);
+      if (ef.type === 'unlock_object' && ef.id && !db.maps.objects.has(ef.id)) e.push(`skill ${s.id}: unknown object ${ef.id}`);
     }
   }
   for (const t of db.maps.techs.values()) {
     for (const p of [...t.prerequisites, ...(t.anyOf ?? [])]) if (!db.maps.techs.has(p)) e.push(`tech ${t.id}: unknown prerequisite ${p}`);
     for (const r of t.unlocks.recipes ?? []) if (!db.maps.recipes.has(r)) e.push(`tech ${t.id}: unknown recipe ${r}`);
-    for (const b of t.unlocks.buildings ?? []) if (!db.maps.buildings.has(b)) e.push(`tech ${t.id}: unknown building ${b}`);
+    for (const b of t.unlocks.objects ?? []) if (!db.maps.objects.has(b)) e.push(`tech ${t.id}: unknown object ${b}`);
     for (const s of t.items ?? []) if (!hasItem(s.item)) e.push(`tech ${t.id}: unknown item ${s.item}`);
   }
   for (const bg of db.maps.backgrounds.values()) {
@@ -237,7 +279,11 @@ function crossValidate(db: ContentDB): string[] {
   for (const sp of db.maps.species.values()) {
     for (const d of sp.drops ?? []) if (!hasItem(d.item)) e.push(`species ${sp.id}: unknown drop ${d.item}`);
     for (const h of sp.onHit ?? []) if (!db.maps.effects.has(h.effect)) e.push(`species ${sp.id}: unknown effect ${h.effect}`);
-    for (const b of sp.biomes) if (!db.maps.biomes.has(b)) e.push(`species ${sp.id}: unknown biome ${b}`);
+    for (const b of sp.biomes) if (b !== '*' && !db.maps.biomes.has(b)) e.push(`species ${sp.id}: unknown biome ${b}`);
+  }
+  for (const l of db.maps.loot.values()) {
+    for (const en of l.entries) if (!hasItem(en.item)) e.push(`loot ${l.id}: unknown item ${en.item}`);
+    for (const g of l.guaranteed ?? []) if (!hasItem(g.item)) e.push(`loot ${l.id}: unknown item ${g.item}`);
   }
   const sc = findCycle(db.list('skills'));
   if (sc) e.push(`skill prerequisite cycle: ${sc.join(' -> ')}`);

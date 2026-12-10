@@ -199,11 +199,10 @@ export function registerProgressionListeners(ctx: SimContext): void {
   ctx.events.on('resource.gathered', (e) => {
     const p = P(e.playerId);
     if (!p) return;
-    const def = ctx.content.maps.nodes.get(e.node);
-    const n = e.items.reduce((a, s) => a + s.count, 0);
-    grantXp(ctx, p, 'gathering', (def?.xp ?? 1) * Math.max(1, n) * 0.6, `gather:${e.node}`);
-    bumpStat(p, 'gathered', n);
-    bumpStat(p, `gathered:${def?.kind ?? 'other'}`, n);
+    // XP is granted by the mining code (scaled by hardness); here only statistics/achievements.
+    const kind = e.tile.includes('ore') ? 'ore' : e.tile.startsWith('trunk') || e.tile === 'cactus' ? 'tree' : 'other';
+    bumpStat(p, 'gathered', 1);
+    bumpStat(p, `gathered:${kind}`, 1);
     checkAchievements(ctx, p);
   }, { name: 'progression.gather' });
   ctx.events.on('item.crafted', (e) => {
@@ -214,13 +213,11 @@ export function registerProgressionListeners(ctx: SimContext): void {
     bumpStat(p, 'crafted', 1);
     checkAchievements(ctx, p);
   }, { name: 'progression.craft' });
-  ctx.events.on('structure.built', (e) => {
-    const p = P(e.owner);
+  ctx.events.on('block.placed', (e) => {
+    const p = P(e.playerId);
     if (!p) return;
-    const def = ctx.content.maps.buildings.get(e.def);
-    grantXp(ctx, p, 'construction', Math.max(1, (def?.buildTime ?? 4) * 0.8), `build:${e.def}`);
     bumpStat(p, 'built', 1);
-    checkAchievements(ctx, p);
+    if ((p.stats.built ?? 0) % 25 === 0) checkAchievements(ctx, p);
   }, { name: 'progression.build' });
   ctx.events.on('trade.completed', (e) => {
     for (const id of [e.buyer, e.seller]) {
@@ -256,9 +253,4 @@ export function registerProgressionListeners(ctx: SimContext): void {
     bumpStat(p, 'kills', 1);
     checkAchievements(ctx, p);
   }, { name: 'progression.combat' });
-  ctx.events.on('environment.changed', (e) => {
-    if (e.kind !== 'restoration') return;
-    for (const p of Object.values(ctx.state.players)) if (p.location.siteId === e.siteId && p.online !== false) grantXp(ctx, p, 'restoration', Math.abs(e.delta) * 50, `restore:${e.region}`);
-  }, { name: 'progression.restoration' });
 }
-

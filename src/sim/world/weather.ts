@@ -1,15 +1,16 @@
 /**
- * SYSTEM 46 (foundation) — Time of day, seasons and site weather.
+ * Time of day, seasons and weather.
  *
- * Weather is a per-site Markov process: each front lasts a random duration, the next state is
- * weighted by the site's climate (temperature, moisture, windiness) and the season. Weather feeds
- * survival (temperature, wetness), farming (rain), power (solar cloud cover, wind) and rendering.
- * Planet-wide circulation and climate change are layered on top by the climate system (SYSTEM 45).
+ * The planet ring is divided into weather zones (WEATHER_ZONE tiles wide). Each active zone runs
+ * a Markov process whose transition weights come from the zone's climate (temperature, moisture,
+ * biome) and the season. Precipitation falls as snow where it is freezing. Weather feeds survival
+ * (temperature, wetness), farming (rain), rendering (rain/snow particles, fog, clouds, lightning)
+ * and later power (solar/wind).
  */
 import { clamp } from '../../core/math';
 import { ext, type SimContext } from '../context';
 import { DAY, SEASON_DAYS, YEAR_DAYS } from '../state';
-import { getSite, terrainOf } from './site';
+import { baseTemperatureAt } from './geography';
 
 export type WeatherKind = 'clear' | 'cloudy' | 'rain' | 'storm' | 'snow' | 'fog' | 'heatwave' | 'sandstorm' | 'blizzard';
 
@@ -33,27 +34,38 @@ export const WEATHER: Record<WeatherKind, WeatherDef> = {
   sandstorm: { temp: 2, precip: 0, cloud: 0.4, wind: 16, visibility: 0.2 },
 };
 
-export interface SiteWeather {
+export const WEATHER_ZONE = 512;
+
+export interface ZoneWeather {
   kind: WeatherKind;
   since: number;
   until: number;
-  windDir: number; // radians
-  /** Accumulated rain today (0..n) for farming/water systems. */
+  /** -1 (west) .. 1 (east). */
+  windDir: number;
+  /** Accumulated precipitation today (farming/water). */
   rainToday: number;
 }
 
-export function weatherStore(ctx: SimContext): Record<string, SiteWeather> {
-  return ext(ctx, 'weather', () => ({}) as Record<string, SiteWeather>);
+export function weatherStore(ctx: SimContext): Record<string, ZoneWeather> {
+  return ext(ctx, 'weather', () => ({}) as Record<string, ZoneWeather>);
 }
 
-export function siteWeather(ctx: SimContext, siteId: string): SiteWeather {
+export function zoneOf(ctx: SimContext, x: number): number {
+  return Math.floor(ctx.world.wrap(Math.floor(x)) / WEATHER_ZONE);
+}
+
+export function zoneWeather(ctx: SimContext, zone: number): ZoneWeather {
   const store = weatherStore(ctx);
-  let w = store[siteId];
+  let w = store[zone];
   if (!w) {
-    w = { kind: 'clear', since: ctx.now, until: ctx.now + DAY * 0.25, windDir: 0, rainToday: 0 };
-    store[siteId] = w;
+    w = { kind: 'clear', since: ctx.now, until: ctx.now + DAY * 0.2, windDir: 1, rainToday: 0 };
+    store[zone] = w;
   }
   return w;
+}
+
+export function weatherAt(ctx: SimContext, x: number): ZoneWeather {
+  return zoneWeather(ctx, zoneOf(ctx, x));
 }
 
 export function dayFraction(time: number): number {
@@ -64,9 +76,16 @@ export function dayNumber(time: number): number {
   return Math.floor(time / DAY);
 }
 
-/** -1 (midnight) .. 1 (noon). Day starts at fraction 0 = midnight, sunrise ~0.25. */
+/** -1 (midnight) .. 1 (noon). Day starts at fraction 0 = midnight; sunrise ~0.25. */
 export function sunElevation(time: number): number {
   return Math.sin(2 * Math.PI * (dayFraction(time) - 0.25));
+}
+
+/** Ambient daylight 0.06 (night) .. 1 (noon), as used by lighting and plants. */
+export function daylight(time: number, cloud = 0): number {
+  const s = sunElevation(time);
+  const d = clamp((s + 0.18) / 0.5, 0, 1);
+  return (0.06 + 0.94 * d * d * (3 - 2 * d)) * (1 - cloud * 0.35);
 }
 
 export function seasonOf(time: number): { season: number; year: number; yearFraction: number } {
@@ -76,57 +95,58 @@ export function seasonOf(time: number): { season: number; year: number; yearFrac
 
 export const SEASON_KEYS = ['spring', 'summer', 'autumn', 'winter'] as const;
 
-/** Seasonal offset in °C at a site, depends on planet axial tilt and the site's latitude. */
-export function seasonalOffset(ctx: SimContext, siteId: string, time = ctx.now): number {
-  const site = getSite(ctx, siteId);
-  const planet = ctx.state.planets[site.planetId];
-  const tilt = Number(planet?.physical.axialTilt ?? 23);
-  const lat = ((site.cell.y + 0.5) / 12) * 180 - 90;
-  const amp = (tilt / 23) * (4 + Math.abs(lat) * 0.18);
+/** Seasonal offset in °C; stronger in cold (high-latitude-like) climates. */
+export function seasonalOffset(baseTemp: number, time: number): number {
+  const amp = 3 + clamp((20 - baseTemp) * 0.18, 0, 7);
   const { yearFraction } = seasonOf(time);
-  // Summer peaks at yearFraction 0.375 (middle of season 1) in the northern hemisphere.
-  const s = Math.sin(2 * Math.PI * (yearFraction - 0.125));
-  return amp * s * (lat >= 0 ? 1 : -1);
-}
-
-/** Air temperature at a point: climate + elevation + day/night + season + weather. */
-export function ambientTemperature(ctx: SimContext, siteId: string, x: number, z: number, time = ctx.now): number {
-  const t = terrainOf(ctx, siteId);
-  const base = t.temperature(x, z);
-  const w = WEATHER[siteWeather(ctx, siteId).kind];
-  const diurnal = 5 * sunElevation(time) * (1 - w.cloud * 0.6);
-  return base + diurnal + seasonalOffset(ctx, siteId, time) + w.temp + climateOffset(ctx, siteId);
+  return amp * Math.sin(2 * Math.PI * (yearFraction - 0.125));
 }
 
 /** Planet-level warming/cooling from the climate system (greenhouse, terraforming). */
-export function climateOffset(ctx: SimContext, siteId: string): number {
-  const site = getSite(ctx, siteId);
-  const d = ctx.state.planets[site.planetId]?.deltas as { tempOffset?: number } | undefined;
-  return d?.tempOffset ?? 0;
+export function climateOffset(ctx: SimContext): number {
+  return Number((ctx.state.ext.climate as { tempOffset?: number } | undefined)?.tempOffset ?? 0);
 }
 
-export function windVector(ctx: SimContext, siteId: string): { x: number; z: number; speed: number } {
-  const w = siteWeather(ctx, siteId);
-  const site = getSite(ctx, siteId);
-  const biome = ctx.content.biome(terrainOf(ctx, siteId).biome(site.spawn.x, site.spawn.z));
-  const speed = WEATHER[w.kind].wind * (biome?.windiness ?? 1);
-  return { x: Math.cos(w.windDir) * speed, z: Math.sin(w.windDir) * speed, speed };
+/** Air temperature at a tile: climate + altitude/depth + day/night + season + weather. */
+export function localTemperature(ctx: SimContext, x: number, y: number, time = ctx.now): number {
+  const g = ctx.world.geo;
+  const base = baseTemperatureAt(g, x, y);
+  const surf = ctx.world.surfaceY(x);
+  const depth = y - surf;
+  // Day/night, seasons and weather fade out underground.
+  const exposure = depth < 4 ? 1 : depth > 40 ? 0 : 1 - (depth - 4) / 36;
+  if (exposure <= 0) return base + climateOffset(ctx) * 0.3;
+  const w = WEATHER[weatherAt(ctx, x).kind];
+  const diurnal = 5 * sunElevation(time) * (1 - w.cloud * 0.6);
+  return base + (diurnal + seasonalOffset(g.temp[Math.floor(x) & (g.width - 1)]!, time) + w.temp) * exposure + climateOffset(ctx);
 }
 
-/** Solar irradiance factor 0..1 for solar generators and plant growth. */
-export function sunlight(ctx: SimContext, siteId: string, time = ctx.now): number {
-  const w = WEATHER[siteWeather(ctx, siteId).kind];
-  const site = getSite(ctx, siteId);
-  const lum = Number(ctx.state.planets[site.planetId]?.physical.starLuminosity ?? 1);
-  return clamp(sunElevation(time), 0, 1) * (1 - w.cloud * 0.75) * clamp(lum, 0, 2);
+export function windAt(ctx: SimContext, x: number): number {
+  const w = weatherAt(ctx, x);
+  const biome = ctx.world.biomeAt(x);
+  return WEATHER[w.kind].wind * (biome.windiness ?? 1) * w.windDir;
 }
 
-function nextWeather(ctx: SimContext, siteId: string, current: WeatherKind): WeatherKind {
-  const site = getSite(ctx, siteId);
-  const t = terrainOf(ctx, siteId);
-  const temp = t.temperature(site.spawn.x, site.spawn.z) + seasonalOffset(ctx, siteId) + climateOffset(ctx, siteId);
-  const moist = t.moisture(site.spawn.x, site.spawn.z);
-  const biome = t.biome(site.spawn.x, site.spawn.z);
+/** Solar irradiance factor 0..1 (solar power, plant growth). */
+export function sunlight(ctx: SimContext, x: number, time = ctx.now): number {
+  const w = WEATHER[weatherAt(ctx, x).kind];
+  return clamp(sunElevation(time), 0, 1) * (1 - w.cloud * 0.75);
+}
+
+/** Effective precipitation kind at a position ('rain' | 'snow' | null). */
+export function precipitationAt(ctx: SimContext, x: number, y: number): 'rain' | 'snow' | null {
+  const w = weatherAt(ctx, x);
+  if (WEATHER[w.kind].precip <= 0) return null;
+  if (w.kind === 'snow' || w.kind === 'blizzard') return 'snow';
+  return localTemperature(ctx, x, y) < 0.5 ? 'snow' : 'rain';
+}
+
+function nextWeather(ctx: SimContext, zone: number, current: WeatherKind): WeatherKind {
+  const g = ctx.world.geo;
+  const cx = Math.floor((zone + 0.5) * WEATHER_ZONE) & (g.width - 1);
+  const temp = g.temp[cx]! + seasonalOffset(g.temp[cx]!, ctx.now) + climateOffset(ctx);
+  const moist = g.moist[cx]!;
+  const biome = ctx.world.biomeAt(cx).id;
   const cold = temp < 1;
   const weights: Array<[WeatherKind, number]> = [
     ['clear', 3 + (1 - moist) * 3],
@@ -134,29 +154,34 @@ function nextWeather(ctx: SimContext, siteId: string, current: WeatherKind): Wea
     [cold ? 'snow' : 'rain', moist * 3.5],
     [cold ? 'blizzard' : 'storm', moist * 0.8 + (current === 'rain' || current === 'snow' ? 1.2 : 0)],
     ['fog', moist > 0.5 ? 0.8 : 0.2],
-    ['heatwave', temp > 18 ? 0.8 : 0],
+    ['heatwave', temp > 20 ? 0.8 : 0],
     ['sandstorm', biome === 'desert' ? 1.2 : 0],
   ];
-  return ctx.rng(`weather:${siteId}`).weighted(weights.filter((w) => w[1] > 0), (w) => w[1])[0];
+  return ctx.rng(`weather:${zone}`).weighted(weights.filter((w) => w[1] > 0), (w) => w[1])[0];
 }
 
-/** Medium-tier update: advance fronts for every site that has players or settlements. */
+/** Medium-tier update: advance fronts for zones that have players in or next to them. */
 export function updateWeather(ctx: SimContext): void {
-  const active = new Set<string>();
-  for (const p of Object.values(ctx.state.players)) active.add(p.location.siteId);
-  for (const s of Object.values(ctx.state.settlements)) active.add(s.siteId);
-  for (const siteId of active) {
-    if (!ctx.state.sites[siteId]) continue;
-    const w = siteWeather(ctx, siteId);
+  const zones = Math.max(1, Math.floor(ctx.world.width / WEATHER_ZONE));
+  const active = new Set<number>();
+  for (const p of Object.values(ctx.state.players)) {
+    if (p.online === false) continue;
+    const z = zoneOf(ctx, p.location.x);
+    active.add(z);
+    active.add((z + 1) % zones);
+    active.add((z - 1 + zones) % zones);
+  }
+  for (const zone of active) {
+    const w = zoneWeather(ctx, zone);
     if (WEATHER[w.kind].precip > 0) w.rainToday += WEATHER[w.kind].precip / 60;
     if (ctx.now < w.until) continue;
     const prev = w.kind;
-    const rng = ctx.rng(`weather-dur:${siteId}`);
-    w.kind = nextWeather(ctx, siteId, prev);
+    const rng = ctx.rng(`weather-dur:${zone}`);
+    w.kind = nextWeather(ctx, zone, prev);
     w.since = ctx.now;
     w.until = ctx.now + DAY * rng.range(0.08, 0.35);
-    w.windDir = (w.windDir + rng.range(-0.8, 0.8) + Math.PI * 2) % (Math.PI * 2);
-    if (w.kind !== prev) ctx.events.emit('weather.changed', { siteId, weather: w.kind, previous: prev });
+    if (rng.chance(0.3)) w.windDir = -w.windDir;
+    if (w.kind !== prev) ctx.events.emit('weather.changed', { zone, weather: w.kind, previous: prev });
   }
 }
 

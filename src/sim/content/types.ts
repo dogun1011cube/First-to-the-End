@@ -69,7 +69,7 @@ export interface MaterialDef {
 }
 
 export interface ToolDef {
-  type: 'axe' | 'pickaxe' | 'hammer' | 'sickle' | 'shovel' | 'drill' | 'scanner' | 'knife';
+  type: ToolType;
   tier: number;
   power: number;
   speed: number;
@@ -87,6 +87,8 @@ export interface WeaponDef {
   /** Status effects applied on hit, e.g. bleeding. */
   onHit?: Array<{ effect: string; chance: number; duration?: number }>;
   components?: string[];
+  /** Melee motion: arc swing (default) or forward thrust. */
+  swing?: 'arc' | 'thrust';
 }
 
 export type EquipSlot = 'head' | 'body' | 'hands' | 'legs' | 'feet' | 'accessory' | 'accessory2' | 'mainhand' | 'offhand' | 'back';
@@ -128,9 +130,14 @@ export interface ItemDef {
   weapon?: WeaponDef;
   equip?: EquipDef;
   durability?: number;
-  consumable?: { effects: ConsumableEffect[] };
+  consumable?: { effects: ConsumableEffect[]; /** Item given back after use (empty flask). */ returns?: string };
   fuel?: { energy: number }; // MJ
-  placeable?: string; // building id
+  /** Placing this item creates a tile, back wall or object. */
+  place?: { tile?: string; wall?: string; object?: string };
+  /** Icon shape override for the procedural icon generator. */
+  art?: { shape: string; colors?: string[] };
+  /** Use time in seconds for placing/using (default 0.25). */
+  useTime?: number;
   tags?: string[];
   /** Items with spoilage lose freshness over time unless stored cold. */
   perishable?: { days: number };
@@ -160,94 +167,151 @@ export interface RecipeDef {
   industrial?: boolean;
 }
 
-export type BuildingFunction =
-  | { type: 'storage'; slots: number; maxWeight: number; tags?: string[] }
+/** Pixel-art recipe for procedurally generated textures (see src/client/art). */
+export interface ArtDef {
+  /** Texture generator style, e.g. "soil", "stone", "ore", "brick", "plank", "leaves", "glass". */
+  style: string;
+  /** Palette, darkest to lightest (2..6 colors). */
+  colors: string[];
+  /** Secondary palette (ore flecks, grass tops, flower petals...). */
+  accent?: string[];
+}
+
+export type ToolType = 'axe' | 'pickaxe' | 'hammer' | 'sickle' | 'shovel' | 'drill' | 'scanner' | 'knife';
+
+/**
+ * Tile kinds decide collision and interaction:
+ * solid = full collision, platform = one-way from above, climb = ladder/rope/vine,
+ * trunk/leaves = tree parts (non-solid, felled together), plant/crop/sapling = breakable vegetation,
+ * decor = non-solid ornament.
+ */
+export type TileKind = 'solid' | 'platform' | 'climb' | 'trunk' | 'leaves' | 'plant' | 'crop' | 'sapling' | 'decor';
+
+export interface TileDef {
+  id: string;
+  name: LocalizedText;
+  kind: TileKind;
+  material?: string;
+  /** Work units to break (seconds at mining power 1). -1 = unbreakable. */
+  hardness: number;
+  tool?: ToolType;
+  minTier: number;
+  /** Items dropped when broken. Default: one item with the same id, if such an item exists. */
+  drops?: ItemStackDef[];
+  /** Emitted light, RGB 0..1. */
+  light?: [number, number, number];
+  /** Fraction of light passing through (solid default 0.1, others 0.9). */
+  transparency?: number;
+  /** Falls when unsupported (sand, gravel). */
+  falls?: boolean;
+  /** Cantilever span in tiles for player-placed blocks (structural support). 0 = no limit check. */
+  span?: number;
+  /** Placed on top of this soil when a crop/plant/sapling: list of allowed ground tiles. */
+  ground?: string[];
+  /** Grass-like: converts adjacent exposed `spreadsTo` tiles over time. */
+  spread?: { into: string; from: string; chancePerDay: number };
+  /** Surface friction multiplier (ice < 1). */
+  friction?: number;
+  /** Thermal insulation contributed when part of a shelter. */
+  insulation?: number;
+  /** Damage per second while overlapping (cactus, thorns). */
+  hurts?: number;
+  /** Crops and saplings: growth stages and timing. */
+  grow?: { stages: number; days: number; yields?: ItemStackDef[]; tree?: string; light?: number; temp?: [number, number]; needsWater?: boolean };
+  /** Visually merges edges with these tiles (e.g. grass with dirt). */
+  blend?: string[];
+  art: ArtDef;
+  flammable?: number;
+  /** Generated only (no item places it). */
+  natural?: boolean;
+}
+
+export interface WallDef {
+  id: string;
+  name: LocalizedText;
+  material?: string;
+  hardness: number;
+  minTier: number;
+  drops?: ItemStackDef[];
+  /** Natural walls are generated underground; they drop nothing unless `drops` is set. */
+  natural?: boolean;
+  transparency?: number;
+  insulation?: number;
+  art: ArtDef;
+}
+
+export type ObjectFunction =
   | { type: 'workstation'; tags: string[]; speed?: number }
-  | { type: 'housing'; capacity: number; comfort?: number }
-  | { type: 'heat'; radius: number; amount: number; fuel?: string; burnRate?: number }
-  | { type: 'light'; radius: number }
-  | { type: 'shelter' }
+  | { type: 'storage'; slots: number; maxWeight: number; tags?: string[] }
   | { type: 'bed' }
-  | { type: 'market' }
-  | { type: 'farm'; crops: string[]; growDays: number }
-  | { type: 'producer'; recipes: string[]; speed: number }
-  | { type: 'extractor'; resource: 'deposit' | 'water' | 'oil' | 'air'; rate: number }
-  | { type: 'generator'; source: 'fuel' | 'solar' | 'wind' | 'hydro' | 'geothermal' | 'nuclear' | 'fusion' | 'exotic'; output: number; fuel?: string; burnRate?: number }
-  | { type: 'battery'; capacity: number; chargeRate: number; efficiency: number }
-  | { type: 'pole'; range: number }
-  | { type: 'conveyor'; speed: number }
-  | { type: 'research'; points: number; fields?: string[] }
-  | { type: 'water'; rate: number }
   | { type: 'door' }
-  | { type: 'admin'; radius: number }
-  | { type: 'clinic'; healRate: number }
-  | { type: 'school'; capacity: number }
-  | { type: 'defense'; damage: number; range: number }
-  | { type: 'launchpad' }
-  | { type: 'shipyard' }
-  | { type: 'telescope'; range: number }
-  | { type: 'scanner'; range: number }
-  | { type: 'restoration'; rate: number }
-  | { type: 'portal' };
+  | { type: 'light'; radius: number }
+  | { type: 'heat'; radius: number; amount: number; fuel?: string; burnRate?: number }
+  | { type: 'research'; points: number; fields?: string[] }
+  | { type: 'comfort'; value: number }
+  | { type: 'loot'; table: string };
 
-export type StructuralPiece = 'foundation' | 'wall' | 'floor' | 'roof' | 'door' | 'window' | 'stairs' | 'pillar' | 'beam' | 'object';
-
-export interface BuildingDef {
+export interface ObjectDef {
   id: string;
   name: LocalizedText;
   desc?: LocalizedText;
   category: string;
-  piece: StructuralPiece;
-  size: [number, number, number]; // width(x), height(y), depth(z) meters
-  material: string;
-  color?: string;
-  cost: ItemStackDef[];
-  buildTime: number; // seconds of work at build_speed 1
-  hp: number;
-  placement?: { snap?: number; maxSlope?: number; requiresGround?: boolean; onWater?: boolean; freeform?: boolean };
-  maintenance?: { decayPerDay: number };
-  power?: { consume?: number; produce?: number }; // kW
-  functions?: BuildingFunction[];
-  impact?: { pollution?: number; habitat?: number; noise?: number; water?: number };
+  /** Footprint in tiles [width, height]; anchored at the bottom-left tile. */
+  size: [number, number];
+  /** Collision: none, full (closed door) or top (one-way platform on its top row). */
+  solid?: 'none' | 'full' | 'top';
+  /** Placement anchor: floor = needs solid tiles below every column, wall = needs back walls, ceiling = solid above. */
+  anchor: 'floor' | 'wall' | 'ceiling' | 'floorOrWall' | 'any';
+  hardness: number;
+  /** Item that places this object (dropped when removed unless `drops` is set). */
+  item?: string;
+  drops?: ItemStackDef[];
+  light?: [number, number, number];
+  functions?: ObjectFunction[];
   requires?: { skills?: string[]; techs?: string[] };
-  /** Number of workers (NPC labor) needed to operate at full efficiency. */
-  workers?: number;
-  hidden?: boolean;
+  /** Procedural sprite id (src/client/art/sprites) and palette. */
+  art: { sprite: string; colors: string[] };
+  /** Worldgen-only object (ancient chests, terminals). */
+  natural?: boolean;
 }
 
-export interface NodeDef {
+export interface TreeDef {
   id: string;
   name: LocalizedText;
-  kind: 'tree' | 'rock' | 'ore' | 'bush' | 'plant' | 'crystal' | 'deposit' | 'carcass' | 'ruin';
-  tool?: ToolDef['type'];
-  minTier: number;
-  hardness: number;
-  amount: number;
-  yields: ItemStackDef[];
-  regenPerDay: number; // units regained per in-game day (0 = finite)
-  xp: number;
-  model: { shape: 'conifer' | 'broadleaf' | 'palm' | 'cactus' | 'bush' | 'rock' | 'ore' | 'crystal' | 'grass' | 'deadtree' | 'ruin' | 'mushroom'; color: string; color2?: string; scale: number };
-  /** Ecology link: harvesting reduces this habitat value in the region. */
-  habitat?: number;
+  trunk: string; // tile id
+  leaves?: string; // tile id
+  shape: 'round' | 'pine' | 'palm' | 'tall' | 'cactus' | 'dead' | 'mushroom' | 'bush';
+  height: [number, number];
+  /** Item dropped occasionally when felled (seeds/saplings). */
+  seed?: string;
 }
 
 export interface BiomeDef {
   id: string;
   name: LocalizedText;
-  temp: [number, number]; // mean annual temperature range (C)
-  moisture: [number, number]; // 0..1
-  ground: string; // hex color
-  ground2: string;
-  fertility: number; // 0..1
-  nodes: Array<{ node: string; density: number }>; // per 1000 m^2
-  fauna?: string[]; // species archetypes
+  /** Climate envelope used by the Whittaker-style classifier. */
+  temp: [number, number];
+  moisture: [number, number];
+  /** Special placement rules handled by the geography generator. */
+  special?: 'ocean' | 'beach' | 'mountain' | 'volcanic';
+  surface: string; // top tile
+  soil: string; // tiles under the surface
+  soilDepth: [number, number];
+  stone?: string; // shallow stone override (sandstone in deserts)
+  wall: string; // natural background wall underground
+  trees?: Array<{ tree: string; density: number }>;
+  plants?: Array<{ tile: string; density: number }>;
+  fauna?: string[];
+  fertility: number;
   windiness?: number;
-  /** Movement surface: friction (acceleration multiplier) and speed multiplier. */
-  surface?: { friction: number; speed: number };
+  /** Parallax/sky palette. */
+  colors: { sky: string; horizon: string; far: string; mid: string; near: string };
+  /** Precipitation becomes snow here. */
+  snowy?: boolean;
 }
 
 export interface SkillEffect {
-  type: 'modifier' | 'unlock_recipe' | 'unlock_building' | 'unlock_action';
+  type: 'modifier' | 'unlock_recipe' | 'unlock_object' | 'unlock_action';
   modifier?: ModifierDef;
   id?: string;
 }
@@ -274,7 +338,7 @@ export interface TechDef {
   items?: ItemStackDef[]; // material samples consumed when research starts
   prerequisites: string[]; // all required
   anyOf?: string[]; // at least one required (alternative pathways)
-  unlocks: { recipes?: string[]; buildings?: string[]; modifiers?: ModifierDef[]; capabilities?: string[] };
+  unlocks: { recipes?: string[]; objects?: string[]; modifiers?: ModifierDef[]; capabilities?: string[] };
   /** Requires a facility with research function of at least this tier. */
   facility?: string;
 }
@@ -317,6 +381,24 @@ export interface SpeciesArchetypeDef {
   group?: [number, number];
   armor?: DamageMap;
   onHit?: Array<{ effect: string; chance: number; duration?: number }>;
+  /** 2D body: size in tiles, locomotion and procedural sprite shape. */
+  body: { w: number; h: number; move: 'walk' | 'hop' | 'fly' | 'swim'; shape: string; color2?: string };
+  /** Vertical zone where the species lives. */
+  zone: Array<'surface' | 'underground' | 'cavern' | 'abyss' | 'water' | 'sky'>;
+  /** Boss encounter definition. */
+  boss?: { phases: number; title?: LocalizedText };
+}
+
+/** Loot table rolled when a worldgen container is first opened. */
+export interface LootTableDef {
+  id: string;
+  /** Number of weighted rolls [min, max]. */
+  rolls: [number, number];
+  entries: Array<{ item: string; count: [number, number]; weight: number }>;
+  /** Always included. */
+  guaranteed?: ItemStackDef[];
+  /** Credits found. */
+  coins?: [number, number];
 }
 
 export interface EquipmentSetDef {
@@ -353,8 +435,10 @@ export interface ContentPack {
   materials?: MaterialDef[];
   items?: ItemDef[];
   recipes?: RecipeDef[];
-  buildings?: BuildingDef[];
-  nodes?: NodeDef[];
+  tiles?: TileDef[];
+  walls?: WallDef[];
+  objects?: ObjectDef[];
+  trees?: TreeDef[];
   biomes?: BiomeDef[];
   skills?: SkillDef[];
   techs?: TechDef[];
@@ -362,6 +446,7 @@ export interface ContentPack {
   species?: SpeciesArchetypeDef[];
   sets?: EquipmentSetDef[];
   backgrounds?: BackgroundDef[];
+  loot?: LootTableDef[];
   /** Ids to remove from earlier packs (mods may disable content). */
   remove?: Partial<Record<ContentKind, string[]>>;
 }
@@ -369,7 +454,7 @@ export interface ContentPack {
 export type ContentKind = Exclude<keyof ContentPack, 'remove'>;
 
 export const CONTENT_KINDS: readonly ContentKind[] = [
-  'attributes', 'stats', 'damageTypes', 'materials', 'items', 'recipes', 'buildings', 'nodes', 'biomes', 'skills', 'techs', 'effects', 'species', 'sets', 'backgrounds',
+  'attributes', 'stats', 'damageTypes', 'materials', 'items', 'recipes', 'tiles', 'walls', 'objects', 'trees', 'biomes', 'skills', 'techs', 'effects', 'species', 'sets', 'backgrounds', 'loot',
 ];
 
 export interface ModPack {

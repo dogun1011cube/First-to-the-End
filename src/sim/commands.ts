@@ -5,28 +5,20 @@
  * Later systems register additional command types through `registerCommand`.
  */
 import { validate, S, type Schema } from '../core/schema';
-import { clamp } from '../core/math';
-import { notify, type MoveInput, type SimContext } from './context';
+import { notify, type PlayerInput, type SimContext } from './context';
 import type { PlayerState } from './state';
+import { HOTBAR } from './state';
 import { EQUIP_SLOTS, type AttrId, type EquipSlot } from './content/types';
-import { startAction, cancelAction } from './actor/actions';
-import { placeStructure } from './build/placement';
-import { addFuel, getStructure, harvestCrop, plantCrop, setRespawn, toggleDoor } from './build/buildings';
-import { canModify } from './build/placement';
-import { useItem, dropItem, pickupItem } from './actor/consume';
 import { equipFromSlot, unequip, repairEquipped } from './actor/equipment';
-import { moveSlot, splitStack, sortInventory, Transaction, getInventory } from './actor/inventory';
+import { moveSlot, splitStack, sortInventory, Transaction, getInventory, makeStack } from './actor/inventory';
 import { buyFromMarket, sellToMarket, burn } from './economy/market';
 import { startResearch, analyzeItem } from './research/research';
 import { spendAttributePoint, unlockSkill, respecSkills, respecCost } from './actor/progression';
 import { respawnPlayer } from './combat/damage';
-import { distanceToStructure } from './world/site';
-import { maxDisplacement } from './actor/movement';
-
-// Side-effect imports register action handlers.
-import './actor/gather';
-import './actor/crafting';
-import './research/research';
+import { craft } from './actor/crafting';
+import { interact, containerTransfer, containerTransferAll } from './actor/interact';
+import { spawnDrop } from './world/drops';
+import { useConsumable } from './actor/consume';
 
 export type Command = { type: string; [k: string]: unknown };
 
@@ -40,6 +32,8 @@ export interface CommandDef {
   schema: Schema;
   /** Allowed while dead (respawn, chat...). */
   whileDead?: boolean;
+  /** Silent: failures produce no player notice (high-frequency commands). */
+  quiet?: boolean;
   run(ctx: SimContext, p: PlayerState, cmd: any): string | null | { data: unknown };
 }
 
@@ -70,7 +64,7 @@ export function processCommand(ctx: SimContext, playerId: string, cmd: Command):
     return { ok: false, error: `exception:${(e as Error).message}` };
   }
   if (typeof res === 'string') {
-    if (cmd.type !== 'input') notify(ctx, p.id, `err.${res.split(':')[0]}`, { detail: res }, 'warn');
+    if (!def.quiet) notify(ctx, p.id, `err.${res.split(':')[0]}`, { detail: res }, 'warn');
     return { ok: false, error: res };
   }
   return { ok: true, data: res && typeof res === 'object' ? res.data : undefined };
@@ -79,61 +73,77 @@ export function processCommand(ctx: SimContext, playerId: string, cmd: Command):
 const num = S.num();
 const int = S.int();
 const str = S.str();
+const bool = S.bool();
 
 registerCommand('input', {
-  schema: S.obj({ type: str, dx: num, dz: num, dy: S.opt(num), run: S.bool(), jump: S.bool(), crouch: S.bool(), block: S.opt(S.bool()), yaw: num, pos: S.opt(S.obj({ x: num, y: num, z: num })), dt: S.opt(num) }),
+  quiet: true,
+  schema: S.obj({ type: str, left: bool, right: bool, up: bool, down: bool, jump: bool, run: bool, use: bool, aimX: num, aimY: num }),
   run(ctx, p, c) {
-    const len = Math.hypot(c.dx, c.dz);
-    const input: MoveInput = { dx: len > 1 ? c.dx / len : c.dx, dz: len > 1 ? c.dz / len : c.dz, dy: clamp(c.dy ?? 0, -1, 1), run: c.run, jump: c.jump, crouch: c.crouch, block: !!c.block, yaw: Number.isFinite(c.yaw) ? c.yaw : 0 };
+    const input: PlayerInput = {
+      left: !!c.left, right: !!c.right, up: !!c.up, down: !!c.down, jump: !!c.jump, run: !!c.run, use: !!c.use,
+      aimX: Number.isFinite(c.aimX) ? c.aimX : p.location.x, aimY: Number.isFinite(c.aimY) ? c.aimY : p.location.y,
+    };
     ctx.transient.inputs[p.id] = input;
-    // Optional client-predicted position: accepted only within the physically possible envelope.
-    if (c.pos && c.dt) {
-      const d = Math.hypot(c.pos.x - p.location.x, c.pos.z - p.location.z);
-      if (d <= maxDisplacement(ctx, p, clamp(c.dt, 0, 0.5)) && Math.abs(c.pos.y - p.location.y) < 3) return null;
-      return 'position_rejected';
-    }
     return null;
   },
 });
 
-registerCommand('action', {
-  schema: S.obj({ type: str, kind: str, target: str, data: S.opt(S.rec(S.union(S.str(), S.num()))) }),
-  run: (ctx, p, c) => startAction(ctx, p, c.kind, c.target, c.data ?? {}),
-});
-
-registerCommand('cancel', {
-  schema: S.obj({ type: str }),
-  run: (ctx, p) => (cancelAction(ctx, p.id, 'cancelled') ? null : 'no_action'),
-});
-
-registerCommand('place', {
-  schema: S.obj({ type: str, def: str, x: num, y: S.opt(num), z: num, rot: int }),
+registerCommand('select', {
+  quiet: true,
+  schema: S.obj({ type: str, slot: int }),
   run(ctx, p, c) {
-    const r = placeStructure(ctx, p, { def: c.def, x: c.x, y: c.y, z: c.z, rot: c.rot });
-    return r.ok ? { data: { id: r.structure.id } } : r.error;
+    if (c.slot < 0 || c.slot >= HOTBAR) return 'bad_slot';
+    if (p.selected !== c.slot) delete ctx.transient.mining[p.id];
+    p.selected = c.slot;
+    return null;
   },
+});
+
+registerCommand('craft', {
+  schema: S.obj({ type: str, recipe: str, count: S.opt(int) }),
+  run: (ctx, p, c) => craft(ctx, p, c.recipe, c.count ?? 1),
 });
 
 registerCommand('interact', {
-  schema: S.obj({ type: str, verb: str, target: str, arg: S.opt(str) }),
+  schema: S.obj({ type: str, x: num, y: num }),
   run(ctx, p, c) {
-    if (c.verb === 'pickup') return pickupItem(ctx, p, String(c.target).replace(/^ground:/, ''));
-    const sid = String(c.target).replace(/^structure:/, '');
-    const s = getStructure(ctx, p.location.siteId, sid);
-    if (!s) return 'no_structure';
-    switch (c.verb) {
-      case 'fuel': return addFuel(ctx, p, s, 1);
-      case 'door': return toggleDoor(ctx, p, s);
-      case 'respawn': return setRespawn(ctx, p, s);
-      case 'plant': return plantCrop(ctx, p, s, c.arg ?? 'grain');
-      case 'harvest': return harvestCrop(ctx, p, s);
-      default: return 'unknown_verb';
-    }
+    const r = interact(ctx, p, c.x, c.y);
+    return typeof r === 'string' ? (r === 'nothing' ? { data: {} } : r) : { data: r };
   },
 });
 
-registerCommand('use', { schema: S.obj({ type: str, slot: int }), run: (ctx, p, c) => useItem(ctx, p, c.slot) });
-registerCommand('drop', { schema: S.obj({ type: str, slot: int, count: int }), run: (ctx, p, c) => dropItem(ctx, p, c.slot, c.count) });
+registerCommand('container', {
+  schema: S.obj({ type: str, dir: S.str({ enum: ['put', 'take'] }), slot: int, count: int }),
+  run: (ctx, p, c) => containerTransfer(ctx, p, c.dir, c.slot, c.count),
+});
+registerCommand('containerAll', {
+  schema: S.obj({ type: str, dir: S.str({ enum: ['put', 'take'] }) }),
+  run: (ctx, p, c) => containerTransferAll(ctx, p, c.dir),
+});
+registerCommand('closeContainer', {
+  quiet: true,
+  schema: S.obj({ type: str }),
+  run(_ctx, p) {
+    delete p.openObject;
+    return null;
+  },
+});
+
+registerCommand('use', { schema: S.obj({ type: str, slot: int }), run: (ctx, p, c) => useConsumable(ctx, p, c.slot) });
+
+registerCommand('drop', {
+  schema: S.obj({ type: str, slot: int, count: int }),
+  run(ctx, p, c) {
+    const inv = getInventory(ctx, p.inventoryId);
+    const st = inv.slots[c.slot];
+    if (!st) return 'empty_slot';
+    const r = new Transaction(ctx).removeSlot(inv.id, c.slot, Math.max(1, Math.min(c.count, st.count))).commit();
+    if (!r.ok) return r.error ?? 'failed';
+    const f = p.location.facing;
+    spawnDrop(ctx, r.removed[0]!, p.location.x + f * 0.9, p.location.y - 1.6, { vx: f * 7, vy: -4, by: p.id });
+    return null;
+  },
+});
 
 registerCommand('equip', {
   schema: S.obj({ type: str, slot: int, to: S.opt(str) }),
@@ -149,6 +159,7 @@ registerCommand('repairItem', {
 });
 
 registerCommand('invMove', {
+  quiet: true,
   schema: S.obj({ type: str, from: int, to: int }),
   run(ctx, p, c) {
     const r = moveSlot(ctx, p.inventoryId, c.from, c.to);
@@ -163,31 +174,6 @@ registerCommand('invSplit', {
   },
 });
 registerCommand('invSort', { schema: S.obj({ type: str }), run: (ctx, p) => (sortInventory(ctx, p.inventoryId), null) });
-
-/** Resolve "player" or "structure:<id>" to an inventory id the player may access. */
-export function accessibleInventory(ctx: SimContext, p: PlayerState, ref: string): string | null {
-  if (ref === 'player') return p.inventoryId;
-  const sid = ref.replace(/^structure:/, '');
-  const s = getStructure(ctx, p.location.siteId, sid);
-  if (!s?.inventoryId || s.built < 1) return null;
-  if (distanceToStructure(ctx, s, p.location.x, p.location.z) > 4) return null;
-  if (!canModify(ctx, p, s) && !s.state.public) return null;
-  return s.inventoryId;
-}
-
-registerCommand('transfer', {
-  schema: S.obj({ type: str, from: str, to: str, slot: int, count: int }),
-  run(ctx, p, c) {
-    const from = accessibleInventory(ctx, p, c.from);
-    const to = accessibleInventory(ctx, p, c.to);
-    if (!from || !to) return 'not_permitted';
-    if (from === to) return 'same_inventory';
-    const st = getInventory(ctx, from).slots[c.slot];
-    if (!st) return 'empty_slot';
-    const r = new Transaction(ctx).transferSlot(from, c.slot, Math.min(c.count, st.count), to).commit();
-    return r.ok ? null : r.error ?? 'failed';
-  },
-});
 
 registerCommand('buy', { schema: S.obj({ type: str, market: str, item: str, count: int }), run: (ctx, p, c) => buyFromMarket(ctx, p, c.market, c.item, c.count) });
 registerCommand('sell', { schema: S.obj({ type: str, market: str, item: str, count: int }), run: (ctx, p, c) => sellToMarket(ctx, p, c.market, c.item, c.count) });
@@ -214,12 +200,15 @@ registerCommand('mode', {
     return null;
   },
 });
-registerCommand('hotbar', {
-  schema: S.obj({ type: str, index: int, item: S.any() }),
+/** Creative mode: take any item. */
+registerCommand('creativeGive', {
+  schema: S.obj({ type: str, item: str, count: int }),
   run(ctx, p, c) {
-    if (c.index < 0 || c.index >= p.hotbar.length) return 'bad_slot';
-    if (c.item !== null && (typeof c.item !== 'string' || !ctx.content.maps.items.has(c.item))) return 'unknown_item';
-    p.hotbar[c.index] = c.item;
-    return null;
+    if (p.status.mode !== 'creative') return 'not_permitted';
+    if (!ctx.content.maps.items.has(c.item)) return 'unknown_item';
+    const def = ctx.content.item(c.item);
+    const n = Math.max(1, Math.min(c.count, def.stackSize));
+    const r = new Transaction(ctx).add(p.inventoryId, makeStack(ctx, c.item, n)).commit();
+    return r.ok ? null : r.error ?? 'failed';
   },
 });

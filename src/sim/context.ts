@@ -1,67 +1,102 @@
 /**
  * SimContext bundles the persistent state with read-only content, the event bus, deterministic
- * randomness and non-persistent transient caches. Every system and command receives one.
+ * randomness, the tile-world runtime and non-persistent transient caches. Every system and
+ * command receives one.
  */
 import { EventBus } from '../core/events';
 import { Rng, deriveSeed, hashString } from '../core/rng';
 import type { ContentDB } from './content/loader';
 import type { GameEvents, Notice } from './events';
 import type { GameState } from './state';
+import type { WorldRuntime } from './world/runtime';
 
-export interface MoveInput {
-  /** Desired horizontal direction in world space (normalized or zero). */
-  dx: number;
-  dz: number;
-  run: boolean;
+/** Continuous player input (held keys + aim), sent every frame by the client. */
+export interface PlayerInput {
+  left: boolean;
+  right: boolean;
+  up: boolean;
+  down: boolean;
   jump: boolean;
-  crouch: boolean;
-  /** Up/down intent for swimming, climbing and flying. */
-  dy: number;
-  yaw: number;
-  /** Holding a guard (blocks frontal hits, slows movement). */
-  block?: boolean;
+  run: boolean;
+  /** Primary action held (mine / place / attack / use). */
+  use: boolean;
+  /** Aim point in world tile coordinates (x may be unwrapped; it is wrapped by the sim). */
+  aimX: number;
+  aimY: number;
+}
+
+export function emptyInput(): PlayerInput {
+  return { left: false, right: false, up: false, down: false, jump: false, run: false, use: false, aimX: 0, aimY: 0 };
 }
 
 export interface MotionState {
   vx: number;
   vy: number;
-  vz: number;
   grounded: boolean;
-  mode: 'walk' | 'run' | 'crouch' | 'swim' | 'climb' | 'fly' | 'fall';
-  px: number; // previous position (for render interpolation)
+  mode: 'walk' | 'run' | 'swim' | 'climb' | 'fall' | 'idle';
+  /** Previous position for render interpolation. */
+  px: number;
   py: number;
-  pz: number;
-  airTime: number;
-  lastSafe?: { x: number; y: number; z: number };
-  /** Active dodge dash velocity. */
-  dash?: { vx: number; vz: number; until: number };
+  /** Highest point (smallest y) since last grounded, for fall damage. */
+  fallStart: number;
+  jumpHeld: boolean;
+  /** Tick of the last jump (variable-height jump release). */
+  jumpCut: boolean;
+  inLiquid: number; // liquid type at body center (0 = none)
+  headInLiquid: boolean;
+  /** Seconds until the held item can be used again. */
+  useCd: number;
+  /** Swing animation: time remaining and direction. */
+  swing: number;
+  swingDir: number;
+  /** Damage invulnerability window after a hit. */
+  iframes: number;
+  knockX: number;
 }
 
-export interface ActionState {
-  kind: string; // 'gather' | 'craft' | 'build' | 'study' | 'repair' | ...
-  target: string;
-  startedAt: number;
-  duration: number;
+export interface MiningState {
+  x: number;
+  y: number;
+  layer: 'fg' | 'bg' | 'obj';
   progress: number; // 0..1
-  data: Record<string, string | number>;
-  origin: { x: number; z: number };
+  /** Real tile work required (seconds at current rate), for UI. */
+  time: number;
+}
+
+export interface Projectile {
+  id: number;
+  owner: string; // player or creature id
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  damage: Record<string, number>;
+  item?: string; // ammo item recovered on miss
+  gravity: number;
+  life: number;
+  hostile: boolean;
+  knockback: number;
+  onHit?: Array<{ effect: string; chance: number; duration?: number }>;
 }
 
 export interface Transient {
-  actions: Record<string, ActionState>;
-  inputs: Record<string, MoveInput>;
+  inputs: Record<string, PlayerInput>;
   motion: Record<string, MotionState>;
-  /** Per-site caches owned by world modules (terrain samplers, spatial indexes). */
+  mining: Record<string, MiningState>;
+  /** Per-context caches owned by modules (spatial indexes...). */
   caches: Map<string, unknown>;
-  /** Pending UI notices per player id ('*' = broadcast). */
+  /** Pending UI notices per player id (undefined playerId = broadcast). */
   notices: Notice[];
   statVersion: number;
   rngCounter: number;
   rngTick: number;
-  /** Combat cooldowns, attack timers and other short-lived timers. */
   timers: Record<string, number>;
-  /** In-flight projectiles (short-lived; never persisted). */
-  projectiles: import('./combat/combat').Projectile[];
+  projectiles: Projectile[];
+  nextProjectile: number;
+  /** Visual-only events for the client (hits, breaks, splashes). Drained by the renderer. */
+  fx: Array<{ kind: string; x: number; y: number; a?: number; b?: string }>;
+  /** Creature motion caches (grounded flags...). */
+  creatureMotion: Record<string, { grounded: boolean; stuck: number; jumpCd: number }>;
 }
 
 export interface SimContext {
@@ -69,6 +104,7 @@ export interface SimContext {
   content: ContentDB;
   events: EventBus<GameEvents>;
   transient: Transient;
+  world: WorldRuntime;
   /** Deterministic RNG stream for this tick: same seed + tick + stream + call order => same numbers. */
   rng(stream: string): Rng;
   readonly now: number;
@@ -77,10 +113,13 @@ export interface SimContext {
 }
 
 export function createTransient(): Transient {
-  return { actions: {}, inputs: {}, motion: {}, caches: new Map(), notices: [], statVersion: 0, rngCounter: 0, rngTick: -1, timers: {}, projectiles: [] };
+  return {
+    inputs: {}, motion: {}, mining: {}, caches: new Map(), notices: [], statVersion: 0, rngCounter: 0, rngTick: -1,
+    timers: {}, projectiles: [], nextProjectile: 1, fx: [], creatureMotion: {},
+  };
 }
 
-export function createContext(state: GameState, content: ContentDB, opts: { authority?: boolean } = {}): SimContext {
+export function createContext(state: GameState, content: ContentDB, world: WorldRuntime, opts: { authority?: boolean } = {}): SimContext {
   const transient = createTransient();
   const worldSeed = hashString(state.meta.seed);
   const events = new EventBus<GameEvents>(() => ({ tick: state.meta.tick, time: state.meta.time }), { historySize: 2000 });
@@ -89,6 +128,7 @@ export function createContext(state: GameState, content: ContentDB, opts: { auth
     content,
     events,
     transient,
+    world,
     authority: opts.authority ?? true,
     get now() {
       return ctx.state.meta.time;
@@ -111,6 +151,12 @@ export function createContext(state: GameState, content: ContentDB, opts: { auth
 
 export function notify(ctx: SimContext, playerId: string | undefined, key: string, params?: Record<string, string | number>, kind: Notice['kind'] = 'info'): void {
   ctx.events.emit('notice', { playerId, key, params, kind });
+}
+
+export function fx(ctx: SimContext, kind: string, x: number, y: number, a?: number, b?: string): void {
+  const q = ctx.transient.fx;
+  q.push({ kind, x, y, a, b });
+  if (q.length > 400) q.splice(0, q.length - 400);
 }
 
 /** Allocate a stable id. Ids are persisted (state.ids) so they never collide after load. */

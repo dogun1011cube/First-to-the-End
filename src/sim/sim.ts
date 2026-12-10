@@ -1,52 +1,81 @@
 /**
- * Simulation orchestrator: owns the context, registers every system with the tiered scheduler,
- * advances game time with a fixed step, and exposes the command entry point.
+ * Simulation orchestrator: owns the context and world runtime, registers every system with the
+ * tiered scheduler, advances game time with a fixed step, and exposes the command entry point.
  * Identical code runs in the browser (single-player authority) and on the Node server.
  */
 import { Scheduler, type SimSystem } from '../core/scheduler';
 import { createContext, ext, type SimContext } from './context';
 import type { ContentDB } from './content/loader';
 import type { GameState, PlayerState } from './state';
-import { DAY, SEASON_DAYS } from './state';
+import { DAY } from './state';
 import { processCommand, type Command, type CommandResult } from './commands';
-import { movementSystemUpdate } from './actor/movement';
-import { updateActions } from './actor/actions';
+import { updatePlayerPhysics } from './actor/physics';
+import { updateUse } from './actor/use';
 import { survivalUpdate } from './actor/survival';
 import { updateSpoilage } from './actor/consume';
 import { registerProgressionListeners } from './actor/progression';
 import { damagePlayer } from './combat/damage';
-import { updateBuildings, updateFuel } from './build/buildings';
+import { updateProjectiles } from './combat/combat';
 import { updateWeather, resetDailyWeather, seasonOf } from './world/weather';
 import { updatePassiveResearch, updateDiscoveries, registerResearchListeners } from './research/research';
-import { settlementDay } from './society/settlement';
 import { createPlayer, registerPlayerListeners, type CreatePlayerInput } from './actor/player';
-import { installPacks } from './packs';
+import { WorldRuntime } from './world/runtime';
+import type { SavedChunks } from './world/chunks';
+import { LiquidSim } from './world/liquids';
+import { TerrainDynamics } from './world/terrain';
+import { spawnWorldgenObjects } from './world/objects';
+import { updateDrops } from './world/drops';
+import { randomTicks, updatePlants } from './world/growth';
+import { applyEffect } from './actor/effects';
+import { disturbHabitat, ecologyDay, updateCreatures, updateSpawning } from './ecology/creatures';
 
-export const FRAME_DT = 0.05;
-const MAX_STEPS_PER_CALL = 40;
+export const FRAME_DT = 1 / 60;
+const MAX_STEPS_PER_CALL = 12;
 
 export type SystemModule = (sim: Simulation) => void;
 
-/** Additional system packs (combat, industry, ecology, space...) register through this list. */
+/** Additional system packs (industry, settlements, space...) register through this list. */
 const MODULES: SystemModule[] = [];
 
 export function registerSystemModule(m: SystemModule): void {
   if (!MODULES.includes(m)) MODULES.push(m);
 }
 
+export interface SimulationOptions {
+  authority?: boolean;
+  chunks?: SavedChunks;
+  /** Reuse an existing world runtime (client + sim sharing one TileWorld). */
+  world?: WorldRuntime;
+}
+
 export class Simulation {
   readonly ctx: SimContext;
+  readonly world: WorldRuntime;
   readonly scheduler = new Scheduler<SimContext>();
+  readonly liquids: LiquidSim;
+  readonly dynamics: TerrainDynamics;
   private acc = 0;
   paused = false;
 
-  constructor(state: GameState, content: ContentDB, opts: { authority?: boolean } = {}) {
-    this.ctx = createContext(state, content, { authority: opts.authority ?? true });
-    registerProgressionListeners(this.ctx);
-    registerResearchListeners(this.ctx);
-    registerPlayerListeners(this.ctx);
+  constructor(state: GameState, content: ContentDB, opts: SimulationOptions = {}) {
+    this.world = opts.world ?? new WorldRuntime(content, state.world, opts.chunks);
+    this.world.attach(state.objects);
+    this.ctx = createContext(state, content, this.world, { authority: opts.authority ?? true });
+    this.liquids = new LiquidSim(this.ctx);
+    this.dynamics = new TerrainDynamics(this.ctx);
+    const ctx = this.ctx;
+    this.world.tiles.hooks.push((x, y, layer) => {
+      this.liquids.wakeAround(x, y);
+      if (layer === 'fg') this.dynamics.onChange(x, y);
+    });
+    this.world.onWorldgen = (chunk, objs) => {
+      this.liquids.scanChunk(chunk);
+      if (ctx.authority && objs.length) spawnWorldgenObjects(ctx, objs);
+    };
+    registerProgressionListeners(ctx);
+    registerResearchListeners(ctx);
+    registerPlayerListeners(ctx);
     this.registerCore();
-    installPacks(this);
     for (const m of MODULES) m(this);
     this.scheduler.build();
   }
@@ -62,26 +91,39 @@ export class Simulation {
 
   private registerCore(): void {
     const ctx = this.ctx;
-    this.system({ id: 'movement', tier: 'frame', update: (c, dt) => movementSystemUpdate(c, dt, (p, amount, type, source) => damagePlayer(c, p, amount, type, source)) });
-    this.system({ id: 'actions', tier: 'frame', dependsOn: ['movement'], update: (c, dt) => updateActions(c, dt) });
+    const hooks = {
+      fallDamage: (p: PlayerState, amount: number) => damagePlayer(ctx, p, amount, 'physical', 'fall', { ignoreArmor: true }),
+      lava: (p: PlayerState) => {
+        damagePlayer(ctx, p, 25, 'thermal', 'lava', { dot: false });
+        applyEffect(ctx, p, p.id, 'burning', { source: 'lava' });
+      },
+      hurtTile: (p: PlayerState, dps: number) => damagePlayer(ctx, p, dps * 0.5, 'physical', 'thorns'),
+    };
+    this.system({ id: 'physics', tier: 'frame', update: (c, dt) => updatePlayerPhysics(c, dt, hooks) });
+    this.system({ id: 'use', tier: 'frame', dependsOn: ['physics'], update: (c, dt) => updateUse(c, dt) });
+    this.system({ id: 'creatures', tier: 'frame', update: (c, dt) => updateCreatures(c, dt) });
+    this.system({ id: 'projectiles', tier: 'frame', update: (c, dt) => updateProjectiles(c, dt) });
+    this.system({ id: 'drops', tier: 'frame', update: (c, dt) => updateDrops(c, dt) });
+    this.system({ id: 'dynamics', tier: 'frame', interval: 1 / 20, update: () => this.dynamics.process() });
+    this.system({ id: 'liquids', tier: 'frame', interval: 1 / 20, update: () => this.liquids.update() });
     this.system({ id: 'survival', tier: 'fast', update: (c, dt) => survivalUpdate(c, dt) });
-    this.system({ id: 'fuel', tier: 'fast', update: (c, dt) => updateFuel(c, dt) });
+    this.system({ id: 'spawning', tier: 'fast', update: (c) => updateSpawning(c) });
     this.system({ id: 'calendar', tier: 'medium', update: (c) => this.calendar(c) });
     this.system({ id: 'weather', tier: 'medium', dependsOn: ['calendar'], update: (c) => updateWeather(c) });
-    this.system({ id: 'buildings', tier: 'medium', update: (c, dt) => updateBuildings(c, dt) });
+    this.system({ id: 'plants', tier: 'medium', update: (c, dt) => updatePlants(c, dt) });
+    this.system({ id: 'randomTicks', tier: 'medium', update: (c, dt) => randomTicks(c, dt) });
     this.system({ id: 'research.passive', tier: 'medium', update: (c, dt) => updatePassiveResearch(c, dt) });
     this.system({ id: 'discovery', tier: 'medium', update: (c) => updateDiscoveries(c) });
     this.system({ id: 'spoilage', tier: 'slow', update: (c, dt) => updateSpoilage(c, dt) });
+    this.system({ id: 'chunks.unload', tier: 'slow', update: () => this.unloadChunks() });
     ctx.events.on('day.started', () => {
       resetDailyWeather(ctx);
-      for (const st of Object.values(ctx.state.settlements)) settlementDay(ctx, st);
-    }, { name: 'settlements.daily' });
+      ecologyDay(ctx);
+    }, { name: 'daily' });
+    ctx.events.on('tree.felled', (e) => disturbHabitat(ctx, e.x, 0.002 * e.logs), { name: 'habitat.felling' });
     ctx.events.on('history.recorded', (h) => {
       ctx.state.history.push({ t: ctx.now, day: Math.floor(ctx.now / DAY), kind: h.kind, text: h.text, importance: h.importance, ...(h.data ? { data: h.data } : {}) });
-      if (ctx.state.history.length > 500) {
-        // Keep important history forever; trim trivia.
-        ctx.state.history = ctx.state.history.filter((e, i, a) => e.importance >= 0.5 || i >= a.length - 400);
-      }
+      if (ctx.state.history.length > 500) ctx.state.history = ctx.state.history.filter((e, i, a) => e.importance >= 0.5 || i >= a.length - 400);
     }, { name: 'history.store' });
   }
 
@@ -98,7 +140,19 @@ export class Simulation {
         c.events.emit('season.changed', { season: s.season, year: s.year });
       }
     }
-    void SEASON_DAYS;
+  }
+
+  /** Free memory: drop unmodified chunks far from every player (they regenerate from the seed). */
+  private unloadChunks(): void {
+    const tiles = this.world.tiles;
+    tiles.clock++;
+    // Touch chunks near players so they stay resident.
+    for (const p of Object.values(this.ctx.state.players)) {
+      if (p.online === false) continue;
+      const cx = Math.floor(p.location.x) >> 5, cy = Math.floor(p.location.y) >> 5;
+      for (let dy = -3; dy <= 3; dy++) for (let dx = -5; dx <= 5; dx++) if (cy + dy >= 0 && cy + dy < 32 && tiles.hasChunk(cx + dx, cy + dy)) tiles.chunk(cx + dx, cy + dy);
+    }
+    tiles.unloadStale(tiles.clock - 6);
   }
 
   /** Advance one fixed step. */
@@ -108,10 +162,10 @@ export class Simulation {
     this.scheduler.step(this.ctx, dt);
   }
 
-  /** Advance by real elapsed seconds (scaled by world time scale), in fixed steps. */
+  /** Advance by real elapsed seconds (scaled by world time scale), in fixed steps. Returns steps run. */
   step(realDt: number): number {
     if (this.paused) return 0;
-    this.acc += Math.min(realDt, 0.5) * this.ctx.state.meta.settings.timeScale;
+    this.acc += Math.min(realDt, 0.25) * this.ctx.state.meta.settings.timeScale;
     let n = 0;
     while (this.acc >= FRAME_DT && n < MAX_STEPS_PER_CALL) {
       this.tick(FRAME_DT);
@@ -122,15 +176,15 @@ export class Simulation {
     return n;
   }
 
-  /** Fast-forward simulated seconds (tests, sleeping, server catch-up). */
+  /** Fraction of a step accumulated (render interpolation alpha). */
+  get alpha(): number {
+    return this.acc / FRAME_DT;
+  }
+
+  /** Fast-forward simulated seconds (tests, server catch-up). */
   advance(seconds: number, dt = FRAME_DT): void {
     const steps = Math.round(seconds / dt);
     for (let i = 0; i < steps; i++) this.tick(dt);
-  }
-
-  /** Coarse fast-forward: larger steps for long horizons (frame-tier systems still integrate). */
-  advanceCoarse(seconds: number, dt = 0.25): void {
-    this.advance(seconds, dt);
   }
 
   command(playerId: string, cmd: Command): CommandResult {
@@ -146,5 +200,12 @@ export class Simulation {
     const mine = this.ctx.transient.notices.filter((n) => !n.playerId || n.playerId === playerId);
     this.ctx.transient.notices = this.ctx.transient.notices.filter((n) => n.playerId && n.playerId !== playerId);
     return mine;
+  }
+
+  /** Drain visual effect events (client only). */
+  takeFx() {
+    const f = this.ctx.transient.fx;
+    this.ctx.transient.fx = [];
+    return f;
   }
 }

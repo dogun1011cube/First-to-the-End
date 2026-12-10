@@ -1,0 +1,16 @@
+[
+{"id":"dirt_wall","name":{"en":"Dirt Wall","ko":"흙벽"},"material":"soil","hardness":0.6,"minTier":0,"natural":true,"insulation":1,"art":{"style":"soil","colors":["#24160c","#341f12","#452a18","#54341e"]}},
+{"id":"mud_wall","name":{"en":"Mud Wall","ko":"진흙벽"},"material":"soil","hardness":0.6,"minTier":0,"natural":true,"art":{"style":"mud","colors":["#1a140c","#261e14","#32281c","#3e3224"]}},
+{"id":"sand_wall","name":{"en":"Sandstone Wall","ko":"사암벽"},"material":"stone","hardness":1,"minTier":0,"natural":true,"art":{"style":"strata","colors":["#4a3220","#5e4028","#725032","#86603c"]}},
+{"id":"snow_wall","name":{"en":"Frozen Wall","ko":"얼음벽"},"material":"water","hardness":0.8,"minTier":0,"natural":true,"art":{"style":"ice","colors":["#2a4a62","#3a607c","#4c7896","#6290b0"]}},
+{"id":"stone_wall_natural","name":{"en":"Cave Wall","ko":"동굴 벽"},"material":"stone","hardness":1.2,"minTier":0,"natural":true,"insulation":2,"art":{"style":"stone","colors":["#1c1c20","#26262c","#303038","#3a3a44"]}},
+{"id":"deep_wall","name":{"en":"Deep Rock Wall","ko":"심층 암벽"},"material":"stone","hardness":1.6,"minTier":0,"natural":true,"insulation":3,"art":{"style":"stone","colors":["#0e0e12","#16161c","#1e1e26","#262630"]}},
+{"id":"ruin_wall","name":{"en":"Ancient Wall","ko":"고대 벽"},"material":"stone","hardness":1.5,"minTier":0,"natural":true,"art":{"style":"brick","colors":["#141c18","#1e2a24","#2a3a30","#36483c"]}},
+{"id":"vault_wall","name":{"en":"Vault Wall","ko":"금고 벽"},"material":"titanium","hardness":6,"minTier":3,"natural":true,"art":{"style":"metal","colors":["#0a1018","#121c28","#1a2a3a","#26425a"]}},
+{"id":"plank_wall","name":{"en":"Plank Wall","ko":"판자벽"},"material":"wood","hardness":0.8,"minTier":0,"insulation":3,"drops":[{"item":"plank_wall","count":1}],"art":{"style":"plank","colors":["#2c1a0c","#3e2614","#52341e","#644428"]}},
+{"id":"stone_brick_wall","name":{"en":"Stone Brick Wall","ko":"석재 벽돌벽"},"material":"stone","hardness":1.2,"minTier":0,"insulation":3,"drops":[{"item":"stone_brick_wall","count":1}],"art":{"style":"brick","colors":["#1e1e24","#2c2c34","#3a3a44","#484852"]}},
+{"id":"brick_wall","name":{"en":"Brick Wall","ko":"벽돌벽"},"material":"brick","hardness":1.2,"minTier":0,"insulation":4,"drops":[{"item":"brick_wall","count":1}],"art":{"style":"brick","colors":["#2e120c","#461c12","#5a281a","#6e3624"]}},
+{"id":"glass_wall","name":{"en":"Window","ko":"창문"},"material":"glass","hardness":0.5,"minTier":0,"transparency":0.98,"insulation":1,"drops":[{"item":"glass_wall","count":1}],"art":{"style":"window","colors":["#2a4a56","#4a7a8a","#8ac0d0"]}},
+{"id":"concrete_wall","name":{"en":"Concrete Wall","ko":"콘크리트벽"},"material":"concrete","hardness":2,"minTier":1,"insulation":4,"drops":[{"item":"concrete_wall","count":1}],"art":{"style":"concrete","colors":["#32322f","#42423e","#52524c","#62625a"]}},
+{"id":"steel_wall","name":{"en":"Steel Wall","ko":"강철벽"},"material":"steel","hardness":3,"minTier":2,"insulation":2,"drops":[{"item":"steel_wall","count":1}],"art":{"style":"metal","colors":["#1e2228","#2c323a","#3c444e","#4e5864"]}}
+]

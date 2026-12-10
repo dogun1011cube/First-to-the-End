@@ -1,31 +1,33 @@
 /**
- * GameState — the complete persistent world as plain JSON.
- * No classes, Maps or Sets: everything here serializes directly into saves and network snapshots.
- * High-frequency or derivable data lives in `Transient` (see context.ts) and is never saved.
+ * GameState — the complete persistent world as plain JSON (tile chunks are persisted alongside it
+ * as RLE deltas, see world/chunks.ts). No classes, Maps or Sets: everything here serializes
+ * directly into saves and network snapshots. High-frequency or derivable data lives in `Transient`.
  */
 import type { AttrId, EquipSlot } from './content/types';
 import type { ModRef } from '../core/serialize';
+import type { PlanetParams } from './world/geography';
+import type { WorldSize } from './world/constants';
 
-export const SAVE_VERSION = 1;
+/** v1 = 3D prototype (incompatible world model), v2 = 2D tile world. */
+export const SAVE_VERSION = 2;
 /** Simulated seconds per in-game day. */
 export const DAY = 1200;
 export const SEASON_DAYS = 8;
 export const YEAR_DAYS = SEASON_DAYS * 4;
+export const HOTBAR = 10;
 
-export interface Vec3 {
+export interface Vec2 {
   x: number;
   y: number;
-  z: number;
 }
 
-// ───────────────────────── Items & inventories (SYSTEM 05) ─────────────────────────
+// ───────────────────────── Items & inventories ─────────────────────────
 
 export interface ItemInstance {
-  /** Persistent unique id for non-stackable items (tools, weapons, armor, artifacts). */
   uid: string;
   durability?: number;
-  quality?: number; // 0..3 crafted quality multiplier
-  mods?: string[]; // technological modifications
+  quality?: number;
+  mods?: string[];
   meta?: Record<string, string | number>;
 }
 
@@ -33,7 +35,7 @@ export interface ItemStack {
   item: string;
   count: number;
   inst?: ItemInstance;
-  /** Freshness 0..1 for perishables (1 = fresh). */
+  /** Freshness 0..1 for perishables. */
   fresh?: number;
 }
 
@@ -42,19 +44,17 @@ export interface InventoryState {
   slots: Array<ItemStack | null>;
   maxWeight: number;
   owner?: string;
-  /** Restrict accepted item categories/tags (empty = anything). */
   accepts?: string[];
-  /** Storage environment (refrigerated slows spoilage). */
   env?: 'normal' | 'cold' | 'sealed';
 }
 
-// ───────────────────────── Player entity (SYSTEM 01..08) ─────────────────────────
+// ───────────────────────── Player ─────────────────────────
 
 export interface EffectInstance {
-  id: string; // effect def id
+  id: string;
   stacks: number;
   startedAt: number;
-  expiresAt: number; // Infinity is not JSON-safe: use -1 for permanent
+  expiresAt: number; // -1 = permanent
   nextTickAt: number;
   source: string;
   intensity: number;
@@ -63,11 +63,11 @@ export interface EffectInstance {
 export interface Vitals {
   health: number;
   stamina: number;
-  hunger: number; // 100 = full, 0 = starving
+  hunger: number; // 100 = full
   thirst: number; // 100 = hydrated
-  fatigue: number; // 0 = rested, 100 = exhausted
-  bodyTemp: number; // deviation from comfort in °C (0 = comfortable)
-  oxygen: number; // 0..100
+  fatigue: number; // 0 = rested
+  bodyTemp: number; // deviation from comfort (°C)
+  oxygen: number;
 }
 
 export interface PlayerState {
@@ -75,82 +75,66 @@ export interface PlayerState {
   identity: {
     name: string;
     accountId?: string;
-    appearance: { body: number; skin: string; hair: string; outfit: string };
+    appearance: { body: number; skin: string; hair: string; outfit: string; hairStyle?: number };
     createdAt: number;
     background: string;
   };
   attributes: { base: Record<AttrId, number>; unspent: number };
   progression: {
     level: number;
-    xp: number; // xp into current level
+    xp: number;
     totalXp: number;
     categoryXp: Record<string, number>;
-    /** Recent action keys -> diminishing returns memory (exploit resistance). */
     recent: Record<string, { n: number; t: number }>;
     achievements: string[];
     specialization?: string;
   };
   skills: { unlocked: string[]; points: number; respecs: number };
+  /** Inventory slots 0..HOTBAR-1 are the hotbar. */
   inventoryId: string;
+  selected: number;
   equipment: Partial<Record<EquipSlot, ItemStack>>;
-  hotbar: Array<string | null>; // item ids
   vitals: Vitals;
   effects: EffectInstance[];
-  location: { siteId: string; x: number; y: number; z: number; yaw: number };
+  /** Feet position (center-bottom of the body) in tiles. */
+  location: { x: number; y: number; facing: 1 | -1 };
   social: { reputation: Record<string, number>; factions: string[] };
-  knowledge: { recipes: string[]; discoveries: string[]; sites: string[]; surveyed: string[] };
+  knowledge: { recipes: string[]; discoveries: string[]; biomes: string[]; structures: string[] };
   wallet: number;
-  status: { alive: boolean; mode: 'survival' | 'creative'; respawn?: { siteId: string; x: number; y: number; z: number }; deaths: number };
+  status: { alive: boolean; mode: 'survival' | 'creative'; respawn?: Vec2; deaths: number };
   stats: Record<string, number>;
+  /** Container (object id) the player currently has open. */
+  openObject?: string;
   online?: boolean;
 }
 
-// ───────────────────────── World (SYSTEM 13..17, 48, 61) ─────────────────────────
+// ───────────────────────── World entities ─────────────────────────
 
-export interface NodeDelta {
-  amount: number;
-  t: number; // last update time (regeneration is integrated lazily)
-  cleared?: boolean; // permanently removed (e.g. built over)
-}
-
-export interface StructureState {
+export interface ObjectState {
   id: string;
   def: string;
-  siteId: string;
+  /** Bottom-left tile. */
   x: number;
   y: number;
-  z: number;
-  rot: number; // quarter turns 0..3
-  owner: string; // player id or faction id
+  owner: string;
   hp: number;
-  /** Construction progress 0..1. Functions only operate when complete. */
-  built: number;
-  condition: number; // maintenance 0..1
-  support: number; // structural stability 0..1 (cached by structural system)
-  inventoryId?: string;
   placedAt: number;
+  inventoryId?: string;
+  /** Worldgen origin key (so removed worldgen objects are not regenerated). */
+  wg?: string;
   state: Record<string, number | string | boolean>;
 }
 
-export interface GroundItem {
+export interface DropState {
   id: string;
   stack: ItemStack;
   x: number;
   y: number;
-  z: number;
+  vx: number;
+  vy: number;
   t: number;
-}
-
-export interface RegionState {
-  /** Habitat quality 0..1 (reduced by harvesting/construction, restored by ecology). */
-  habitat: number;
-  pollution: number; // arbitrary units, decays naturally
-  soil: number; // fertility 0..1
-  water: number; // water quality 0..1
-  /** Species populations (individuals) in this region. */
-  pop: Record<string, number>;
-  /** Producer biomass index 0..1 (vegetation cover). */
-  biomass: number;
+  /** Player that dropped it (cannot re-pick for a moment). */
+  by?: string;
 }
 
 export interface CreatureState {
@@ -158,54 +142,57 @@ export interface CreatureState {
   species: string;
   x: number;
   y: number;
-  z: number;
-  yaw: number;
+  vx: number;
+  vy: number;
+  facing: 1 | -1;
   hp: number;
   maxHp: number;
-  regionIndex: number;
+  region: number;
   ai: {
     state: string;
     target?: string;
     since: number;
     homeX: number;
-    homeZ: number;
     alert: number;
-    /** Time the creature was last damaged by an attacker. */
     hurtAt?: number;
-    /** State-specific timer (idle/wander/flee/attack phases). */
     until?: number;
-    /** Current movement goal. */
     gx?: number;
-    gz?: number;
-    /** Earliest time of the next attack. */
+    gy?: number;
     nextAttack?: number;
+    phase?: number;
   };
   effects: EffectInstance[];
   traits?: Record<string, number>;
   boss?: boolean;
 }
 
-export interface SiteState {
-  id: string;
-  name: string;
-  planetId: string;
-  cell: { x: number; y: number };
-  seed: number;
-  size: number; // meters along each side
-  nodes: Record<string, NodeDelta>;
-  structures: Record<string, StructureState>;
-  creatures: Record<string, CreatureState>;
-  groundItems: Record<string, GroundItem>;
-  regions: RegionState[]; // REGION_GRID x REGION_GRID
-  /** Deposits extracted by machines: key = "mineral:gx:gz" -> remaining units. */
-  deposits: Record<string, number>;
-  /** Fog of war: explored 16 m cells as a bitset (array of 32-bit ints). */
-  explored: number[];
-  spawn: Vec3;
-  settlements: string[];
+export interface RegionState {
+  /** Habitat quality 0..1 (reduced by clearing and building). */
+  habitat: number;
+  pollution: number;
+  /** Species populations (individuals) in this region. */
+  pop: Record<string, number>;
+  biomass: number;
+  lastDay: number;
 }
 
-// ───────────────────────── Strategic layers (filled by later systems) ─────────────────────────
+export interface WorldState {
+  seed: string;
+  size: WorldSize;
+  width: number;
+  planet: PlanetParams;
+  spawn: Vec2;
+  /** Worldgen objects removed by players (keys "x,y"). */
+  removedWg: Record<string, 1>;
+  /** Ecology regions (index = floor(x / REGION_W)). */
+  regions: Record<string, RegionState>;
+  /** Explored chunk bitset (base64 of bytes, 1 bit per chunk). */
+  explored: string;
+  /** Planted tiles awaiting growth: key "x,y" -> planted time. */
+  plants: Record<string, number>;
+  /** Discovered structures (ids). */
+  discovered: string[];
+}
 
 export interface FactionState {
   id: string;
@@ -220,81 +207,34 @@ export interface FactionState {
 
 export interface ResearchState {
   factionId: string;
-  points: number; // banked research points
+  points: number;
   active: string | null;
   progress: Record<string, number>;
   completed: string[];
-  /** Running log of discoveries that granted research. */
   log: Array<{ t: number; source: string; points: number }>;
 }
 
 export interface MarketGood {
   stock: number;
-  target: number; // desired stock (days of demand)
+  target: number;
   basePrice: number;
   price: number;
-  demand: number; // units per day (moving average)
-  supply: number; // units per day (moving average)
-  history: number[]; // daily closing prices (bounded)
+  demand: number;
+  supply: number;
+  history: number[];
 }
 
 export interface MarketState {
   id: string;
   name: string;
-  siteId: string;
   ownerFaction: string;
-  structureId?: string;
+  objectId?: string;
+  x?: number;
   treasury: number;
   taxRate: number;
   goods: Record<string, MarketGood>;
-  /** Units traded today per item (for analytics). */
   volume: Record<string, number>;
   lastDay: number;
-}
-
-export interface EnterpriseState {
-  id: string;
-  name: string;
-  kind: string; // business category
-  ownerFaction: string;
-  owner: string; // player id or faction id
-  settlementId: string;
-  structureIds: string[];
-  /** Production lines: recipe -> runs per day target. */
-  recipe: string;
-  employees: number;
-  wage: number;
-  cash: number;
-  inventoryId: string;
-  efficiency: number;
-  revenue: number; // today
-  expenses: number; // today
-  history: Array<{ day: number; revenue: number; expenses: number; output: number }>;
-  status: 'active' | 'idle' | 'insolvent' | 'closed';
-  reputation: number;
-}
-
-export interface SettlementState {
-  id: string;
-  name: string;
-  siteId: string;
-  factionId: string;
-  center: Vec3;
-  radius: number;
-  founded: number;
-  population: number;
-  /** Aggregated household money (NPC savings). */
-  householdCash: number;
-  marketId: string;
-  enterprises: string[];
-  housing: number;
-  jobs: number;
-  employed: number;
-  happiness: number; // 0..1
-  needs: Record<string, number>; // satisfaction 0..1 per need (food, water, goods, housing, safety)
-  taxRate: number;
-  history: Array<{ day: number; pop: number; happiness: number; cash: number }>;
-  culture?: string;
 }
 
 export interface HistoryEntry {
@@ -303,8 +243,7 @@ export interface HistoryEntry {
   kind: string;
   text: string;
   actor?: string;
-  siteId?: string;
-  importance: number; // 0..1
+  importance: number;
   data?: Record<string, string | number>;
 }
 
@@ -313,24 +252,10 @@ export interface WorldSettings {
   difficulty: 'peaceful' | 'easy' | 'normal' | 'hard';
   survival: { enabled: boolean; hungerRate: number; thirstRate: number; temperature: number };
   enemies: { enabled: boolean; density: number; aggression: number };
-  physicsFidelity: 'low' | 'medium' | 'high';
   economyComplexity: 'simple' | 'standard' | 'detailed';
   timeScale: number;
   creativeAllowed: boolean;
-  /** FTL communication enabled as a world rule (SYSTEM 76). */
-  ftlComms: boolean;
-  /** Player-versus-player damage (multiplayer servers). */
   pvp?: boolean;
-}
-
-export interface UniverseState {
-  id: string;
-  seed: number;
-  name: string;
-  params: Record<string, number>;
-  homeSystem: string;
-  homePlanet: string;
-  discoveredSystems: string[];
 }
 
 export interface GameState {
@@ -340,39 +265,25 @@ export interface GameState {
     name: string;
     seed: string;
     createdAt: string;
-    time: number; // simulated seconds since world start
+    time: number;
     tick: number;
     gameVersion: string;
     mods: ModRef[];
     settings: WorldSettings;
   };
   ids: { next: number };
-  universe: UniverseState;
-  planets: Record<string, PlanetRecord>;
-  sites: Record<string, SiteState>;
+  world: WorldState;
   players: Record<string, PlayerState>;
   inventories: Record<string, InventoryState>;
+  objects: Record<string, ObjectState>;
+  creatures: Record<string, CreatureState>;
+  drops: Record<string, DropState>;
   factions: Record<string, FactionState>;
   research: Record<string, ResearchState>;
   markets: Record<string, MarketState>;
-  enterprises: Record<string, EnterpriseState>;
-  settlements: Record<string, SettlementState>;
   history: HistoryEntry[];
   /** Extension slots for later systems (each system owns one key). Kept JSON-only. */
   ext: Record<string, unknown>;
 }
 
-export interface PlanetRecord {
-  id: string;
-  systemId: string;
-  name: string;
-  seed: number;
-  /** Physical parameters snapshot (generated once, stored for stability across generator updates). */
-  physical: Record<string, number | string | boolean>;
-  /** Persistent environmental deltas (terraforming, pollution, temperature offset). */
-  deltas: Record<string, number>;
-  sites: string[];
-  discovered: boolean;
-}
-
-export const REGION_GRID = 8;
+export const REGION_W = 256;

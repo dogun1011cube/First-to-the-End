@@ -6,8 +6,10 @@ import damageTypes from '../../../content/core/damage.json';
 import materials from '../../../content/core/materials.json';
 import items from '../../../content/core/items.json';
 import recipes from '../../../content/core/recipes.json';
-import buildings from '../../../content/core/buildings.json';
-import nodes from '../../../content/core/nodes.json';
+import tiles from '../../../content/core/tiles.json';
+import walls from '../../../content/core/walls.json';
+import objects from '../../../content/core/objects.json';
+import trees from '../../../content/core/trees.json';
 import biomes from '../../../content/core/biomes.json';
 import skills from '../../../content/core/skills.json';
 import techs from '../../../content/core/techs.json';
@@ -15,12 +17,13 @@ import effects from '../../../content/core/effects.json';
 import species from '../../../content/core/species.json';
 import sets from '../../../content/core/sets.json';
 import backgrounds from '../../../content/core/backgrounds.json';
+import loot from '../../../content/core/loot.json';
 import type { ContentPack, ModManifest, ModPack } from './types';
 import { loadContent, type ContentDB, type LoadReport } from './loader';
 
 export function coreModPack(): ModPack {
   const content = {
-    attributes, stats, damageTypes, materials, items, recipes, buildings, nodes, biomes, skills, techs, effects, species, sets, backgrounds,
+    attributes, stats, damageTypes, materials, items, recipes, tiles, walls, objects, trees, biomes, skills, techs, effects, species, sets, backgrounds, loot,
   } as unknown as ContentPack;
   // Deep copy so callers (tests, mod tools) can never mutate the shared JSON modules.
   return { manifest: manifest as ModManifest, content: JSON.parse(JSON.stringify(content)) as ContentPack };

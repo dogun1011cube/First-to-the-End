@@ -1,19 +1,21 @@
 /**
- * Damage pipeline shared by environment, combat (SYSTEM 09) and hazards.
+ * Damage pipeline shared by environment, combat and hazards.
  * Mitigation: dealt = raw · K / (K + armor[type]) with K = 50; armor pieces wear proportionally.
  * Death drops the inventory into a recoverable pack (difficulty-dependent) and respawn restores
- * the player at their bed or the site's spawn point.
+ * the player at their bed or the world spawn point.
  */
 import { clamp } from '../../core/math';
-import { newId, notify, type SimContext } from '../context';
+import { fx, newId, notify, type SimContext } from '../context';
 import type { PlayerState } from '../state';
 import { armorValues, stat } from '../actor/stats';
 import { createInventory, getInventory } from '../actor/inventory';
 import { wear } from '../actor/equipment';
 import { bumpStat } from '../actor/progression';
-import { groundHeight } from '../world/site';
 import { freshVitals } from '../actor/player';
+import { motionOf } from '../actor/physics';
 import { EQUIP_SLOTS } from '../content/types';
+import { objectsInRange } from '../world/objects';
+import { findStandSpot } from '../world/spawn';
 
 export const ARMOR_K = 50;
 
@@ -24,17 +26,31 @@ export function mitigation(armor: number): number {
 export interface DamageOptions {
   attacker?: string;
   ignoreArmor?: boolean;
+  /** Knockback direction (+1 east, -1 west) and strength in tiles/s. */
+  knock?: { dir: number; power: number };
+  /** Ignore the post-hit invulnerability window (damage over time). */
+  dot?: boolean;
 }
 
 /** Apply typed damage to a player. Returns the health actually removed. */
 export function damagePlayer(ctx: SimContext, p: PlayerState, raw: number, type: string, source: string, opts: DamageOptions = {}): number {
   if (!p.status.alive || raw <= 0) return 0;
   if (p.status.mode === 'creative') return 0;
+  const m = motionOf(ctx, p);
+  if (!opts.dot && m.iframes > 0) return 0;
   if (ctx.state.meta.settings.difficulty === 'peaceful' && source !== 'fall' && !opts.attacker) raw *= 0.5;
   const armor = opts.ignoreArmor ? 0 : armorValues(ctx, p)[type] ?? 0;
   const dealt = raw * mitigation(armor);
   p.vitals.health = Math.max(0, p.vitals.health - dealt);
   bumpStat(p, 'damageTaken', dealt);
+  if (!opts.dot) {
+    m.iframes = 0.45;
+    fx(ctx, 'hurt', p.location.x, p.location.y - 1.4, dealt, 'player');
+  }
+  if (opts.knock) {
+    m.knockX = opts.knock.dir * opts.knock.power;
+    m.vy = Math.min(m.vy, -opts.knock.power * 0.45);
+  }
   if (!opts.ignoreArmor && armor > 0) {
     for (const slot of EQUIP_SLOTS) {
       const s = p.equipment[slot];
@@ -63,11 +79,11 @@ export function killPlayer(ctx: SimContext, p: PlayerState, cause: string, kille
   p.status.alive = false;
   p.vitals.health = 0;
   p.status.deaths++;
-  delete ctx.transient.actions[p.id];
+  delete ctx.transient.mining[p.id];
+  delete p.openObject;
   const loc = p.location;
   const diff = ctx.state.meta.settings.difficulty;
-  const site = ctx.state.sites[loc.siteId];
-  if (site && (diff === 'normal' || diff === 'hard')) {
+  if (diff === 'normal' || diff === 'hard') {
     const inv = getInventory(ctx, p.inventoryId);
     const stacks = inv.slots.filter((s): s is NonNullable<typeof s> => !!s);
     if (stacks.length) {
@@ -75,41 +91,46 @@ export function killPlayer(ctx: SimContext, p: PlayerState, cause: string, kille
       pack.slots = stacks.map((s) => ({ ...s }));
       inv.slots = inv.slots.map(() => null);
       if (diff === 'hard') {
-        // Hard: equipped items are dropped too.
         for (const slot of EQUIP_SLOTS) {
           const e = p.equipment[slot];
-          if (e) { pack.slots.push(e); delete p.equipment[slot]; }
+          if (e) {
+            pack.slots.push(e);
+            delete p.equipment[slot];
+          }
         }
       }
-      const gid = newId(ctx, 'g');
-      site.groundItems[gid] = {
+      const gid = newId(ctx, 'd');
+      ctx.state.drops[gid] = {
         id: gid,
         stack: { item: 'death_pack', count: 1, inst: { uid: gid, meta: { inventoryId: pack.id, owner: p.id } } },
-        x: loc.x, y: groundHeight(ctx, loc.siteId, loc.x, loc.z, loc.y) + 0.2, z: loc.z, t: ctx.now,
+        x: loc.x, y: loc.y - 0.5, vx: 0, vy: 0, t: ctx.now,
       };
       ctx.events.emit('inventory.changed', { inventoryId: inv.id });
       ctx.transient.statVersion++;
     }
   }
-  ctx.events.emit('entity.died', { entityId: p.id, kind: 'player', killer, siteId: loc.siteId, x: loc.x, z: loc.z });
+  fx(ctx, 'death', loc.x, loc.y - 1.2);
+  ctx.events.emit('entity.died', { entityId: p.id, kind: 'player', killer, x: loc.x, y: loc.y });
+  ctx.events.emit('history.recorded', { kind: 'death', text: 'hist.death', data: { name: p.identity.name, cause }, importance: 0.25 });
   notify(ctx, p.id, 'msg.died', { cause }, 'bad');
+}
+
+/** Is there still a bed at the player's respawn point? */
+function bedAt(ctx: SimContext, x: number, y: number): boolean {
+  return objectsInRange(ctx, x, y - 1, 3, (_o, def) => !!def.functions?.some((f) => f.type === 'bed')).length > 0;
 }
 
 export function respawnPlayer(ctx: SimContext, p: PlayerState): string | null {
   if (p.status.alive) return 'not_dead';
   let target = p.status.respawn;
-  if (target) {
-    const site = ctx.state.sites[target.siteId];
-    const bedOk = site && Object.values(site.structures).some((s) => s.built >= 1 && Math.hypot(s.x - target!.x, s.z - target!.z) < 2 && ctx.content.fn(s.def, 'bed'));
-    if (!bedOk) {
-      target = undefined;
-      p.status.respawn = undefined;
-      notify(ctx, p.id, 'msg.bedLost', {}, 'warn');
-    }
+  if (target && !bedAt(ctx, target.x, target.y)) {
+    target = undefined;
+    p.status.respawn = undefined;
+    notify(ctx, p.id, 'msg.bedLost', {}, 'warn');
   }
-  const site = ctx.state.sites[target?.siteId ?? p.location.siteId] ?? Object.values(ctx.state.sites)[0]!;
-  const x = target?.x ?? site.spawn.x, z = target?.z ?? site.spawn.z;
-  p.location = { siteId: site.id, x, y: groundHeight(ctx, site.id, x, z) + 0.05, z, yaw: p.location.yaw };
+  const spot = target ?? ctx.state.world.spawn;
+  const stand = findStandSpot(ctx, spot.x, spot.y);
+  p.location = { x: stand.x, y: stand.y, facing: p.location.facing };
   const fresh = freshVitals();
   p.vitals = { ...fresh, health: stat(ctx, p, 'max_health') * 0.6, stamina: stat(ctx, p, 'max_stamina') * 0.5, hunger: Math.max(p.vitals.hunger, 50), thirst: Math.max(p.vitals.thirst, 50) };
   p.effects = p.effects.filter((e) => ctx.content.effect(e.id)?.kind === 'technology');

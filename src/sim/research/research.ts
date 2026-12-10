@@ -13,8 +13,8 @@ import type { PlayerState, ResearchState } from '../state';
 import type { TechDef } from '../content/types';
 import { stat } from '../actor/stats';
 import { Transaction, getInventory, hasItems } from '../actor/inventory';
-import { registerAction, parseTarget, INTERACT_RANGE } from '../actor/actions';
-import { distanceToStructure, getSite, terrainOf } from '../world/site';
+import { objectsInRange } from '../world/objects';
+import { wrapDx, zoneAt } from '../world/constants';
 
 export const STUDY_RATE = 6 / 60; // points per second per facility point at research_speed 1
 export const PASSIVE_RATE = 0.5 / 60;
@@ -43,8 +43,8 @@ export function techLock(ctx: SimContext, factionId: string, t: TechDef): string
   return null;
 }
 
-export function factionHasBuilt(ctx: SimContext, factionId: string, buildingId: string): boolean {
-  for (const site of Object.values(ctx.state.sites)) for (const s of Object.values(site.structures)) if (s.def === buildingId && s.owner === factionId && s.built >= 1) return true;
+export function factionHasBuilt(ctx: SimContext, factionId: string, objectId: string): boolean {
+  for (const o of Object.values(ctx.state.objects)) if (o.def === objectId && o.owner === factionId) return true;
   return false;
 }
 
@@ -125,58 +125,34 @@ export function playerHasCapability(ctx: SimContext, p: PlayerState, cap: string
   return p.social.factions.some((f) => factionHasCapability(ctx, f, cap));
 }
 
-// ───────────── active study ─────────────
+// ───────────── research facilities ─────────────
 
-function researchStructure(ctx: SimContext, p: PlayerState, target: string) {
-  const t = parseTarget(target);
-  if (t.type !== 'structure') return 'bad_target';
-  const s = getSite(ctx, p.location.siteId).structures[t.id];
-  if (!s) return 'no_structure';
-  const fn = ctx.content.fn(s.def, 'research');
-  if (!fn) return 'not_research';
-  if (s.built < 1) return 'not_built';
-  const def = ctx.content.building(s.def);
-  if (def.power?.consume && s.state.powered === false) return 'no_power';
-  if (distanceToStructure(ctx, s, p.location.x, p.location.z) > INTERACT_RANGE + 0.5) return 'too_far';
-  return { s, fn };
-}
-
-registerAction({
-  kind: 'study',
-  begin(ctx, p, target) {
-    const r = researchStructure(ctx, p, target);
-    if (typeof r === 'string') return r;
-    return { duration: Number.POSITIVE_INFINITY };
-  },
-  tick(ctx, p, a, dt) {
-    const r = researchStructure(ctx, p, a.target);
-    if (typeof r === 'string') return r;
-    if (p.vitals.fatigue >= 98) return 'exhausted';
-    const pts = r.fn.points * STUDY_RATE * stat(ctx, p, 'research_speed') * r.s.condition * dt;
-    addResearchPoints(ctx, primaryFaction(p), pts, `study:${r.s.def}`);
-    r.s.state.studiedAt = ctx.now;
-    p.vitals.fatigue = Math.min(100, p.vitals.fatigue + 0.01 * dt);
-    return null;
-  },
-  complete() {
-    return 'done';
-  },
-});
-
-/** Medium-tier passive research from unattended facilities. */
+/**
+ * Medium tier: research objects produce points for their owning faction — a lot when a member is
+ * working nearby (active study), a trickle when unattended (passive).
+ */
 export function updatePassiveResearch(ctx: SimContext, dt: number): void {
-  for (const site of Object.values(ctx.state.sites)) {
-    for (const s of Object.values(site.structures)) {
-      if (s.built < 1) continue;
-      const fn = ctx.content.fn(s.def, 'research');
-      if (!fn) continue;
-      if (!ctx.state.factions[s.owner]) continue;
-      const def = ctx.content.building(s.def);
-      if (def.power?.consume && s.state.powered === false) continue;
-      if (Number(s.state.studiedAt ?? -1e9) > ctx.now - 2) continue; // being studied actively
-      addResearchPoints(ctx, s.owner, fn.points * PASSIVE_RATE * s.condition * dt, `passive:${s.def}`);
+  for (const o of Object.values(ctx.state.objects)) {
+    if (o.owner === 'world') continue;
+    const fn = ctx.content.fn(o.def, 'research');
+    if (!fn) continue;
+    const f = ctx.state.factions[o.owner];
+    if (!f) continue;
+    let studying: PlayerState | null = null;
+    for (const m of f.members) {
+      const p = ctx.state.players[m];
+      if (!p || !p.status.alive || p.online === false) continue;
+      if (Math.abs(wrapDx(p.location.x, o.x + 1, ctx.world.width)) < 5 && Math.abs(p.location.y - o.y) < 4) {
+        studying = p;
+        break;
+      }
     }
+    if (studying) {
+      addResearchPoints(ctx, o.owner, fn.points * STUDY_RATE * stat(ctx, studying, 'research_speed') * dt, `study:${o.def}`);
+      studying.vitals.fatigue = Math.min(100, studying.vitals.fatigue + 0.005 * dt);
+    } else addResearchPoints(ctx, o.owner, fn.points * PASSIVE_RATE * dt, `passive:${o.def}`);
   }
+  void objectsInRange;
 }
 
 /** Analyze a sample or artifact from the inventory into research points. */
@@ -205,20 +181,43 @@ export function discover(ctx: SimContext, p: PlayerState, key: string, kind: str
   return true;
 }
 
-/** Medium-tier: biome discovery as players explore. */
+/** Medium tier: biome, depth and structure discoveries as players explore. */
 export function updateDiscoveries(ctx: SimContext): void {
+  const w = ctx.world;
   for (const p of Object.values(ctx.state.players)) {
     if (!p.status.alive || p.online === false) continue;
-    const biome = terrainOf(ctx, p.location.siteId).biome(p.location.x, p.location.z);
+    const biome = w.biomeAt(p.location.x).id;
+    if (!p.knowledge.biomes.includes(biome)) p.knowledge.biomes.push(biome);
     discover(ctx, p, `biome:${biome}`, 'biome', 8);
+    const zone = zoneAt(p.location.y, w.surfaceY(p.location.x));
+    if (zone !== 'surface') discover(ctx, p, `zone:${zone}`, 'depth', zone === 'abyss' ? 40 : zone === 'cavern' ? 20 : 6);
+    for (const st of w.gen.structures) {
+      const dx = wrapDx(p.location.x, st.x + st.w / 2, w.width);
+      if (Math.abs(dx) > st.w / 2 + 6 || p.location.y < st.y - 6 || p.location.y > st.y + st.h + 6) continue;
+      if (!ctx.state.world.discovered.includes(st.id)) {
+        ctx.state.world.discovered.push(st.id);
+        ctx.events.emit('history.recorded', { kind: 'discovery', text: 'hist.structure', data: { name: p.identity.name, kind: st.kind }, importance: st.kind === 'vault' ? 0.6 : 0.3 });
+      }
+      if (!p.knowledge.structures.includes(st.id)) p.knowledge.structures.push(st.id);
+      discover(ctx, p, `structure:${st.kind}`, 'structure', st.kind === 'vault' ? 60 : 15);
+    }
   }
 }
 
 export function registerResearchListeners(ctx: SimContext): void {
   ctx.events.on('resource.gathered', (e) => {
     const p = ctx.state.players[e.playerId];
-    if (!p || e.node === 'farm') return;
-    discover(ctx, p, `node:${e.node}`, 'resource', 4);
-    for (const s of e.items) if (s.item === 'data_sample' || s.item === 'ancient_relic') discover(ctx, p, `item:${s.item}`, 'artifact', 10);
-  }, { name: 'research.discover-node' });
+    if (!p) return;
+    if (e.tile.endsWith('_ore') || e.tile === 'crystal_block') discover(ctx, p, `tile:${e.tile}`, 'resource', 6);
+  }, { name: 'research.discover-resource' });
+  ctx.events.on('item.picked', (e) => {
+    const p = ctx.state.players[e.playerId];
+    if (!p) return;
+    if (e.item === 'data_sample' || e.item === 'ancient_relic' || e.item === 'exotic_crystal') discover(ctx, p, `item:${e.item}`, 'artifact', 10);
+  }, { name: 'research.discover-item' });
+  ctx.events.on('entity.died', (e) => {
+    const p = e.killer ? ctx.state.players[e.killer] : undefined;
+    if (!p || !e.species) return;
+    discover(ctx, p, `species:${e.species}`, 'species', 5);
+  }, { name: 'research.discover-species' });
 }

@@ -9,7 +9,7 @@
 export type Tier = 'frame' | 'fast' | 'medium' | 'slow' | 'strategic';
 
 export const TIER_INTERVAL: Record<Tier, number> = {
-  frame: 0.05,
+  frame: 0,
   fast: 0.25,
   medium: 1,
   slow: 10,

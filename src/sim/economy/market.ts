@@ -14,11 +14,11 @@ import type { MarketGood, MarketState, PlayerState } from '../state';
 import { DAY } from '../state';
 import { stat } from '../actor/stats';
 import { Transaction, getInventory, countItem } from '../actor/inventory';
-import { distanceToStructure, getSite } from '../world/site';
+import { distanceToObject } from '../world/objects';
 
 export const SPREAD = 0.12;
 export const ELASTICITY = 0.65;
-export const MARKET_RANGE = 5;
+export const MARKET_RANGE = 8;
 
 export interface Ledger {
   minted: number;
@@ -49,8 +49,6 @@ export function moneySupply(ctx: SimContext): number {
   let m = 0;
   for (const p of Object.values(ctx.state.players)) m += p.wallet;
   for (const mk of Object.values(ctx.state.markets)) m += mk.treasury;
-  for (const e of Object.values(ctx.state.enterprises)) m += e.cash;
-  for (const s of Object.values(ctx.state.settlements)) m += s.householdCash;
   for (const f of Object.values(ctx.state.factions)) m += f.treasury;
   return m;
 }
@@ -106,11 +104,10 @@ function round2(n: number): number {
 }
 
 export function marketAccess(ctx: SimContext, p: PlayerState, m: MarketState): string | null {
-  if (m.siteId !== p.location.siteId) return 'wrong_site';
-  if (m.structureId) {
-    const s = getSite(ctx, m.siteId).structures[m.structureId];
-    if (!s) return 'market_closed';
-    if (distanceToStructure(ctx, s, p.location.x, p.location.z) > MARKET_RANGE) return 'too_far';
+  if (m.objectId) {
+    const o = ctx.state.objects[m.objectId];
+    if (!o) return 'market_closed';
+    if (distanceToObject(ctx, o, p.location.x, p.location.y - 1) > MARKET_RANGE) return 'too_far';
   }
   return null;
 }
@@ -250,10 +247,10 @@ export function closeMarketDay(ctx: SimContext, m: MarketState): void {
 export function nearestMarket(ctx: SimContext, p: PlayerState): MarketState | null {
   let best: MarketState | null = null, bd = Infinity;
   for (const m of Object.values(ctx.state.markets)) {
-    if (m.siteId !== p.location.siteId || !m.structureId) continue;
-    const s = getSite(ctx, m.siteId).structures[m.structureId];
-    if (!s) continue;
-    const d = distanceToStructure(ctx, s, p.location.x, p.location.z);
+    if (!m.objectId) continue;
+    const o = ctx.state.objects[m.objectId];
+    if (!o) continue;
+    const d = distanceToObject(ctx, o, p.location.x, p.location.y - 1);
     if (d < bd) { bd = d; best = m; }
   }
   return best && bd <= MARKET_RANGE ? best : null;

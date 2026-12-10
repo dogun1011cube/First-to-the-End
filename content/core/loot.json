@@ -1,0 +1,33 @@
+[
+ {"id":"cabin","rolls":[2,4],"coins":[5,25],"guaranteed":[{"item":"torch_item","count":6}],"entries":[
+  {"item":"berries","count":[2,6],"weight":4},{"item":"bread","count":[1,3],"weight":2},{"item":"water_flask","count":[1,2],"weight":3},
+  {"item":"rope","count":[2,6],"weight":3},{"item":"bandage","count":[1,3],"weight":2},{"item":"stone_axe","count":[1,1],"weight":1},
+  {"item":"stone_pickaxe","count":[1,1],"weight":1},{"item":"plank","count":[6,16],"weight":3},{"item":"grain_seeds","count":[2,6],"weight":2},
+  {"item":"potato_seeds","count":[2,5],"weight":2},{"item":"leather_cap","count":[1,1],"weight":0.6},{"item":"arrow","count":[6,15],"weight":1.5}]},
+ {"id":"mine","rolls":[3,5],"coins":[10,40],"guaranteed":[{"item":"torch_item","count":10}],"entries":[
+  {"item":"coal","count":[4,12],"weight":4},{"item":"copper_ore","count":[3,9],"weight":3},{"item":"iron_ore","count":[2,6],"weight":2},
+  {"item":"tin_ore","count":[2,6],"weight":2},{"item":"rope","count":[4,10],"weight":3},{"item":"stone_pickaxe","count":[1,1],"weight":1.4},
+  {"item":"bronze_pickaxe","count":[1,1],"weight":0.4},{"item":"ladder","count":[4,10],"weight":2},{"item":"wood_platform","count":[6,14],"weight":2},
+  {"item":"medkit","count":[1,1],"weight":0.4},{"item":"cooked_meat","count":[1,3],"weight":1.5}]},
+ {"id":"dungeon","rolls":[3,6],"coins":[20,80],"entries":[
+  {"item":"iron_ingot","count":[2,6],"weight":3},{"item":"copper_ingot","count":[3,8],"weight":3},{"item":"gold_ore","count":[2,6],"weight":2},
+  {"item":"bronze_sword","count":[1,1],"weight":0.8},{"item":"iron_sword","count":[1,1],"weight":0.4},{"item":"bow","count":[1,1],"weight":0.8},
+  {"item":"arrow","count":[10,30],"weight":2.5},{"item":"medkit","count":[1,2],"weight":1.2},{"item":"bandage","count":[2,5],"weight":2},
+  {"item":"iron_helmet","count":[1,1],"weight":0.4},{"item":"leather_vest","count":[1,1],"weight":0.8},{"item":"data_sample","count":[1,2],"weight":1.5},
+  {"item":"explorer_charm","count":[1,1],"weight":0.25},{"item":"quartz","count":[2,5],"weight":1.5},{"item":"glow_mushroom","count":[2,6],"weight":1.2}]},
+ {"id":"geode","rolls":[2,4],"coins":[0,10],"entries":[
+  {"item":"quartz","count":[4,12],"weight":5},{"item":"exotic_crystal","count":[1,3],"weight":1.2},{"item":"gold_ore","count":[2,5],"weight":2},
+  {"item":"data_sample","count":[1,1],"weight":1}]},
+ {"id":"sky","rolls":[3,5],"coins":[30,90],"entries":[
+  {"item":"gold_ingot","count":[2,5],"weight":2},{"item":"exotic_crystal","count":[1,3],"weight":1.4},{"item":"explorer_charm","count":[1,1],"weight":0.6},
+  {"item":"thinkers_ring","count":[1,1],"weight":0.5},{"item":"steel_ingot","count":[2,6],"weight":2},{"item":"crossbow","count":[1,1],"weight":0.5},
+  {"item":"bolt","count":[10,24],"weight":1.2},{"item":"data_sample","count":[1,3],"weight":2},{"item":"medkit","count":[1,2],"weight":1.5}]},
+ {"id":"ancient","rolls":[3,6],"coins":[60,200],"guaranteed":[{"item":"ancient_relic","count":1}],"entries":[
+  {"item":"data_sample","count":[2,5],"weight":3},{"item":"processor","count":[1,2],"weight":1},{"item":"circuit","count":[2,5],"weight":2},
+  {"item":"titanium_ingot","count":[2,5],"weight":1.5},{"item":"battery_cell","count":[1,3],"weight":1.5},{"item":"energy_cell","count":[4,12],"weight":1.5},
+  {"item":"arc_pistol","count":[1,1],"weight":0.3},{"item":"exotic_crystal","count":[1,4],"weight":1.5},{"item":"environment_suit","count":[1,1],"weight":0.2},
+  {"item":"thinkers_ring","count":[1,1],"weight":0.6},{"item":"medkit","count":[1,3],"weight":1.5}]},
+ {"id":"vault","rolls":[1,3],"coins":[0,0],"guaranteed":[{"item":"data_sample","count":4}],"entries":[
+  {"item":"exotic_matrix","count":[1,1],"weight":0.5},{"item":"processor","count":[1,3],"weight":2},{"item":"ancient_relic","count":[1,1],"weight":1.5},
+  {"item":"solar_cell","count":[1,2],"weight":1}]}
+]

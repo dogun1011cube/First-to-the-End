@@ -1,0 +1,2213 @@
+[
+ {
+  "id": "dirt",
+  "name": {
+   "en": "Dirt",
+   "ko": "흙"
+  },
+  "kind": "solid",
+  "material": "soil",
+  "hardness": 0.6,
+  "tool": "shovel",
+  "minTier": 0,
+  "insulation": 1,
+  "blend": [
+   "grass",
+   "jungle_grass",
+   "mud",
+   "glow_grass",
+   "farmland",
+   "snow"
+  ],
+  "art": {
+   "style": "soil",
+   "colors": [
+    "#3b2416",
+    "#5a3722",
+    "#7a4d2f",
+    "#94603a"
+   ]
+  },
+  "span": 2
+ },
+ {
+  "id": "grass",
+  "name": {
+   "en": "Grass",
+   "ko": "풀밭"
+  },
+  "kind": "solid",
+  "material": "soil",
+  "hardness": 0.6,
+  "tool": "shovel",
+  "minTier": 0,
+  "drops": [
+   {
+    "item": "dirt",
+    "count": 1
+   }
+  ],
+  "spread": {
+   "into": "grass",
+   "from": "dirt",
+   "chancePerDay": 0.6
+  },
+  "natural": true,
+  "art": {
+   "style": "grass",
+   "colors": [
+    "#3b2416",
+    "#5a3722",
+    "#7a4d2f",
+    "#94603a"
+   ],
+   "accent": [
+    "#245a22",
+    "#3c8a30",
+    "#5fae44",
+    "#86cc5c"
+   ]
+  }
+ },
+ {
+  "id": "jungle_grass",
+  "name": {
+   "en": "Jungle Grass",
+   "ko": "밀림 풀밭"
+  },
+  "kind": "solid",
+  "material": "soil",
+  "hardness": 0.6,
+  "tool": "shovel",
+  "minTier": 0,
+  "drops": [
+   {
+    "item": "mud",
+    "count": 1
+   }
+  ],
+  "spread": {
+   "into": "jungle_grass",
+   "from": "mud",
+   "chancePerDay": 0.6
+  },
+  "natural": true,
+  "art": {
+   "style": "grass",
+   "colors": [
+    "#2e2418",
+    "#463626",
+    "#5c4834",
+    "#6e5a42"
+   ],
+   "accent": [
+    "#0f4a1e",
+    "#1c6e2a",
+    "#2f9a3a",
+    "#58c254"
+   ]
+  }
+ },
+ {
+  "id": "glow_grass",
+  "name": {
+   "en": "Glowcap Turf",
+   "ko": "빛버섯 이끼"
+  },
+  "kind": "solid",
+  "material": "soil",
+  "hardness": 0.6,
+  "tool": "shovel",
+  "minTier": 0,
+  "drops": [
+   {
+    "item": "mud",
+    "count": 1
+   }
+  ],
+  "light": [
+   0.04,
+   0.12,
+   0.26
+  ],
+  "spread": {
+   "into": "glow_grass",
+   "from": "mud",
+   "chancePerDay": 0.3
+  },
+  "natural": true,
+  "art": {
+   "style": "grass",
+   "colors": [
+    "#2e2418",
+    "#463626",
+    "#5c4834",
+    "#6e5a42"
+   ],
+   "accent": [
+    "#163c7a",
+    "#2464c0",
+    "#3c90f0",
+    "#8cd0ff"
+   ]
+  }
+ },
+ {
+  "id": "mud",
+  "name": {
+   "en": "Mud",
+   "ko": "진흙"
+  },
+  "kind": "solid",
+  "material": "soil",
+  "hardness": 0.6,
+  "tool": "shovel",
+  "minTier": 0,
+  "blend": [
+   "jungle_grass",
+   "glow_grass",
+   "dirt"
+  ],
+  "art": {
+   "style": "mud",
+   "colors": [
+    "#2e2418",
+    "#463626",
+    "#5c4834",
+    "#6e5a42"
+   ]
+  },
+  "span": 1
+ },
+ {
+  "id": "farmland",
+  "name": {
+   "en": "Farmland",
+   "ko": "경작지"
+  },
+  "kind": "solid",
+  "material": "soil",
+  "hardness": 0.6,
+  "tool": "shovel",
+  "minTier": 0,
+  "drops": [
+   {
+    "item": "dirt",
+    "count": 1
+   }
+  ],
+  "natural": true,
+  "art": {
+   "style": "farmland",
+   "colors": [
+    "#2a180c",
+    "#40261a",
+    "#5a3622",
+    "#6e462c"
+   ]
+  }
+ },
+ {
+  "id": "sand",
+  "name": {
+   "en": "Sand",
+   "ko": "모래"
+  },
+  "kind": "solid",
+  "material": "sand",
+  "hardness": 0.5,
+  "tool": "shovel",
+  "minTier": 0,
+  "falls": true,
+  "art": {
+   "style": "sand",
+   "colors": [
+    "#b8945a",
+    "#d4b072",
+    "#e8cc8e",
+    "#f4e0a8"
+   ]
+  }
+ },
+ {
+  "id": "gravel",
+  "name": {
+   "en": "Gravel",
+   "ko": "자갈"
+  },
+  "kind": "solid",
+  "material": "stone",
+  "hardness": 0.7,
+  "tool": "shovel",
+  "minTier": 0,
+  "falls": true,
+  "drops": [
+   {
+    "item": "gravel",
+    "count": 1
+   },
+   {
+    "item": "flint",
+    "count": 1,
+    "chance": 0.25
+   }
+  ],
+  "art": {
+   "style": "gravel",
+   "colors": [
+    "#4e4a46",
+    "#6e6862",
+    "#8e8780",
+    "#aaa39a"
+   ]
+  }
+ },
+ {
+  "id": "clay",
+  "name": {
+   "en": "Clay",
+   "ko": "점토"
+  },
+  "kind": "solid",
+  "material": "clay",
+  "hardness": 0.8,
+  "tool": "shovel",
+  "minTier": 0,
+  "art": {
+   "style": "soil",
+   "colors": [
+    "#7a3e2a",
+    "#9c5238",
+    "#b8684a",
+    "#cf8262"
+   ]
+  },
+  "span": 2
+ },
+ {
+  "id": "snow",
+  "name": {
+   "en": "Snow",
+   "ko": "눈"
+  },
+  "kind": "solid",
+  "material": "water",
+  "hardness": 0.4,
+  "tool": "shovel",
+  "minTier": 0,
+  "drops": [
+   {
+    "item": "snowball",
+    "count": 1
+   }
+  ],
+  "insulation": 2,
+  "art": {
+   "style": "snow",
+   "colors": [
+    "#8fa6bc",
+    "#bcd0e2",
+    "#dfeaf4",
+    "#ffffff"
+   ]
+  },
+  "span": 1
+ },
+ {
+  "id": "ice",
+  "name": {
+   "en": "Ice",
+   "ko": "얼음"
+  },
+  "kind": "solid",
+  "material": "water",
+  "hardness": 1.2,
+  "tool": "pickaxe",
+  "minTier": 0,
+  "friction": 0.12,
+  "transparency": 0.6,
+  "art": {
+   "style": "ice",
+   "colors": [
+    "#4e8ebc",
+    "#76b2dc",
+    "#a2d2f0",
+    "#d4f0ff"
+   ]
+  },
+  "span": 2
+ },
+ {
+  "id": "ash",
+  "name": {
+   "en": "Ash",
+   "ko": "화산재"
+  },
+  "kind": "solid",
+  "material": "stone",
+  "hardness": 0.6,
+  "tool": "shovel",
+  "minTier": 0,
+  "art": {
+   "style": "gravel",
+   "colors": [
+    "#2e2a28",
+    "#46403c",
+    "#5e5650",
+    "#766c64"
+   ]
+  },
+  "span": 1
+ },
+ {
+  "id": "stone",
+  "name": {
+   "en": "Stone",
+   "ko": "돌"
+  },
+  "kind": "solid",
+  "material": "stone",
+  "hardness": 2,
+  "tool": "pickaxe",
+  "minTier": 1,
+  "insulation": 2,
+  "blend": [
+   "moss_stone"
+  ],
+  "art": {
+   "style": "stone",
+   "colors": [
+    "#34343a",
+    "#4c4c54",
+    "#66666e",
+    "#82828a"
+   ]
+  },
+  "span": 3
+ },
+ {
+  "id": "moss_stone",
+  "name": {
+   "en": "Mossy Stone",
+   "ko": "이끼 낀 돌"
+  },
+  "kind": "solid",
+  "material": "stone",
+  "hardness": 2,
+  "tool": "pickaxe",
+  "minTier": 1,
+  "drops": [
+   {
+    "item": "stone",
+    "count": 1
+   }
+  ],
+  "natural": true,
+  "art": {
+   "style": "grass",
+   "colors": [
+    "#34343a",
+    "#4c4c54",
+    "#66666e",
+    "#82828a"
+   ],
+   "accent": [
+    "#244a2a",
+    "#36683a",
+    "#4e884a",
+    "#6aa45a"
+   ]
+  },
+  "span": 3
+ },
+ {
+  "id": "granite",
+  "name": {
+   "en": "Granite",
+   "ko": "화강암"
+  },
+  "kind": "solid",
+  "material": "stone",
+  "hardness": 2.8,
+  "tool": "pickaxe",
+  "minTier": 1,
+  "insulation": 2,
+  "art": {
+   "style": "speckle",
+   "colors": [
+    "#4a3838",
+    "#6a5250",
+    "#8a6e68",
+    "#a88a80"
+   ]
+  },
+  "span": 3
+ },
+ {
+  "id": "limestone",
+  "name": {
+   "en": "Limestone",
+   "ko": "석회암"
+  },
+  "kind": "solid",
+  "material": "stone",
+  "hardness": 1.8,
+  "tool": "pickaxe",
+  "minTier": 1,
+  "art": {
+   "style": "strata",
+   "colors": [
+    "#7e7664",
+    "#9c947e",
+    "#b8b098",
+    "#d0caae"
+   ]
+  },
+  "span": 3
+ },
+ {
+  "id": "sandstone",
+  "name": {
+   "en": "Sandstone",
+   "ko": "사암"
+  },
+  "kind": "solid",
+  "material": "stone",
+  "hardness": 1.6,
+  "tool": "pickaxe",
+  "minTier": 1,
+  "art": {
+   "style": "strata",
+   "colors": [
+    "#8a5e34",
+    "#a8743e",
+    "#c48e52",
+    "#dcaa6a"
+   ]
+  },
+  "span": 3
+ },
+ {
+  "id": "slate",
+  "name": {
+   "en": "Slate",
+   "ko": "점판암"
+  },
+  "kind": "solid",
+  "material": "stone",
+  "hardness": 3.2,
+  "tool": "pickaxe",
+  "minTier": 2,
+  "insulation": 2,
+  "art": {
+   "style": "strata",
+   "colors": [
+    "#22262e",
+    "#323844",
+    "#444c5a",
+    "#56606e"
+   ]
+  },
+  "span": 3
+ },
+ {
+  "id": "basalt",
+  "name": {
+   "en": "Basalt",
+   "ko": "현무암"
+  },
+  "kind": "solid",
+  "material": "stone",
+  "hardness": 4,
+  "tool": "pickaxe",
+  "minTier": 2,
+  "insulation": 3,
+  "art": {
+   "style": "stone",
+   "colors": [
+    "#16161a",
+    "#24242a",
+    "#32323a",
+    "#42424c"
+   ]
+  },
+  "span": 3
+ },
+ {
+  "id": "obsidian",
+  "name": {
+   "en": "Obsidian",
+   "ko": "흑요석"
+  },
+  "kind": "solid",
+  "material": "stone",
+  "hardness": 8,
+  "tool": "pickaxe",
+  "minTier": 3,
+  "insulation": 4,
+  "art": {
+   "style": "crystal",
+   "colors": [
+    "#0c0814",
+    "#1a1226",
+    "#2a1e3e",
+    "#48366e"
+   ]
+  },
+  "span": 4
+ },
+ {
+  "id": "bedrock",
+  "name": {
+   "en": "Bedrock",
+   "ko": "기반암"
+  },
+  "kind": "solid",
+  "hardness": -1,
+  "tool": "pickaxe",
+  "minTier": 99,
+  "drops": [],
+  "natural": true,
+  "art": {
+   "style": "stone",
+   "colors": [
+    "#0a0a0c",
+    "#16161a",
+    "#222228",
+    "#2e2e36"
+   ]
+  }
+ },
+ {
+  "id": "coal_ore",
+  "name": {
+   "en": "Coal Vein",
+   "ko": "석탄 광맥"
+  },
+  "kind": "solid",
+  "material": "coal",
+  "hardness": 2.2,
+  "tool": "pickaxe",
+  "minTier": 1,
+  "drops": [
+   {
+    "item": "coal",
+    "count": 1
+   }
+  ],
+  "natural": true,
+  "art": {
+   "style": "ore",
+   "colors": [
+    "#34343a",
+    "#4c4c54",
+    "#66666e",
+    "#82828a"
+   ],
+   "accent": [
+    "#0c0c0e",
+    "#1c1c22",
+    "#2e2e36"
+   ]
+  }
+ },
+ {
+  "id": "copper_ore",
+  "name": {
+   "en": "Copper Vein",
+   "ko": "구리 광맥"
+  },
+  "kind": "solid",
+  "material": "copper_ore",
+  "hardness": 2.5,
+  "tool": "pickaxe",
+  "minTier": 1,
+  "natural": true,
+  "art": {
+   "style": "ore",
+   "colors": [
+    "#34343a",
+    "#4c4c54",
+    "#66666e",
+    "#82828a"
+   ],
+   "accent": [
+    "#8a3e1e",
+    "#c8682e",
+    "#f0a05a"
+   ]
+  }
+ },
+ {
+  "id": "tin_ore",
+  "name": {
+   "en": "Tin Vein",
+   "ko": "주석 광맥"
+  },
+  "kind": "solid",
+  "material": "tin_ore",
+  "hardness": 2.5,
+  "tool": "pickaxe",
+  "minTier": 1,
+  "natural": true,
+  "art": {
+   "style": "ore",
+   "colors": [
+    "#34343a",
+    "#4c4c54",
+    "#66666e",
+    "#82828a"
+   ],
+   "accent": [
+    "#7a8088",
+    "#aab2ba",
+    "#e2e8ee"
+   ]
+  }
+ },
+ {
+  "id": "iron_ore",
+  "name": {
+   "en": "Iron Vein",
+   "ko": "철 광맥"
+  },
+  "kind": "solid",
+  "material": "iron_ore",
+  "hardness": 3.5,
+  "tool": "pickaxe",
+  "minTier": 2,
+  "natural": true,
+  "art": {
+   "style": "ore",
+   "colors": [
+    "#34343a",
+    "#4c4c54",
+    "#66666e",
+    "#82828a"
+   ],
+   "accent": [
+    "#7a4a3a",
+    "#a87058",
+    "#d6a088"
+   ]
+  }
+ },
+ {
+  "id": "sulfur_ore",
+  "name": {
+   "en": "Sulfur Deposit",
+   "ko": "유황 광상"
+  },
+  "kind": "solid",
+  "material": "sulfur",
+  "hardness": 2.5,
+  "tool": "pickaxe",
+  "minTier": 1,
+  "drops": [
+   {
+    "item": "sulfur",
+    "count": 1
+   }
+  ],
+  "natural": true,
+  "art": {
+   "style": "ore",
+   "colors": [
+    "#16161a",
+    "#24242a",
+    "#32323a",
+    "#42424c"
+   ],
+   "accent": [
+    "#a09818",
+    "#d8cc38",
+    "#fff06a"
+   ]
+  }
+ },
+ {
+  "id": "quartz_ore",
+  "name": {
+   "en": "Quartz Vein",
+   "ko": "석영 광맥"
+  },
+  "kind": "solid",
+  "material": "quartz",
+  "hardness": 3,
+  "tool": "pickaxe",
+  "minTier": 2,
+  "drops": [
+   {
+    "item": "quartz",
+    "count": 1
+   }
+  ],
+  "natural": true,
+  "art": {
+   "style": "ore",
+   "colors": [
+    "#4a3838",
+    "#6a5250",
+    "#8a6e68",
+    "#a88a80"
+   ],
+   "accent": [
+    "#c0c0d4",
+    "#e4e4f2",
+    "#ffffff"
+   ]
+  }
+ },
+ {
+  "id": "gold_ore",
+  "name": {
+   "en": "Gold Vein",
+   "ko": "금 광맥"
+  },
+  "kind": "solid",
+  "material": "gold_ore",
+  "hardness": 4,
+  "tool": "pickaxe",
+  "minTier": 2,
+  "light": [
+   0.05,
+   0.04,
+   0.0
+  ],
+  "natural": true,
+  "art": {
+   "style": "ore",
+   "colors": [
+    "#22262e",
+    "#323844",
+    "#444c5a",
+    "#56606e"
+   ],
+   "accent": [
+    "#b07e10",
+    "#e8b62a",
+    "#fff27a"
+   ]
+  }
+ },
+ {
+  "id": "titanium_ore",
+  "name": {
+   "en": "Titanium Vein",
+   "ko": "티타늄 광맥"
+  },
+  "kind": "solid",
+  "material": "titanium_ore",
+  "hardness": 6,
+  "tool": "pickaxe",
+  "minTier": 4,
+  "natural": true,
+  "art": {
+   "style": "ore",
+   "colors": [
+    "#16161a",
+    "#24242a",
+    "#32323a",
+    "#42424c"
+   ],
+   "accent": [
+    "#4e6070",
+    "#7e98ae",
+    "#c4dcf0"
+   ]
+  }
+ },
+ {
+  "id": "uranium_ore",
+  "name": {
+   "en": "Uranium Vein",
+   "ko": "우라늄 광맥"
+  },
+  "kind": "solid",
+  "material": "uranium_ore",
+  "hardness": 6,
+  "tool": "pickaxe",
+  "minTier": 4,
+  "light": [
+   0.08,
+   0.3,
+   0.04
+  ],
+  "natural": true,
+  "art": {
+   "style": "ore",
+   "colors": [
+    "#16161a",
+    "#24242a",
+    "#32323a",
+    "#42424c"
+   ],
+   "accent": [
+    "#2e7a22",
+    "#5ec83a",
+    "#b0ff70"
+   ]
+  }
+ },
+ {
+  "id": "exotic_crystal_ore",
+  "name": {
+   "en": "Anomalous Crystal",
+   "ko": "이상 결정"
+  },
+  "kind": "solid",
+  "material": "exotic_crystal",
+  "hardness": 7,
+  "tool": "pickaxe",
+  "minTier": 4,
+  "light": [
+   0.35,
+   0.14,
+   0.5
+  ],
+  "drops": [
+   {
+    "item": "exotic_crystal",
+    "count": 1
+   }
+  ],
+  "natural": true,
+  "art": {
+   "style": "crystal",
+   "colors": [
+    "#2a0e48",
+    "#5a2296",
+    "#9a4ee8",
+    "#e0a8ff"
+   ]
+  }
+ },
+ {
+  "id": "crystal_block",
+  "name": {
+   "en": "Geode Crystal",
+   "ko": "정동 결정"
+  },
+  "kind": "solid",
+  "material": "quartz",
+  "hardness": 3,
+  "tool": "pickaxe",
+  "minTier": 2,
+  "light": [
+   0.08,
+   0.24,
+   0.32
+  ],
+  "transparency": 0.5,
+  "drops": [
+   {
+    "item": "quartz",
+    "count": 2
+   }
+  ],
+  "natural": true,
+  "art": {
+   "style": "crystal",
+   "colors": [
+    "#1e5a7a",
+    "#3e98c4",
+    "#7ad8ff",
+    "#d0f8ff"
+   ]
+  },
+  "span": 2
+ },
+ {
+  "id": "ruin_brick",
+  "name": {
+   "en": "Ancient Brick",
+   "ko": "고대 벽돌"
+  },
+  "kind": "solid",
+  "material": "stone",
+  "hardness": 3,
+  "tool": "pickaxe",
+  "minTier": 1,
+  "drops": [
+   {
+    "item": "stone",
+    "count": 1
+   }
+  ],
+  "natural": true,
+  "art": {
+   "style": "brick",
+   "colors": [
+    "#26342e",
+    "#3a4e44",
+    "#52685a",
+    "#6a8270"
+   ]
+  },
+  "span": 5
+ },
+ {
+  "id": "vault_block",
+  "name": {
+   "en": "Vault Plating",
+   "ko": "금고 장갑판"
+  },
+  "kind": "solid",
+  "material": "titanium",
+  "hardness": 10,
+  "tool": "pickaxe",
+  "minTier": 4,
+  "drops": [
+   {
+    "item": "scrap_metal",
+    "count": 2
+   }
+  ],
+  "light": [
+   0.0,
+   0.04,
+   0.07
+  ],
+  "natural": true,
+  "art": {
+   "style": "metal",
+   "colors": [
+    "#101a26",
+    "#1e3044",
+    "#2c4a66",
+    "#4a88ae"
+   ]
+  }
+ },
+ {
+  "id": "plank_block",
+  "name": {
+   "en": "Wood Planks",
+   "ko": "나무 판자 블록"
+  },
+  "kind": "solid",
+  "material": "wood",
+  "hardness": 1.2,
+  "tool": "pickaxe",
+  "minTier": 0,
+  "span": 7,
+  "insulation": 3,
+  "drops": [
+   {
+    "item": "plank",
+    "count": 1
+   }
+  ],
+  "flammable": 0.6,
+  "art": {
+   "style": "plank",
+   "colors": [
+    "#4a2e16",
+    "#6e4a28",
+    "#8e643a",
+    "#ae804e"
+   ]
+  }
+ },
+ {
+  "id": "stone_brick",
+  "name": {
+   "en": "Stone Brick",
+   "ko": "석재 벽돌"
+  },
+  "kind": "solid",
+  "material": "stone",
+  "hardness": 2.2,
+  "tool": "pickaxe",
+  "minTier": 1,
+  "span": 5,
+  "insulation": 3,
+  "art": {
+   "style": "brick",
+   "colors": [
+    "#34343c",
+    "#52525c",
+    "#70707a",
+    "#8e8e98"
+   ]
+  }
+ },
+ {
+  "id": "brick_block",
+  "name": {
+   "en": "Clay Brick",
+   "ko": "붉은 벽돌"
+  },
+  "kind": "solid",
+  "material": "brick",
+  "hardness": 2.2,
+  "tool": "pickaxe",
+  "minTier": 1,
+  "span": 6,
+  "insulation": 4,
+  "drops": [
+   {
+    "item": "brick",
+    "count": 1
+   }
+  ],
+  "art": {
+   "style": "brick",
+   "colors": [
+    "#4e2016",
+    "#7e3624",
+    "#a04c32",
+    "#c26a4a"
+   ]
+  }
+ },
+ {
+  "id": "glass_block",
+  "name": {
+   "en": "Glass",
+   "ko": "유리"
+  },
+  "kind": "solid",
+  "material": "glass",
+  "hardness": 0.8,
+  "tool": "pickaxe",
+  "minTier": 0,
+  "span": 3,
+  "transparency": 0.92,
+  "insulation": 1,
+  "drops": [
+   {
+    "item": "glass",
+    "count": 1
+   }
+  ],
+  "art": {
+   "style": "glass",
+   "colors": [
+    "#3e6a7a",
+    "#7ab0c4",
+    "#c4ecfc"
+   ]
+  }
+ },
+ {
+  "id": "concrete_block",
+  "name": {
+   "en": "Concrete",
+   "ko": "콘크리트"
+  },
+  "kind": "solid",
+  "material": "concrete",
+  "hardness": 4,
+  "tool": "pickaxe",
+  "minTier": 2,
+  "span": 10,
+  "insulation": 4,
+  "drops": [
+   {
+    "item": "concrete",
+    "count": 1
+   }
+  ],
+  "art": {
+   "style": "concrete",
+   "colors": [
+    "#565654",
+    "#767674",
+    "#969692",
+    "#b2b2ac"
+   ]
+  }
+ },
+ {
+  "id": "steel_block",
+  "name": {
+   "en": "Steel Frame Block",
+   "ko": "강철 골조 블록"
+  },
+  "kind": "solid",
+  "material": "steel",
+  "hardness": 6,
+  "tool": "pickaxe",
+  "minTier": 3,
+  "span": 18,
+  "insulation": 2,
+  "drops": [
+   {
+    "item": "steel_frame",
+    "count": 1
+   }
+  ],
+  "art": {
+   "style": "metal",
+   "colors": [
+    "#363c44",
+    "#56606c",
+    "#7c8692",
+    "#a6b0ba"
+   ]
+  }
+ },
+ {
+  "id": "wood_platform",
+  "name": {
+   "en": "Wood Platform",
+   "ko": "나무 발판"
+  },
+  "kind": "platform",
+  "material": "wood",
+  "hardness": 0.4,
+  "tool": "pickaxe",
+  "minTier": 0,
+  "span": 8,
+  "transparency": 0.9,
+  "art": {
+   "style": "platform",
+   "colors": [
+    "#4a2e16",
+    "#6e4a28",
+    "#8e643a",
+    "#ae804e"
+   ]
+  }
+ },
+ {
+  "id": "ladder",
+  "name": {
+   "en": "Ladder",
+   "ko": "사다리"
+  },
+  "kind": "climb",
+  "material": "wood",
+  "hardness": 0.4,
+  "tool": "pickaxe",
+  "minTier": 0,
+  "art": {
+   "style": "ladder",
+   "colors": [
+    "#4a2e16",
+    "#6e4a28",
+    "#8e643a"
+   ]
+  }
+ },
+ {
+  "id": "rope_tile",
+  "name": {
+   "en": "Rope",
+   "ko": "밧줄"
+  },
+  "kind": "climb",
+  "material": "fiber",
+  "hardness": 0.1,
+  "minTier": 0,
+  "drops": [
+   {
+    "item": "rope",
+    "count": 1
+   }
+  ],
+  "art": {
+   "style": "rope",
+   "colors": [
+    "#7a6030",
+    "#a8884a",
+    "#c8a866"
+   ]
+  }
+ },
+ {
+  "id": "trunk_oak",
+  "name": {
+   "en": "Oak Trunk",
+   "ko": "참나무 줄기"
+  },
+  "kind": "trunk",
+  "material": "wood",
+  "hardness": 2.4,
+  "tool": "axe",
+  "minTier": 0,
+  "drops": [
+   {
+    "item": "log",
+    "count": 1
+   }
+  ],
+  "natural": true,
+  "art": {
+   "style": "bark",
+   "colors": [
+    "#2e1e10",
+    "#4a3220",
+    "#664830",
+    "#7e5c3e"
+   ]
+  }
+ },
+ {
+  "id": "trunk_pine",
+  "name": {
+   "en": "Pine Trunk",
+   "ko": "소나무 줄기"
+  },
+  "kind": "trunk",
+  "material": "wood",
+  "hardness": 2.2,
+  "tool": "axe",
+  "minTier": 0,
+  "drops": [
+   {
+    "item": "log",
+    "count": 1
+   }
+  ],
+  "natural": true,
+  "art": {
+   "style": "bark",
+   "colors": [
+    "#24160c",
+    "#3c2618",
+    "#563826",
+    "#6c4a34"
+   ]
+  }
+ },
+ {
+  "id": "trunk_birch",
+  "name": {
+   "en": "Birch Trunk",
+   "ko": "자작나무 줄기"
+  },
+  "kind": "trunk",
+  "material": "wood",
+  "hardness": 2.2,
+  "tool": "axe",
+  "minTier": 0,
+  "drops": [
+   {
+    "item": "log",
+    "count": 1
+   }
+  ],
+  "natural": true,
+  "art": {
+   "style": "birch",
+   "colors": [
+    "#1e1e1c",
+    "#a8a89c",
+    "#d4d4c8",
+    "#f0f0e6"
+   ]
+  }
+ },
+ {
+  "id": "trunk_palm",
+  "name": {
+   "en": "Palm Trunk",
+   "ko": "야자수 줄기"
+  },
+  "kind": "trunk",
+  "material": "wood",
+  "hardness": 2,
+  "tool": "axe",
+  "minTier": 0,
+  "drops": [
+   {
+    "item": "log",
+    "count": 1
+   }
+  ],
+  "natural": true,
+  "art": {
+   "style": "palm",
+   "colors": [
+    "#5a4628",
+    "#7a623c",
+    "#9a7e52",
+    "#b49a6c"
+   ]
+  }
+ },
+ {
+  "id": "trunk_jungle",
+  "name": {
+   "en": "Jungle Trunk",
+   "ko": "밀림 나무 줄기"
+  },
+  "kind": "trunk",
+  "material": "hardwood",
+  "hardness": 3.2,
+  "tool": "axe",
+  "minTier": 1,
+  "drops": [
+   {
+    "item": "hardwood_log",
+    "count": 1
+   }
+  ],
+  "natural": true,
+  "art": {
+   "style": "bark",
+   "colors": [
+    "#1e160a",
+    "#342814",
+    "#4a3a1e",
+    "#5e4c2a"
+   ]
+  }
+ },
+ {
+  "id": "trunk_dead",
+  "name": {
+   "en": "Dead Wood",
+   "ko": "고목"
+  },
+  "kind": "trunk",
+  "material": "wood",
+  "hardness": 1.6,
+  "tool": "axe",
+  "minTier": 0,
+  "drops": [
+   {
+    "item": "stick",
+    "count": 2
+   }
+  ],
+  "natural": true,
+  "art": {
+   "style": "bark",
+   "colors": [
+    "#2a2622",
+    "#423c36",
+    "#5a524a",
+    "#6e665c"
+   ]
+  }
+ },
+ {
+  "id": "cactus",
+  "name": {
+   "en": "Cactus",
+   "ko": "선인장"
+  },
+  "kind": "trunk",
+  "material": "fiber",
+  "hardness": 1,
+  "tool": "axe",
+  "minTier": 0,
+  "hurts": 4,
+  "drops": [
+   {
+    "item": "cactus_flesh",
+    "count": 1
+   }
+  ],
+  "natural": true,
+  "art": {
+   "style": "cactus",
+   "colors": [
+    "#16461c",
+    "#24662a",
+    "#3a8a3a",
+    "#5aae50"
+   ]
+  }
+ },
+ {
+  "id": "mushroom_stem",
+  "name": {
+   "en": "Glowcap Stem",
+   "ko": "빛버섯 자루"
+  },
+  "kind": "trunk",
+  "material": "fiber",
+  "hardness": 1.4,
+  "tool": "axe",
+  "minTier": 0,
+  "drops": [
+   {
+    "item": "glow_mushroom",
+    "count": 1
+   }
+  ],
+  "light": [
+   0.03,
+   0.08,
+   0.16
+  ],
+  "natural": true,
+  "art": {
+   "style": "stem",
+   "colors": [
+    "#6a6a84",
+    "#9494b0",
+    "#bcbcd8",
+    "#e0e0f4"
+   ]
+  }
+ },
+ {
+  "id": "leaves_oak",
+  "name": {
+   "en": "Oak Leaves",
+   "ko": "참나무 잎"
+  },
+  "kind": "leaves",
+  "hardness": 0.1,
+  "minTier": 0,
+  "drops": [
+   {
+    "item": "sapling",
+    "count": 1,
+    "chance": 0.04
+   }
+  ],
+  "natural": true,
+  "art": {
+   "style": "leaves",
+   "colors": [
+    "#1a421c",
+    "#2a6028",
+    "#3e8034",
+    "#5a9e44"
+   ]
+  }
+ },
+ {
+  "id": "leaves_pine",
+  "name": {
+   "en": "Pine Needles",
+   "ko": "솔잎"
+  },
+  "kind": "leaves",
+  "hardness": 0.1,
+  "minTier": 0,
+  "drops": [
+   {
+    "item": "sapling",
+    "count": 1,
+    "chance": 0.04
+   }
+  ],
+  "natural": true,
+  "art": {
+   "style": "needles",
+   "colors": [
+    "#0e3020",
+    "#18442c",
+    "#225a3a",
+    "#2e7048"
+   ]
+  }
+ },
+ {
+  "id": "leaves_snow",
+  "name": {
+   "en": "Snowy Needles",
+   "ko": "눈 덮인 솔잎"
+  },
+  "kind": "leaves",
+  "hardness": 0.1,
+  "minTier": 0,
+  "natural": true,
+  "art": {
+   "style": "needles",
+   "colors": [
+    "#0e3020",
+    "#18442c",
+    "#225a3a",
+    "#2e7048"
+   ],
+   "accent": [
+    "#c8d8e8",
+    "#ffffff"
+   ]
+  }
+ },
+ {
+  "id": "leaves_birch",
+  "name": {
+   "en": "Birch Leaves",
+   "ko": "자작나무 잎"
+  },
+  "kind": "leaves",
+  "hardness": 0.1,
+  "minTier": 0,
+  "natural": true,
+  "art": {
+   "style": "leaves",
+   "colors": [
+    "#4a6a1a",
+    "#6a8a22",
+    "#8eaa34",
+    "#b4c84e"
+   ]
+  }
+ },
+ {
+  "id": "leaves_palm",
+  "name": {
+   "en": "Palm Fronds",
+   "ko": "야자 잎"
+  },
+  "kind": "leaves",
+  "hardness": 0.1,
+  "minTier": 0,
+  "drops": [
+   {
+    "item": "coconut",
+    "count": 1,
+    "chance": 0.15
+   }
+  ],
+  "natural": true,
+  "art": {
+   "style": "fronds",
+   "colors": [
+    "#1e5a16",
+    "#2e7a22",
+    "#469a30",
+    "#66b844"
+   ]
+  }
+ },
+ {
+  "id": "leaves_jungle",
+  "name": {
+   "en": "Jungle Canopy",
+   "ko": "밀림 수관"
+  },
+  "kind": "leaves",
+  "hardness": 0.1,
+  "minTier": 0,
+  "drops": [
+   {
+    "item": "sapling",
+    "count": 1,
+    "chance": 0.03
+   }
+  ],
+  "natural": true,
+  "art": {
+   "style": "leaves",
+   "colors": [
+    "#0a3c14",
+    "#145a20",
+    "#20782c",
+    "#36963c"
+   ]
+  }
+ },
+ {
+  "id": "mushroom_cap",
+  "name": {
+   "en": "Glowcap",
+   "ko": "빛버섯 갓"
+  },
+  "kind": "leaves",
+  "hardness": 0.2,
+  "minTier": 0,
+  "light": [
+   0.1,
+   0.25,
+   0.55
+  ],
+  "drops": [
+   {
+    "item": "glow_mushroom",
+    "count": 1,
+    "chance": 0.3
+   }
+  ],
+  "natural": true,
+  "art": {
+   "style": "cap",
+   "colors": [
+    "#122a6a",
+    "#1e4ab0",
+    "#3e7ef0",
+    "#9ad0ff"
+   ]
+  }
+ },
+ {
+  "id": "tall_grass",
+  "name": {
+   "en": "Tall Grass",
+   "ko": "키 큰 풀"
+  },
+  "kind": "plant",
+  "hardness": 0.05,
+  "minTier": 0,
+  "drops": [
+   {
+    "item": "fiber",
+    "count": 1
+   },
+   {
+    "item": "grain_seeds",
+    "count": 1,
+    "chance": 0.06
+   }
+  ],
+  "ground": [
+   "grass",
+   "jungle_grass"
+  ],
+  "natural": true,
+  "art": {
+   "style": "tuft",
+   "colors": [
+    "#245a22",
+    "#3c8a30",
+    "#5fae44",
+    "#86cc5c"
+   ]
+  }
+ },
+ {
+  "id": "flower",
+  "name": {
+   "en": "Wildflowers",
+   "ko": "들꽃"
+  },
+  "kind": "plant",
+  "hardness": 0.05,
+  "minTier": 0,
+  "drops": [
+   {
+    "item": "fiber",
+    "count": 1
+   }
+  ],
+  "ground": [
+   "grass"
+  ],
+  "natural": true,
+  "art": {
+   "style": "flower",
+   "colors": [
+    "#245a22",
+    "#3c8a30",
+    "#5fae44"
+   ],
+   "accent": [
+    "#e84a5a",
+    "#f0d040",
+    "#a070e0",
+    "#f4f4f4"
+   ]
+  }
+ },
+ {
+  "id": "herb_plant",
+  "name": {
+   "en": "Medicinal Herb",
+   "ko": "약초"
+  },
+  "kind": "plant",
+  "hardness": 0.05,
+  "minTier": 0,
+  "drops": [
+   {
+    "item": "herb",
+    "count": 1
+   }
+  ],
+  "ground": [
+   "grass",
+   "jungle_grass",
+   "mud"
+  ],
+  "natural": true,
+  "art": {
+   "style": "herb",
+   "colors": [
+    "#1e5030",
+    "#2e7044",
+    "#48945a"
+   ],
+   "accent": [
+    "#f0f0a0",
+    "#ffffff"
+   ]
+  }
+ },
+ {
+  "id": "bush_berry",
+  "name": {
+   "en": "Berry Bush",
+   "ko": "산딸기 덤불"
+  },
+  "kind": "plant",
+  "hardness": 0.2,
+  "minTier": 0,
+  "drops": [
+   {
+    "item": "berries",
+    "count": 2
+   },
+   {
+    "item": "stick",
+    "count": 1,
+    "chance": 0.3
+   }
+  ],
+  "ground": [
+   "grass",
+   "dirt"
+  ],
+  "natural": true,
+  "art": {
+   "style": "bush",
+   "colors": [
+    "#1a421c",
+    "#2a6028",
+    "#3e8034",
+    "#5a9e44"
+   ],
+   "accent": [
+    "#8a1a3a",
+    "#c83060",
+    "#ff6a90"
+   ]
+  }
+ },
+ {
+  "id": "pebbles",
+  "name": {
+   "en": "Loose Stones",
+   "ko": "돌무더기"
+  },
+  "kind": "plant",
+  "hardness": 0.15,
+  "minTier": 0,
+  "drops": [
+   {
+    "item": "stone",
+    "count": 2
+   },
+   {
+    "item": "flint",
+    "count": 1,
+    "chance": 0.35
+   }
+  ],
+  "natural": true,
+  "art": {
+   "style": "rocks",
+   "colors": [
+    "#3a3a40",
+    "#5a5a62",
+    "#7a7a82",
+    "#9a9aa2"
+   ]
+  }
+ },
+ {
+  "id": "dead_bush",
+  "name": {
+   "en": "Dry Shrub",
+   "ko": "마른 덤불"
+  },
+  "kind": "plant",
+  "hardness": 0.05,
+  "minTier": 0,
+  "drops": [
+   {
+    "item": "stick",
+    "count": 1
+   }
+  ],
+  "ground": [
+   "sand",
+   "ash",
+   "dirt"
+  ],
+  "natural": true,
+  "art": {
+   "style": "deadbush",
+   "colors": [
+    "#5a4026",
+    "#7a5a36",
+    "#9a7848"
+   ]
+  }
+ },
+ {
+  "id": "reeds",
+  "name": {
+   "en": "Reeds",
+   "ko": "갈대"
+  },
+  "kind": "plant",
+  "hardness": 0.05,
+  "minTier": 0,
+  "drops": [
+   {
+    "item": "fiber",
+    "count": 2
+   }
+  ],
+  "ground": [
+   "mud",
+   "grass",
+   "sand",
+   "dirt"
+  ],
+  "natural": true,
+  "art": {
+   "style": "reeds",
+   "colors": [
+    "#3a5a22",
+    "#56782e",
+    "#7a9a40"
+   ],
+   "accent": [
+    "#6a4a2a",
+    "#8a6a3a"
+   ]
+  }
+ },
+ {
+  "id": "seaweed",
+  "name": {
+   "en": "Kelp",
+   "ko": "다시마"
+  },
+  "kind": "plant",
+  "hardness": 0.05,
+  "minTier": 0,
+  "drops": [
+   {
+    "item": "fiber",
+    "count": 1
+   },
+   {
+    "item": "kelp",
+    "count": 1,
+    "chance": 0.5
+   }
+  ],
+  "ground": [
+   "sand",
+   "gravel"
+  ],
+  "natural": true,
+  "art": {
+   "style": "seaweed",
+   "colors": [
+    "#1a4a2a",
+    "#2a6a3a",
+    "#3e8a4a"
+   ]
+  }
+ },
+ {
+  "id": "mushroom_small",
+  "name": {
+   "en": "Cave Mushroom",
+   "ko": "동굴 버섯"
+  },
+  "kind": "plant",
+  "hardness": 0.05,
+  "minTier": 0,
+  "drops": [
+   {
+    "item": "mushroom",
+    "count": 1
+   }
+  ],
+  "ground": [
+   "stone",
+   "mud",
+   "dirt",
+   "moss_stone",
+   "limestone"
+  ],
+  "natural": true,
+  "art": {
+   "style": "mushroom",
+   "colors": [
+    "#6a5a4a",
+    "#d8c8b0",
+    "#f0e4d0"
+   ],
+   "accent": [
+    "#8a3a2a",
+    "#b85a3a"
+   ]
+  }
+ },
+ {
+  "id": "glow_shroom",
+  "name": {
+   "en": "Glowcap Sprout",
+   "ko": "빛버섯 새싹"
+  },
+  "kind": "plant",
+  "hardness": 0.05,
+  "minTier": 0,
+  "light": [
+   0.08,
+   0.2,
+   0.45
+  ],
+  "drops": [
+   {
+    "item": "glow_mushroom",
+    "count": 1
+   }
+  ],
+  "ground": [
+   "glow_grass"
+  ],
+  "natural": true,
+  "art": {
+   "style": "mushroom",
+   "colors": [
+    "#6a6a84",
+    "#bcbcd8",
+    "#e0e0f4"
+   ],
+   "accent": [
+    "#1e4ab0",
+    "#5a9aff"
+   ]
+  }
+ },
+ {
+  "id": "vine",
+  "name": {
+   "en": "Vine",
+   "ko": "덩굴"
+  },
+  "kind": "climb",
+  "hardness": 0.05,
+  "minTier": 0,
+  "drops": [
+   {
+    "item": "fiber",
+    "count": 1
+   }
+  ],
+  "natural": true,
+  "art": {
+   "style": "vine",
+   "colors": [
+    "#0e3a16",
+    "#1a5a22",
+    "#2e7a30"
+   ]
+  }
+ },
+ {
+  "id": "cobweb",
+  "name": {
+   "en": "Cobweb",
+   "ko": "거미줄"
+  },
+  "kind": "decor",
+  "hardness": 0.05,
+  "minTier": 0,
+  "drops": [
+   {
+    "item": "fiber",
+    "count": 1
+   }
+  ],
+  "natural": true,
+  "art": {
+   "style": "cobweb",
+   "colors": [
+    "#b0b0b8",
+    "#d8d8e0"
+   ]
+  }
+ },
+ {
+  "id": "sapling_tile",
+  "name": {
+   "en": "Sapling",
+   "ko": "묘목"
+  },
+  "kind": "sapling",
+  "hardness": 0.05,
+  "minTier": 0,
+  "drops": [
+   {
+    "item": "sapling",
+    "count": 1
+   }
+  ],
+  "ground": [
+   "grass",
+   "dirt",
+   "jungle_grass",
+   "sand",
+   "snow",
+   "mud",
+   "farmland"
+  ],
+  "grow": {
+   "stages": 3,
+   "days": 1.5,
+   "tree": "oak",
+   "light": 0.3
+  },
+  "art": {
+   "style": "sapling",
+   "colors": [
+    "#3a2614",
+    "#2e6a2a",
+    "#4c9a3a"
+   ]
+  }
+ },
+ {
+  "id": "wheat_crop",
+  "name": {
+   "en": "Wheat",
+   "ko": "밀"
+  },
+  "kind": "crop",
+  "hardness": 0.05,
+  "minTier": 0,
+  "drops": [
+   {
+    "item": "grain_seeds",
+    "count": 1
+   }
+  ],
+  "ground": [
+   "farmland",
+   "grass",
+   "dirt"
+  ],
+  "grow": {
+   "stages": 4,
+   "days": 2,
+   "yields": [
+    {
+     "item": "grain",
+     "count": 3
+    },
+    {
+     "item": "grain_seeds",
+     "count": 2
+    }
+   ],
+   "light": 0.35,
+   "temp": [
+    4,
+    34
+   ]
+  },
+  "art": {
+   "style": "crop_wheat",
+   "colors": [
+    "#3a6a22",
+    "#5a8a2e",
+    "#c8a840",
+    "#e8c860"
+   ]
+  }
+ },
+ {
+  "id": "potato_crop",
+  "name": {
+   "en": "Potatoes",
+   "ko": "감자"
+  },
+  "kind": "crop",
+  "hardness": 0.05,
+  "minTier": 0,
+  "drops": [
+   {
+    "item": "potato_seeds",
+    "count": 1
+   }
+  ],
+  "ground": [
+   "farmland",
+   "grass",
+   "dirt"
+  ],
+  "grow": {
+   "stages": 4,
+   "days": 2.5,
+   "yields": [
+    {
+     "item": "potato",
+     "count": 3
+    },
+    {
+     "item": "potato_seeds",
+     "count": 1
+    }
+   ],
+   "light": 0.3,
+   "temp": [
+    2,
+    30
+   ]
+  },
+  "art": {
+   "style": "crop_potato",
+   "colors": [
+    "#2a5a22",
+    "#3e7a2e",
+    "#5a9a3e",
+    "#a08050"
+   ]
+  }
+ },
+ {
+  "id": "herb_crop",
+  "name": {
+   "en": "Herb Garden",
+   "ko": "약초 밭"
+  },
+  "kind": "crop",
+  "hardness": 0.05,
+  "minTier": 0,
+  "drops": [
+   {
+    "item": "herb",
+    "count": 1
+   }
+  ],
+  "ground": [
+   "farmland",
+   "grass",
+   "mud"
+  ],
+  "grow": {
+   "stages": 3,
+   "days": 1.5,
+   "yields": [
+    {
+     "item": "herb",
+     "count": 3
+    }
+   ],
+   "light": 0.25,
+   "temp": [
+    6,
+    36
+   ]
+  },
+  "art": {
+   "style": "herb",
+   "colors": [
+    "#1e5030",
+    "#2e7044",
+    "#48945a"
+   ],
+   "accent": [
+    "#f0f0a0",
+    "#ffffff"
+   ]
+  }
+ }
+]

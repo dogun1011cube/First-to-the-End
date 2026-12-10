@@ -1,2775 +1,3835 @@
 [
-{
-"id": "log",
-"name": {
-"en": "Log",
-"ko": "통나무"
-},
-"category": "material",
-"material": "wood",
-"stackSize": 30,
-"weight": 4,
-"volume": 6,
-"value": 3,
-"color": "#8b5a2b",
-"icon": "🪵",
-"fuel": {
-"energy": 12
-}
-},
-{
-"id": "hardwood_log",
-"name": {
-"en": "Hardwood Log",
-"ko": "단단한 통나무"
-},
-"category": "material",
-"material": "hardwood",
-"stackSize": 30,
-"weight": 5,
-"volume": 6,
-"value": 7,
-"color": "#5e3a1e",
-"icon": "🪵",
-"fuel": {
-"energy": 16
-}
-},
-{
-"id": "plank",
-"name": {
-"en": "Plank",
-"ko": "판자"
-},
-"category": "material",
-"material": "wood",
-"stackSize": 50,
-"weight": 1.5,
-"volume": 2,
-"value": 2,
-"color": "#c19a6b",
-"icon": "🟫",
-"fuel": {
-"energy": 4
-}
-},
-{
-"id": "stick",
-"name": {
-"en": "Stick",
-"ko": "막대기"
-},
-"category": "material",
-"material": "wood",
-"stackSize": 50,
-"weight": 0.3,
-"volume": 0.5,
-"value": 0.5,
-"color": "#a07850",
-"icon": "🥢",
-"fuel": {
-"energy": 1
-}
-},
-{
-"id": "wood_chips",
-"name": {
-"en": "Wood Chips",
-"ko": "나무 조각"
-},
-"category": "material",
-"material": "wood",
-"stackSize": 100,
-"weight": 0.2,
-"volume": 0.5,
-"value": 0.3,
-"color": "#c8a878",
-"icon": "·",
-"fuel": {
-"energy": 0.8
-}
-},
-{
-"id": "fiber",
-"name": {
-"en": "Plant Fiber",
-"ko": "식물 섬유"
-},
-"category": "material",
-"material": "fiber",
-"stackSize": 100,
-"weight": 0.1,
-"volume": 0.3,
-"value": 0.5,
-"color": "#9fb563",
-"icon": "🌾"
-},
-{
-"id": "rope",
-"name": {
-"en": "Rope",
-"ko": "밧줄"
-},
-"category": "component",
-"material": "fiber",
-"stackSize": 50,
-"weight": 0.3,
-"volume": 0.5,
-"value": 2,
-"color": "#c2a35a",
-"icon": "➰"
-},
-{
-"id": "stone",
-"name": {
-"en": "Stone",
-"ko": "돌"
-},
-"category": "material",
-"material": "stone",
-"stackSize": 50,
-"weight": 2,
-"volume": 1,
-"value": 1,
-"color": "#8a8a86",
-"icon": "🪨"
-},
-{
-"id": "flint",
-"name": {
-"en": "Flint",
-"ko": "부싯돌"
-},
-"category": "material",
-"material": "flint",
-"stackSize": 50,
-"weight": 0.5,
-"volume": 0.3,
-"value": 2,
-"color": "#4a4a52",
-"icon": "◆"
-},
-{
-"id": "clay",
-"name": {
-"en": "Clay",
-"ko": "점토"
-},
-"category": "material",
-"material": "clay",
-"stackSize": 50,
-"weight": 2,
-"volume": 1,
-"value": 1.5,
-"color": "#b36b48",
-"icon": "🟤"
-},
-{
-"id": "sand",
-"name": {
-"en": "Sand",
-"ko": "모래"
-},
-"category": "material",
-"material": "sand",
-"stackSize": 100,
-"weight": 1.5,
-"volume": 1,
-"value": 0.5,
-"color": "#e3d39a",
-"icon": "⏳"
-},
-{
-"id": "coal",
-"name": {
-"en": "Coal",
-"ko": "석탄"
-},
-"category": "fuel",
-"material": "coal",
-"stackSize": 50,
-"weight": 1.5,
-"volume": 1,
-"value": 4,
-"color": "#2b2b2b",
-"icon": "⬛",
-"fuel": {
-"energy": 24
-}
-},
-{
-"id": "charcoal",
-"name": {
-"en": "Charcoal",
-"ko": "숯"
-},
-"category": "fuel",
-"material": "coal",
-"stackSize": 50,
-"weight": 0.8,
-"volume": 1,
-"value": 3,
-"color": "#3a3330",
-"icon": "▪",
-"fuel": {
-"energy": 20
-}
-},
-{
-"id": "iron_ore",
-"name": {
-"en": "Iron Ore",
-"ko": "철광석"
-},
-"category": "material",
-"material": "iron_ore",
-"stackSize": 50,
-"weight": 3,
-"volume": 1,
-"value": 5,
-"color": "#8c5a46",
-"icon": "🟠"
-},
-{
-"id": "copper_ore",
-"name": {
-"en": "Copper Ore",
-"ko": "구리 광석"
-},
-"category": "material",
-"material": "copper_ore",
-"stackSize": 50,
-"weight": 3,
-"volume": 1,
-"value": 5,
-"color": "#3f9a7f",
-"icon": "🟢"
-},
-{
-"id": "tin_ore",
-"name": {
-"en": "Tin Ore",
-"ko": "주석 광석"
-},
-"category": "material",
-"material": "tin_ore",
-"stackSize": 50,
-"weight": 3,
-"volume": 1,
-"value": 7,
-"color": "#a9a9b5",
-"icon": "⚪"
-},
-{
-"id": "gold_ore",
-"name": {
-"en": "Gold Ore",
-"ko": "금광석"
-},
-"category": "material",
-"material": "gold_ore",
-"stackSize": 50,
-"weight": 4,
-"volume": 1,
-"value": 25,
-"color": "#d9b43a",
-"icon": "🟡"
-},
-{
-"id": "quartz",
-"name": {
-"en": "Quartz",
-"ko": "석영"
-},
-"category": "material",
-"material": "quartz",
-"stackSize": 50,
-"weight": 1,
-"volume": 0.5,
-"value": 8,
-"color": "#e8e4f0",
-"icon": "💎"
-},
-{
-"id": "sulfur",
-"name": {
-"en": "Sulfur",
-"ko": "황"
-},
-"category": "material",
-"material": "sulfur",
-"stackSize": 50,
-"weight": 1,
-"volume": 0.6,
-"value": 6,
-"color": "#e6d42e",
-"icon": "🟨"
-},
-{
-"id": "uranium_ore",
-"name": {
-"en": "Uranium Ore",
-"ko": "우라늄 광석"
-},
-"category": "material",
-"material": "uranium_ore",
-"stackSize": 20,
-"weight": 5,
-"volume": 0.5,
-"value": 50,
-"color": "#6fae3a",
-"icon": "☢"
-},
-{
-"id": "titanium_ore",
-"name": {
-"en": "Titanium Ore",
-"ko": "티타늄 광석"
-},
-"category": "material",
-"material": "titanium_ore",
-"stackSize": 50,
-"weight": 3,
-"volume": 1,
-"value": 30,
-"color": "#7c8aa0",
-"icon": "🔷"
-},
-{
-"id": "exotic_crystal",
-"name": {
-"en": "Resonant Crystal",
-"ko": "공명 결정"
-},
-"category": "material",
-"material": "exotic_crystal",
-"stackSize": 20,
-"weight": 1,
-"volume": 0.3,
-"value": 180,
-"color": "#9b6cff",
-"icon": "🔮",
-"tags": [
-"exotic"
-]
-},
-{
-"id": "scrap_metal",
-"name": {
-"en": "Scrap Metal",
-"ko": "고철"
-},
-"category": "material",
-"material": "scrap",
-"stackSize": 50,
-"weight": 2,
-"volume": 1,
-"value": 3,
-"color": "#6d6a64",
-"icon": "🔩"
-},
-{
-"id": "iron_ingot",
-"name": {
-"en": "Iron Ingot",
-"ko": "철 주괴"
-},
-"category": "material",
-"material": "iron",
-"stackSize": 50,
-"weight": 2,
-"volume": 0.3,
-"value": 14,
-"color": "#7d7f84",
-"icon": "▬"
-},
-{
-"id": "copper_ingot",
-"name": {
-"en": "Copper Ingot",
-"ko": "구리 주괴"
-},
-"category": "material",
-"material": "copper",
-"stackSize": 50,
-"weight": 2,
-"volume": 0.3,
-"value": 13,
-"color": "#c47a45",
-"icon": "▬"
-},
-{
-"id": "tin_ingot",
-"name": {
-"en": "Tin Ingot",
-"ko": "주석 주괴"
-},
-"category": "material",
-"material": "tin",
-"stackSize": 50,
-"weight": 2,
-"volume": 0.3,
-"value": 16,
-"color": "#c0c0c8",
-"icon": "▬"
-},
-{
-"id": "bronze_ingot",
-"name": {
-"en": "Bronze Ingot",
-"ko": "청동 주괴"
-},
-"category": "material",
-"material": "bronze",
-"stackSize": 50,
-"weight": 2,
-"volume": 0.3,
-"value": 32,
-"color": "#b0803c",
-"icon": "▬"
-},
-{
-"id": "steel_ingot",
-"name": {
-"en": "Steel Ingot",
-"ko": "강철 주괴"
-},
-"category": "material",
-"material": "steel",
-"stackSize": 50,
-"weight": 2,
-"volume": 0.3,
-"value": 42,
-"color": "#9aa3ad",
-"icon": "▬"
-},
-{
-"id": "gold_ingot",
-"name": {
-"en": "Gold Ingot",
-"ko": "금 주괴"
-},
-"category": "material",
-"material": "gold",
-"stackSize": 50,
-"weight": 3,
-"volume": 0.2,
-"value": 75,
-"color": "#ffcf40",
-"icon": "▬"
-},
-{
-"id": "titanium_ingot",
-"name": {
-"en": "Titanium Ingot",
-"ko": "티타늄 주괴"
-},
-"category": "material",
-"material": "titanium",
-"stackSize": 50,
-"weight": 1.5,
-"volume": 0.3,
-"value": 85,
-"color": "#b5c1d0",
-"icon": "▬"
-},
-{
-"id": "glass",
-"name": {
-"en": "Glass",
-"ko": "유리"
-},
-"category": "material",
-"material": "glass",
-"stackSize": 50,
-"weight": 1,
-"volume": 0.5,
-"value": 7,
-"color": "#bfe3ee",
-"icon": "🔲"
-},
-{
-"id": "brick",
-"name": {
-"en": "Brick",
-"ko": "벽돌"
-},
-"category": "material",
-"material": "brick",
-"stackSize": 50,
-"weight": 2,
-"volume": 1,
-"value": 4,
-"color": "#a34d32",
-"icon": "🧱"
-},
-{
-"id": "concrete",
-"name": {
-"en": "Concrete Mix",
-"ko": "콘크리트 혼합물"
-},
-"category": "material",
-"material": "concrete",
-"stackSize": 50,
-"weight": 3,
-"volume": 1,
-"value": 8,
-"color": "#b9b8b2",
-"icon": "▩"
-},
-{
-"id": "silicon",
-"name": {
-"en": "Silicon",
-"ko": "실리콘"
-},
-"category": "material",
-"material": "silicon",
-"stackSize": 50,
-"weight": 1,
-"volume": 0.4,
-"value": 25,
-"color": "#5d6670",
-"icon": "◼"
-},
-{
-"id": "plastic",
-"name": {
-"en": "Plastic",
-"ko": "플라스틱"
-},
-"category": "material",
-"material": "plastic",
-"stackSize": 50,
-"weight": 0.5,
-"volume": 0.5,
-"value": 10,
-"color": "#e8e8e0",
-"icon": "▭"
-},
-{
-"id": "crude_oil",
-"name": {
-"en": "Crude Oil Barrel",
-"ko": "원유 통"
-},
-"category": "material",
-"material": "oil",
-"stackSize": 10,
-"weight": 20,
-"volume": 25,
-"value": 15,
-"color": "#1c1a17",
-"icon": "🛢",
-"fuel": {
-"energy": 45
-}
-},
-{
-"id": "fuel_cell",
-"name": {
-"en": "Fuel Cell",
-"ko": "연료 전지"
-},
-"category": "fuel",
-"material": "plastic",
-"stackSize": 20,
-"weight": 2,
-"volume": 1,
-"value": 40,
-"color": "#f0a020",
-"icon": "🔋",
-"fuel": {
-"energy": 200
-}
-},
-{
-"id": "uranium_rod",
-"name": {
-"en": "Uranium Fuel Rod",
-"ko": "우라늄 연료봉"
-},
-"category": "fuel",
-"material": "uranium_ore",
-"stackSize": 10,
-"weight": 4,
-"volume": 0.5,
-"value": 160,
-"color": "#7ad14b",
-"icon": "🟩",
-"fuel": {
-"energy": 20000
-}
-},
-{
-"id": "hide",
-"name": {
-"en": "Raw Hide",
-"ko": "생가죽"
-},
-"category": "material",
-"material": "hide",
-"stackSize": 30,
-"weight": 1.5,
-"volume": 1.5,
-"value": 3,
-"color": "#8a6a4a",
-"icon": "🟫",
-"perishable": {
-"days": 6
-}
-},
-{
-"id": "leather",
-"name": {
-"en": "Leather",
-"ko": "가죽"
-},
-"category": "material",
-"material": "leather",
-"stackSize": 50,
-"weight": 1,
-"volume": 1,
-"value": 8,
-"color": "#6b4a2b",
-"icon": "🟫"
-},
-{
-"id": "cloth",
-"name": {
-"en": "Cloth",
-"ko": "천"
-},
-"category": "material",
-"material": "cloth",
-"stackSize": 50,
-"weight": 0.5,
-"volume": 0.8,
-"value": 5,
-"color": "#d9cfb4",
-"icon": "🧵"
-},
-{
-"id": "nails",
-"name": {
-"en": "Nails",
-"ko": "못"
-},
-"category": "component",
-"material": "iron",
-"stackSize": 200,
-"weight": 0.02,
-"volume": 0.01,
-"value": 0.5,
-"color": "#9a9a9a",
-"icon": "📌"
-},
-{
-"id": "gear",
-"name": {
-"en": "Gear",
-"ko": "톱니바퀴"
-},
-"category": "component",
-"material": "iron",
-"stackSize": 50,
-"weight": 0.8,
-"volume": 0.2,
-"value": 20,
-"color": "#8d9196",
-"icon": "⚙"
-},
-{
-"id": "pipe",
-"name": {
-"en": "Pipe",
-"ko": "파이프"
-},
-"category": "component",
-"material": "iron",
-"stackSize": 50,
-"weight": 2,
-"volume": 1,
-"value": 18,
-"color": "#787c80",
-"icon": "⏸"
-},
-{
-"id": "wire",
-"name": {
-"en": "Copper Wire",
-"ko": "구리선"
-},
-"category": "component",
-"material": "copper",
-"stackSize": 100,
-"weight": 0.2,
-"volume": 0.1,
-"value": 8,
-"color": "#d4884f",
-"icon": "〰"
-},
-{
-"id": "circuit",
-"name": {
-"en": "Circuit Board",
-"ko": "회로 기판"
-},
-"category": "component",
-"material": "silicon",
-"stackSize": 50,
-"weight": 0.2,
-"volume": 0.1,
-"value": 60,
-"color": "#2f8f4f",
-"icon": "🟩"
-},
-{
-"id": "motor",
-"name": {
-"en": "Electric Motor",
-"ko": "전기 모터"
-},
-"category": "component",
-"material": "copper",
-"stackSize": 20,
-"weight": 4,
-"volume": 1,
-"value": 90,
-"color": "#5577aa",
-"icon": "🌀"
-},
-{
-"id": "steel_frame",
-"name": {
-"en": "Steel Frame",
-"ko": "강철 골조"
-},
-"category": "component",
-"material": "steel",
-"stackSize": 20,
-"weight": 10,
-"volume": 4,
-"value": 120,
-"color": "#8f99a3",
-"icon": "🏗"
-},
-{
-"id": "battery_cell",
-"name": {
-"en": "Battery Cell",
-"ko": "배터리 셀"
-},
-"category": "component",
-"material": "copper",
-"stackSize": 50,
-"weight": 1,
-"volume": 0.3,
-"value": 45,
-"color": "#4a8f6a",
-"icon": "🔋"
-},
-{
-"id": "solar_cell",
-"name": {
-"en": "Solar Cell",
-"ko": "태양 전지"
-},
-"category": "component",
-"material": "silicon",
-"stackSize": 50,
-"weight": 0.5,
-"volume": 0.5,
-"value": 80,
-"color": "#2a3f8a",
-"icon": "🔷"
-},
-{
-"id": "processor",
-"name": {
-"en": "Processor",
-"ko": "프로세서"
-},
-"category": "component",
-"material": "silicon",
-"stackSize": 50,
-"weight": 0.1,
-"volume": 0.05,
-"value": 220,
-"color": "#1d5f3a",
-"icon": "🖥"
-},
-{
-"id": "hull_plate",
-"name": {
-"en": "Hull Plate",
-"ko": "선체 판"
-},
-"category": "component",
-"material": "titanium",
-"stackSize": 20,
-"weight": 12,
-"volume": 4,
-"value": 260,
-"color": "#a7b2c0",
-"icon": "🛡"
-},
-{
-"id": "thruster_core",
-"name": {
-"en": "Thruster Core",
-"ko": "추진기 코어"
-},
-"category": "component",
-"material": "steel",
-"stackSize": 10,
-"weight": 25,
-"volume": 6,
-"value": 900,
-"color": "#ff8844",
-"icon": "🚀"
-},
-{
-"id": "life_support_unit",
-"name": {
-"en": "Life Support Unit",
-"ko": "생명 유지 장치"
-},
-"category": "component",
-"material": "plastic",
-"stackSize": 10,
-"weight": 15,
-"volume": 8,
-"value": 700,
-"color": "#66ccaa",
-"icon": "🫁"
-},
-{
-"id": "exotic_matrix",
-"name": {
-"en": "Exotic Matter Matrix",
-"ko": "특이 물질 매트릭스"
-},
-"category": "component",
-"material": "exotic_crystal",
-"stackSize": 10,
-"weight": 2,
-"volume": 1,
-"value": 2500,
-"color": "#c08cff",
-"icon": "✴",
-"tags": [
-"exotic"
-]
-},
-{
-"id": "data_sample",
-"name": {
-"en": "Research Data",
-"ko": "연구 데이터"
-},
-"category": "data",
-"stackSize": 200,
-"weight": 0,
-"volume": 0,
-"value": 5,
-"color": "#66ddff",
-"icon": "📊"
-},
-{
-"id": "raw_meat",
-"name": {
-"en": "Raw Meat",
-"ko": "생고기"
-},
-"category": "consumable",
-"material": "food",
-"stackSize": 20,
-"weight": 0.5,
-"volume": 0.5,
-"value": 3,
-"color": "#c0504d",
-"icon": "🥩",
-"perishable": {
-"days": 3
-},
-"consumable": {
-"effects": [
-{
-"type": "vital",
-"vital": "hunger",
-"amount": 12
-},
-{
-"type": "effect",
-"id": "poisoned",
-"duration": 8
-}
-]
-}
-},
-{
-"id": "cooked_meat",
-"name": {
-"en": "Cooked Meat",
-"ko": "구운 고기"
-},
-"category": "consumable",
-"material": "food",
-"stackSize": 20,
-"weight": 0.4,
-"volume": 0.5,
-"value": 6,
-"color": "#8b4513",
-"icon": "🍖",
-"perishable": {
-"days": 5
-},
-"consumable": {
-"effects": [
-{
-"type": "vital",
-"vital": "hunger",
-"amount": 35
-},
-{
-"type": "effect",
-"id": "well_fed"
-}
-]
-}
-},
-{
-"id": "raw_fish",
-"name": {
-"en": "Raw Fish",
-"ko": "생선"
-},
-"category": "consumable",
-"material": "food",
-"stackSize": 20,
-"weight": 0.4,
-"volume": 0.5,
-"value": 3,
-"color": "#9ab8c9",
-"icon": "🐟",
-"perishable": {
-"days": 2
-},
-"consumable": {
-"effects": [
-{
-"type": "vital",
-"vital": "hunger",
-"amount": 10
-}
-]
-}
-},
-{
-"id": "cooked_fish",
-"name": {
-"en": "Grilled Fish",
-"ko": "구운 생선"
-},
-"category": "consumable",
-"material": "food",
-"stackSize": 20,
-"weight": 0.3,
-"volume": 0.5,
-"value": 6,
-"color": "#c28a52",
-"icon": "🍣",
-"perishable": {
-"days": 4
-},
-"consumable": {
-"effects": [
-{
-"type": "vital",
-"vital": "hunger",
-"amount": 28
-},
-{
-"type": "vital",
-"vital": "thirst",
-"amount": 4
-},
-{
-"type": "effect",
-"id": "well_fed"
-}
-]
-}
-},
-{
-"id": "berries",
-"name": {
-"en": "Berries",
-"ko": "산딸기"
-},
-"category": "consumable",
-"material": "food",
-"stackSize": 50,
-"weight": 0.1,
-"volume": 0.2,
-"value": 1,
-"color": "#b03060",
-"icon": "🫐",
-"perishable": {
-"days": 4
-},
-"consumable": {
-"effects": [
-{
-"type": "vital",
-"vital": "hunger",
-"amount": 6
-},
-{
-"type": "vital",
-"vital": "thirst",
-"amount": 4
-}
-]
-}
-},
-{
-"id": "grain",
-"name": {
-"en": "Grain",
-"ko": "곡물"
-},
-"category": "material",
-"material": "food",
-"stackSize": 100,
-"weight": 0.2,
-"volume": 0.3,
-"value": 1,
-"color": "#d8b45a",
-"icon": "🌾"
-},
-{
-"id": "potato",
-"name": {
-"en": "Potato",
-"ko": "감자"
-},
-"category": "consumable",
-"material": "food",
-"stackSize": 50,
-"weight": 0.3,
-"volume": 0.3,
-"value": 1.2,
-"color": "#c2a060",
-"icon": "🥔",
-"perishable": {
-"days": 20
-},
-"consumable": {
-"effects": [
-{
-"type": "vital",
-"vital": "hunger",
-"amount": 8
-}
-]
-}
-},
-{
-"id": "bread",
-"name": {
-"en": "Bread",
-"ko": "빵"
-},
-"category": "consumable",
-"material": "food",
-"stackSize": 20,
-"weight": 0.3,
-"volume": 0.5,
-"value": 5,
-"color": "#d29b52",
-"icon": "🍞",
-"perishable": {
-"days": 7
-},
-"consumable": {
-"effects": [
-{
-"type": "vital",
-"vital": "hunger",
-"amount": 30
-},
-{
-"type": "effect",
-"id": "well_fed"
-}
-]
-}
-},
-{
-"id": "stew",
-"name": {
-"en": "Hearty Stew",
-"ko": "든든한 스튜"
-},
-"category": "consumable",
-"material": "food",
-"stackSize": 10,
-"weight": 0.8,
-"volume": 1,
-"value": 14,
-"color": "#9a5b2f",
-"icon": "🍲",
-"perishable": {
-"days": 3
-},
-"consumable": {
-"effects": [
-{
-"type": "vital",
-"vital": "hunger",
-"amount": 50
-},
-{
-"type": "vital",
-"vital": "thirst",
-"amount": 15
-},
-{
-"type": "vital",
-"vital": "bodyTemp",
-"amount": 1
-},
-{
-"type": "effect",
-"id": "well_fed"
-}
-]
-}
-},
-{
-"id": "herb",
-"name": {
-"en": "Medicinal Herb",
-"ko": "약초"
-},
-"category": "material",
-"material": "fiber",
-"stackSize": 50,
-"weight": 0.05,
-"volume": 0.1,
-"value": 3,
-"color": "#5aa86a",
-"icon": "🌿"
-},
-{
-"id": "mushroom",
-"name": {
-"en": "Mushroom",
-"ko": "버섯"
-},
-"category": "consumable",
-"material": "food",
-"stackSize": 30,
-"weight": 0.1,
-"volume": 0.2,
-"value": 2,
-"color": "#c9a27a",
-"icon": "🍄",
-"perishable": {
-"days": 5
-},
-"consumable": {
-"effects": [
-{
-"type": "vital",
-"vital": "hunger",
-"amount": 5
-}
-]
-}
-},
-{
-"id": "water_flask",
-"name": {
-"en": "Water Flask",
-"ko": "물병"
-},
-"category": "consumable",
-"material": "water",
-"stackSize": 10,
-"weight": 1,
-"volume": 1,
-"value": 1,
-"color": "#3d7fbf",
-"icon": "💧",
-"consumable": {
-"effects": [
-{
-"type": "vital",
-"vital": "thirst",
-"amount": 40
-},
-{
-"type": "effect",
-"id": "hydrated"
-},
-{
-"type": "cure",
-"ids": [
-"dehydrated"
-]
-}
-]
-}
-},
-{
-"id": "herbal_tea",
-"name": {
-"en": "Herbal Tea",
-"ko": "약초차"
-},
-"category": "consumable",
-"material": "water",
-"stackSize": 10,
-"weight": 0.6,
-"volume": 0.6,
-"value": 6,
-"color": "#7a9a4a",
-"icon": "🍵",
-"consumable": {
-"effects": [
-{
-"type": "vital",
-"vital": "thirst",
-"amount": 25
-},
-{
-"type": "vital",
-"vital": "bodyTemp",
-"amount": 1.5
-},
-{
-"type": "cure",
-"ids": [
-"poisoned",
-"cold"
-]
-}
-]
-}
-},
-{
-"id": "bandage",
-"name": {
-"en": "Bandage",
-"ko": "붕대"
-},
-"category": "consumable",
-"material": "cloth",
-"stackSize": 20,
-"weight": 0.1,
-"volume": 0.1,
-"value": 5,
-"color": "#f2f2f2",
-"icon": "🩹",
-"consumable": {
-"effects": [
-{
-"type": "vital",
-"vital": "health",
-"amount": 15
-},
-{
-"type": "cure",
-"ids": [
-"bleeding"
-]
-}
-]
-}
-},
-{
-"id": "medkit",
-"name": {
-"en": "Medkit",
-"ko": "구급 상자"
-},
-"category": "consumable",
-"material": "plastic",
-"stackSize": 10,
-"weight": 0.6,
-"volume": 0.5,
-"value": 40,
-"color": "#e74c3c",
-"icon": "⛑",
-"consumable": {
-"effects": [
-{
-"type": "vital",
-"vital": "health",
-"amount": 45
-},
-{
-"type": "effect",
-"id": "regeneration"
-},
-{
-"type": "cure",
-"ids": [
-"bleeding",
-"poisoned",
-"sprained"
-]
-}
-]
-}
-},
-{
-"id": "grain_seeds",
-"name": {
-"en": "Grain Seeds",
-"ko": "곡물 씨앗"
-},
-"category": "seed",
-"material": "food",
-"stackSize": 100,
-"weight": 0.02,
-"volume": 0.02,
-"value": 0.5,
-"color": "#c9a24a",
-"icon": "🌱"
-},
-{
-"id": "potato_seeds",
-"name": {
-"en": "Seed Potatoes",
-"ko": "씨감자"
-},
-"category": "seed",
-"material": "food",
-"stackSize": 100,
-"weight": 0.1,
-"volume": 0.1,
-"value": 0.8,
-"color": "#a88a50",
-"icon": "🌱"
-},
-{
-"id": "sapling",
-"name": {
-"en": "Tree Sapling",
-"ko": "묘목"
-},
-"category": "seed",
-"material": "wood",
-"stackSize": 50,
-"weight": 0.5,
-"volume": 1,
-"value": 2,
-"color": "#4a8a3a",
-"icon": "🌳"
-},
-{
-"id": "arrow",
-"name": {
-"en": "Arrow",
-"ko": "화살"
-},
-"category": "ammo",
-"material": "wood",
-"stackSize": 100,
-"weight": 0.05,
-"volume": 0.1,
-"value": 0.8,
-"color": "#b0905a",
-"icon": "➶"
-},
-{
-"id": "bolt",
-"name": {
-"en": "Crossbow Bolt",
-"ko": "석궁 볼트"
-},
-"category": "ammo",
-"material": "iron",
-"stackSize": 100,
-"weight": 0.08,
-"volume": 0.1,
-"value": 1.5,
-"color": "#7d7f84",
-"icon": "➹"
-},
-{
-"id": "energy_cell",
-"name": {
-"en": "Energy Cell",
-"ko": "에너지 셀"
-},
-"category": "ammo",
-"material": "copper",
-"stackSize": 50,
-"weight": 0.2,
-"volume": 0.1,
-"value": 12,
-"color": "#f6e05e",
-"icon": "⚡"
-},
-{
-"id": "stone_axe",
-"name": {
-"en": "Stone Axe",
-"ko": "돌도끼"
-},
-"category": "tool",
-"material": "stone",
-"stackSize": 1,
-"weight": 2,
-"volume": 2,
-"value": 8,
-"color": "#8a8a86",
-"icon": "🪓",
-"durability": 120,
-"tool": {
-"type": "axe",
-"tier": 1,
-"power": 1,
-"speed": 1
-},
-"equip": {
-"slot": "mainhand"
-},
-"weapon": {
-"kind": "melee",
-"damage": {
-"physical": 7
-},
-"range": 2,
-"cooldown": 0.9,
-"staminaCost": 8
-}
-},
-{
-"id": "stone_pickaxe",
-"name": {
-"en": "Stone Pickaxe",
-"ko": "돌 곡괭이"
-},
-"category": "tool",
-"material": "stone",
-"stackSize": 1,
-"weight": 2.5,
-"volume": 2,
-"value": 8,
-"color": "#8a8a86",
-"icon": "⛏",
-"durability": 120,
-"tool": {
-"type": "pickaxe",
-"tier": 1,
-"power": 1,
-"speed": 1
-},
-"equip": {
-"slot": "mainhand"
-},
-"weapon": {
-"kind": "melee",
-"damage": {
-"physical": 6
-},
-"range": 2,
-"cooldown": 1,
-"staminaCost": 8
-}
-},
-{
-"id": "flint_knife",
-"name": {
-"en": "Flint Knife",
-"ko": "부싯돌 칼"
-},
-"category": "tool",
-"material": "flint",
-"stackSize": 1,
-"weight": 0.4,
-"volume": 0.5,
-"value": 6,
-"color": "#4a4a52",
-"icon": "🔪",
-"durability": 100,
-"tool": {
-"type": "knife",
-"tier": 1,
-"power": 1,
-"speed": 1.3
-},
-"equip": {
-"slot": "mainhand"
-},
-"weapon": {
-"kind": "melee",
-"damage": {
-"physical": 5
-},
-"range": 1.6,
-"cooldown": 0.5,
-"staminaCost": 4,
-"onHit": [
-{
-"effect": "bleeding",
-"chance": 0.25
-}
-]
-}
-},
-{
-"id": "bronze_axe",
-"name": {
-"en": "Bronze Axe",
-"ko": "청동 도끼"
-},
-"category": "tool",
-"material": "bronze",
-"stackSize": 1,
-"weight": 2.2,
-"volume": 2,
-"value": 60,
-"color": "#b0803c",
-"icon": "🪓",
-"durability": 300,
-"tool": {
-"type": "axe",
-"tier": 2,
-"power": 1.6,
-"speed": 1.25
-},
-"equip": {
-"slot": "mainhand"
-},
-"weapon": {
-"kind": "melee",
-"damage": {
-"physical": 11
-},
-"range": 2,
-"cooldown": 0.9,
-"staminaCost": 8
-}
-},
-{
-"id": "bronze_pickaxe",
-"name": {
-"en": "Bronze Pickaxe",
-"ko": "청동 곡괭이"
-},
-"category": "tool",
-"material": "bronze",
-"stackSize": 1,
-"weight": 2.6,
-"volume": 2,
-"value": 60,
-"color": "#b0803c",
-"icon": "⛏",
-"durability": 300,
-"tool": {
-"type": "pickaxe",
-"tier": 2,
-"power": 1.6,
-"speed": 1.25
-},
-"equip": {
-"slot": "mainhand"
-},
-"weapon": {
-"kind": "melee",
-"damage": {
-"physical": 9
-},
-"range": 2,
-"cooldown": 1,
-"staminaCost": 8
-}
-},
-{
-"id": "iron_axe",
-"name": {
-"en": "Iron Axe",
-"ko": "철 도끼"
-},
-"category": "tool",
-"material": "iron",
-"stackSize": 1,
-"weight": 2.4,
-"volume": 2,
-"value": 45,
-"color": "#7d7f84",
-"icon": "🪓",
-"durability": 450,
-"tool": {
-"type": "axe",
-"tier": 3,
-"power": 2.2,
-"speed": 1.4
-},
-"equip": {
-"slot": "mainhand"
-},
-"weapon": {
-"kind": "melee",
-"damage": {
-"physical": 14
-},
-"range": 2,
-"cooldown": 0.9,
-"staminaCost": 8
-}
-},
-{
-"id": "iron_pickaxe",
-"name": {
-"en": "Iron Pickaxe",
-"ko": "철 곡괭이"
-},
-"category": "tool",
-"material": "iron",
-"stackSize": 1,
-"weight": 2.8,
-"volume": 2,
-"value": 45,
-"color": "#7d7f84",
-"icon": "⛏",
-"durability": 450,
-"tool": {
-"type": "pickaxe",
-"tier": 3,
-"power": 2.2,
-"speed": 1.4
-},
-"equip": {
-"slot": "mainhand"
-},
-"weapon": {
-"kind": "melee",
-"damage": {
-"physical": 12
-},
-"range": 2,
-"cooldown": 1,
-"staminaCost": 8
-}
-},
-{
-"id": "steel_pickaxe",
-"name": {
-"en": "Steel Pickaxe",
-"ko": "강철 곡괭이"
-},
-"category": "tool",
-"material": "steel",
-"stackSize": 1,
-"weight": 2.6,
-"volume": 2,
-"value": 140,
-"color": "#9aa3ad",
-"icon": "⛏",
-"durability": 900,
-"tool": {
-"type": "pickaxe",
-"tier": 4,
-"power": 3,
-"speed": 1.7
-},
-"equip": {
-"slot": "mainhand"
-},
-"weapon": {
-"kind": "melee",
-"damage": {
-"physical": 15
-},
-"range": 2,
-"cooldown": 1,
-"staminaCost": 8
-}
-},
-{
-"id": "steel_axe",
-"name": {
-"en": "Steel Axe",
-"ko": "강철 도끼"
-},
-"category": "tool",
-"material": "steel",
-"stackSize": 1,
-"weight": 2.3,
-"volume": 2,
-"value": 140,
-"color": "#9aa3ad",
-"icon": "🪓",
-"durability": 900,
-"tool": {
-"type": "axe",
-"tier": 4,
-"power": 3,
-"speed": 1.7
-},
-"equip": {
-"slot": "mainhand"
-},
-"weapon": {
-"kind": "melee",
-"damage": {
-"physical": 18
-},
-"range": 2,
-"cooldown": 0.9,
-"staminaCost": 8
-}
-},
-{
-"id": "hammer",
-"name": {
-"en": "Builder's Hammer",
-"ko": "건축 망치"
-},
-"category": "tool",
-"material": "iron",
-"stackSize": 1,
-"weight": 1.5,
-"volume": 1,
-"value": 12,
-"color": "#6e6e6e",
-"icon": "🔨",
-"durability": 400,
-"tool": {
-"type": "hammer",
-"tier": 1,
-"power": 1,
-"speed": 1
-},
-"equip": {
-"slot": "mainhand"
-},
-"weapon": {
-"kind": "melee",
-"damage": {
-"physical": 6
-},
-"range": 1.8,
-"cooldown": 0.8,
-"staminaCost": 6,
-"onHit": [
-{
-"effect": "stunned",
-"chance": 0.1
-}
-]
-}
-},
-{
-"id": "stone_hammer",
-"name": {
-"en": "Stone Hammer",
-"ko": "돌망치"
-},
-"category": "tool",
-"material": "stone",
-"stackSize": 1,
-"weight": 2,
-"volume": 1.5,
-"value": 6,
-"color": "#8a8a86",
-"icon": "🔨",
-"durability": 150,
-"tool": {
-"type": "hammer",
-"tier": 1,
-"power": 0.8,
-"speed": 0.8
-},
-"equip": {
-"slot": "mainhand"
-},
-"weapon": {
-"kind": "melee",
-"damage": {
-"physical": 5
-},
-"range": 1.8,
-"cooldown": 0.9,
-"staminaCost": 6
-}
-},
-{
-"id": "sickle",
-"name": {
-"en": "Sickle",
-"ko": "낫"
-},
-"category": "tool",
-"material": "bronze",
-"stackSize": 1,
-"weight": 0.8,
-"volume": 1,
-"value": 20,
-"color": "#b0803c",
-"icon": "🌙",
-"durability": 300,
-"tool": {
-"type": "sickle",
-"tier": 2,
-"power": 1.5,
-"speed": 1.5
-},
-"equip": {
-"slot": "mainhand"
-},
-"weapon": {
-"kind": "melee",
-"damage": {
-"physical": 7
-},
-"range": 1.8,
-"cooldown": 0.6,
-"staminaCost": 5,
-"onHit": [
-{
-"effect": "bleeding",
-"chance": 0.2
-}
-]
-}
-},
-{
-"id": "shovel",
-"name": {
-"en": "Shovel",
-"ko": "삽"
-},
-"category": "tool",
-"material": "iron",
-"stackSize": 1,
-"weight": 2,
-"volume": 2,
-"value": 18,
-"color": "#7d7f84",
-"icon": "🪏",
-"durability": 400,
-"tool": {
-"type": "shovel",
-"tier": 2,
-"power": 1.5,
-"speed": 1.2
-},
-"equip": {
-"slot": "mainhand"
-}
-},
-{
-"id": "survey_scanner",
-"name": {
-"en": "Survey Scanner",
-"ko": "지질 측량기"
-},
-"category": "tool",
-"material": "copper",
-"stackSize": 1,
-"weight": 1.2,
-"volume": 1,
-"value": 120,
-"color": "#3fa3b5",
-"icon": "📡",
-"durability": 600,
-"tool": {
-"type": "scanner",
-"tier": 2,
-"power": 1,
-"speed": 1
-},
-"equip": {
-"slot": "offhand",
-"modifiers": [
-{
-"stat": "survey_precision",
-"op": "add",
-"value": 0.3
-}
-]
-}
-},
-{
-"id": "power_drill",
-"name": {
-"en": "Power Drill",
-"ko": "전동 드릴"
-},
-"category": "tool",
-"material": "steel",
-"stackSize": 1,
-"weight": 4,
-"volume": 3,
-"value": 350,
-"color": "#e0a030",
-"icon": "🔧",
-"durability": 1200,
-"tool": {
-"type": "drill",
-"tier": 5,
-"power": 4,
-"speed": 2.5
-},
-"equip": {
-"slot": "mainhand"
-},
-"weapon": {
-"kind": "melee",
-"damage": {
-"physical": 16
-},
-"range": 1.8,
-"cooldown": 0.4,
-"staminaCost": 4
-}
-},
-{
-"id": "wooden_club",
-"name": {
-"en": "Wooden Club",
-"ko": "나무 몽둥이"
-},
-"category": "weapon",
-"material": "wood",
-"stackSize": 1,
-"weight": 2,
-"volume": 2,
-"value": 3,
-"color": "#8b5a2b",
-"icon": "🏏",
-"durability": 100,
-"equip": {
-"slot": "mainhand"
-},
-"weapon": {
-"kind": "melee",
-"damage": {
-"physical": 9
-},
-"range": 2,
-"cooldown": 1,
-"staminaCost": 10,
-"knockback": 2,
-"onHit": [
-{
-"effect": "stunned",
-"chance": 0.08
-}
-]
-}
-},
-{
-"id": "stone_spear",
-"name": {
-"en": "Stone Spear",
-"ko": "돌창"
-},
-"category": "weapon",
-"material": "stone",
-"stackSize": 1,
-"weight": 2,
-"volume": 3,
-"value": 8,
-"color": "#8a8a86",
-"icon": "🔱",
-"durability": 140,
-"equip": {
-"slot": "mainhand"
-},
-"weapon": {
-"kind": "melee",
-"damage": {
-"physical": 12
-},
-"range": 3,
-"cooldown": 1.1,
-"staminaCost": 10,
-"onHit": [
-{
-"effect": "bleeding",
-"chance": 0.15
-}
-]
-}
-},
-{
-"id": "bronze_sword",
-"name": {
-"en": "Bronze Sword",
-"ko": "청동 검"
-},
-"category": "weapon",
-"material": "bronze",
-"stackSize": 1,
-"weight": 2,
-"volume": 2,
-"value": 70,
-"color": "#b0803c",
-"icon": "🗡",
-"durability": 350,
-"equip": {
-"slot": "mainhand"
-},
-"weapon": {
-"kind": "melee",
-"damage": {
-"physical": 17
-},
-"range": 2.2,
-"cooldown": 0.8,
-"staminaCost": 9,
-"onHit": [
-{
-"effect": "bleeding",
-"chance": 0.2
-}
-]
-}
-},
-{
-"id": "iron_sword",
-"name": {
-"en": "Iron Sword",
-"ko": "철검"
-},
-"category": "weapon",
-"material": "iron",
-"stackSize": 1,
-"weight": 2.2,
-"volume": 2,
-"value": 60,
-"color": "#7d7f84",
-"icon": "🗡",
-"durability": 500,
-"equip": {
-"slot": "mainhand"
-},
-"weapon": {
-"kind": "melee",
-"damage": {
-"physical": 22
-},
-"range": 2.2,
-"cooldown": 0.8,
-"staminaCost": 9,
-"onHit": [
-{
-"effect": "bleeding",
-"chance": 0.25
-}
-]
-}
-},
-{
-"id": "steel_sword",
-"name": {
-"en": "Steel Sword",
-"ko": "강철 검"
-},
-"category": "weapon",
-"material": "steel",
-"stackSize": 1,
-"weight": 2,
-"volume": 2,
-"value": 160,
-"color": "#9aa3ad",
-"icon": "⚔",
-"durability": 1000,
-"equip": {
-"slot": "mainhand"
-},
-"weapon": {
-"kind": "melee",
-"damage": {
-"physical": 30
-},
-"range": 2.3,
-"cooldown": 0.75,
-"staminaCost": 9,
-"onHit": [
-{
-"effect": "bleeding",
-"chance": 0.3
-}
-]
-}
-},
-{
-"id": "bow",
-"name": {
-"en": "Hunting Bow",
-"ko": "사냥 활"
-},
-"category": "weapon",
-"material": "wood",
-"stackSize": 1,
-"weight": 1,
-"volume": 3,
-"value": 15,
-"color": "#9a6b3f",
-"icon": "🏹",
-"durability": 250,
-"equip": {
-"slot": "mainhand"
-},
-"weapon": {
-"kind": "ranged",
-"damage": {
-"physical": 14
-},
-"range": 40,
-"cooldown": 1.2,
-"staminaCost": 6,
-"ammo": "arrow",
-"projectileSpeed": 40
-}
-},
-{
-"id": "crossbow",
-"name": {
-"en": "Crossbow",
-"ko": "석궁"
-},
-"category": "weapon",
-"material": "iron",
-"stackSize": 1,
-"weight": 3.5,
-"volume": 4,
-"value": 80,
-"color": "#5a5048",
-"icon": "🎯",
-"durability": 500,
-"equip": {
-"slot": "mainhand"
-},
-"weapon": {
-"kind": "ranged",
-"damage": {
-"physical": 26
-},
-"range": 55,
-"cooldown": 2,
-"staminaCost": 4,
-"ammo": "bolt",
-"projectileSpeed": 60
-}
-},
-{
-"id": "arc_pistol",
-"name": {
-"en": "Arc Pistol",
-"ko": "아크 권총"
-},
-"category": "weapon",
-"material": "copper",
-"stackSize": 1,
-"weight": 1.4,
-"volume": 1,
-"value": 400,
-"color": "#5fb0ff",
-"icon": "🔫",
-"durability": 800,
-"equip": {
-"slot": "mainhand"
-},
-"weapon": {
-"kind": "energy",
-"damage": {
-"electrical": 20,
-"energy": 8
-},
-"range": 35,
-"cooldown": 0.5,
-"staminaCost": 1,
-"ammo": "energy_cell",
-"projectileSpeed": 120,
-"onHit": [
-{
-"effect": "stunned",
-"chance": 0.15
-}
-]
-}
-},
-{
-"id": "torch_item",
-"name": {
-"en": "Torch",
-"ko": "횃불"
-},
-"category": "tool",
-"material": "wood",
-"stackSize": 10,
-"weight": 0.5,
-"volume": 0.5,
-"value": 1,
-"color": "#ff9a3d",
-"icon": "🔥",
-"durability": 300,
-"equip": {
-"slot": "offhand",
-"modifiers": [
-{
-"stat": "cold_resist",
-"op": "add",
-"value": 3
-},
-{
-"stat": "perception_range",
-"op": "add",
-"value": 8
-}
-]
-},
-"weapon": {
-"kind": "melee",
-"damage": {
-"physical": 3,
-"thermal": 4
-},
-"range": 1.6,
-"cooldown": 0.9,
-"staminaCost": 5,
-"onHit": [
-{
-"effect": "burning",
-"chance": 0.2
-}
-]
-}
-},
-{
-"id": "wooden_shield",
-"name": {
-"en": "Wooden Shield",
-"ko": "나무 방패"
-},
-"category": "armor",
-"material": "wood",
-"stackSize": 1,
-"weight": 3,
-"volume": 4,
-"value": 12,
-"color": "#8b5a2b",
-"icon": "🛡",
-"durability": 200,
-"equip": {
-"slot": "offhand",
-"armor": {
-"physical": 4
-},
-"modifiers": [
-{
-"stat": "block_power",
-"op": "add",
-"value": 0.25
-}
-]
-}
-},
-{
-"id": "straw_hat",
-"name": {
-"en": "Straw Hat",
-"ko": "밀짚모자"
-},
-"category": "armor",
-"material": "fiber",
-"stackSize": 1,
-"weight": 0.2,
-"volume": 1,
-"value": 4,
-"color": "#e0c87a",
-"icon": "👒",
-"durability": 100,
-"equip": {
-"slot": "head",
-"heatProtection": 6
-}
-},
-{
-"id": "fur_hood",
-"name": {
-"en": "Fur Hood",
-"ko": "털 두건"
-},
-"category": "armor",
-"material": "hide",
-"stackSize": 1,
-"weight": 0.6,
-"volume": 1,
-"value": 10,
-"color": "#a08060",
-"icon": "🧢",
-"durability": 200,
-"equip": {
-"slot": "head",
-"insulation": 5,
-"armor": {
-"physical": 1
-}
-}
-},
-{
-"id": "leather_cap",
-"name": {
-"en": "Leather Cap",
-"ko": "가죽 모자"
-},
-"category": "armor",
-"material": "leather",
-"stackSize": 1,
-"weight": 0.5,
-"volume": 1,
-"value": 14,
-"color": "#6b4a2b",
-"icon": "🎩",
-"durability": 250,
-"equip": {
-"slot": "head",
-"armor": {
-"physical": 2
-},
-"insulation": 2,
-"set": "leather"
-}
-},
-{
-"id": "leather_vest",
-"name": {
-"en": "Leather Vest",
-"ko": "가죽 조끼"
-},
-"category": "armor",
-"material": "leather",
-"stackSize": 1,
-"weight": 2,
-"volume": 3,
-"value": 28,
-"color": "#6b4a2b",
-"icon": "🦺",
-"durability": 300,
-"equip": {
-"slot": "body",
-"armor": {
-"physical": 5
-},
-"insulation": 4,
-"set": "leather"
-}
-},
-{
-"id": "leather_pants",
-"name": {
-"en": "Leather Pants",
-"ko": "가죽 바지"
-},
-"category": "armor",
-"material": "leather",
-"stackSize": 1,
-"weight": 1.5,
-"volume": 2,
-"value": 22,
-"color": "#6b4a2b",
-"icon": "👖",
-"durability": 300,
-"equip": {
-"slot": "legs",
-"armor": {
-"physical": 3
-},
-"insulation": 3,
-"set": "leather"
-}
-},
-{
-"id": "leather_boots",
-"name": {
-"en": "Leather Boots",
-"ko": "가죽 장화"
-},
-"category": "armor",
-"material": "leather",
-"stackSize": 1,
-"weight": 1,
-"volume": 2,
-"value": 16,
-"color": "#5a3b20",
-"icon": "🥾",
-"durability": 300,
-"equip": {
-"slot": "feet",
-"armor": {
-"physical": 1
-},
-"insulation": 2,
-"modifiers": [
-{
-"stat": "move_speed",
-"op": "mul",
-"value": 0.05
-}
-],
-"set": "leather"
-}
-},
-{
-"id": "leather_gloves",
-"name": {
-"en": "Leather Gloves",
-"ko": "가죽 장갑"
-},
-"category": "armor",
-"material": "leather",
-"stackSize": 1,
-"weight": 0.4,
-"volume": 0.5,
-"value": 12,
-"color": "#5a3b20",
-"icon": "🧤",
-"durability": 250,
-"equip": {
-"slot": "hands",
-"armor": {
-"physical": 1
-},
-"insulation": 1,
-"modifiers": [
-{
-"stat": "gather_speed",
-"op": "mul",
-"value": 0.08
-}
-],
-"set": "leather"
-}
-},
-{
-"id": "fur_coat",
-"name": {
-"en": "Fur Coat",
-"ko": "모피 코트"
-},
-"category": "armor",
-"material": "hide",
-"stackSize": 1,
-"weight": 3,
-"volume": 4,
-"value": 40,
-"color": "#9a7a5a",
-"icon": "🧥",
-"durability": 350,
-"equip": {
-"slot": "body",
-"insulation": 14,
-"armor": {
-"physical": 2
-},
-"modifiers": [
-{
-"stat": "heat_resist",
-"op": "add",
-"value": -6
-}
-]
-}
-},
-{
-"id": "iron_helmet",
-"name": {
-"en": "Iron Helmet",
-"ko": "철 투구"
-},
-"category": "armor",
-"material": "iron",
-"stackSize": 1,
-"weight": 2.5,
-"volume": 2,
-"value": 40,
-"color": "#7d7f84",
-"icon": "⛑",
-"durability": 600,
-"equip": {
-"slot": "head",
-"armor": {
-"physical": 6,
-"thermal": 1
-},
-"set": "iron"
-}
-},
-{
-"id": "iron_chestplate",
-"name": {
-"en": "Iron Chestplate",
-"ko": "철 흉갑"
-},
-"category": "armor",
-"material": "iron",
-"stackSize": 1,
-"weight": 9,
-"volume": 6,
-"value": 90,
-"color": "#7d7f84",
-"icon": "🛡",
-"durability": 700,
-"equip": {
-"slot": "body",
-"armor": {
-"physical": 14,
-"thermal": 2
-},
-"modifiers": [
-{
-"stat": "move_speed",
-"op": "mul",
-"value": -0.06
-}
-],
-"set": "iron"
-}
-},
-{
-"id": "iron_greaves",
-"name": {
-"en": "Iron Greaves",
-"ko": "철 각반"
-},
-"category": "armor",
-"material": "iron",
-"stackSize": 1,
-"weight": 5,
-"volume": 4,
-"value": 60,
-"color": "#7d7f84",
-"icon": "🦿",
-"durability": 650,
-"equip": {
-"slot": "legs",
-"armor": {
-"physical": 8
-},
-"modifiers": [
-{
-"stat": "move_speed",
-"op": "mul",
-"value": -0.03
-}
-],
-"set": "iron"
-}
-},
-{
-"id": "backpack",
-"name": {
-"en": "Leather Backpack",
-"ko": "가죽 배낭"
-},
-"category": "armor",
-"material": "leather",
-"stackSize": 1,
-"weight": 1.5,
-"volume": 3,
-"value": 30,
-"color": "#7a5532",
-"icon": "🎒",
-"durability": 500,
-"equip": {
-"slot": "back",
-"modifiers": [
-{
-"stat": "carry_weight",
-"op": "add",
-"value": 25
-}
-]
-}
-},
-{
-"id": "explorer_charm",
-"name": {
-"en": "Explorer's Compass",
-"ko": "탐험가의 나침반"
-},
-"category": "armor",
-"material": "gold",
-"stackSize": 1,
-"weight": 0.2,
-"volume": 0.1,
-"value": 120,
-"color": "#ffcf40",
-"icon": "🧭",
-"equip": {
-"slot": "accessory",
-"modifiers": [
-{
-"stat": "perception_range",
-"op": "add",
-"value": 10
-},
-{
-"stat": "move_speed",
-"op": "mul",
-"value": 0.04
-}
-]
-}
-},
-{
-"id": "thinkers_ring",
-"name": {
-"en": "Thinker's Ring",
-"ko": "사색가의 반지"
-},
-"category": "armor",
-"material": "gold",
-"stackSize": 1,
-"weight": 0.05,
-"volume": 0.01,
-"value": 150,
-"color": "#ffd86b",
-"icon": "💍",
-"equip": {
-"slot": "accessory",
-"modifiers": [
-{
-"stat": "intelligence",
-"op": "add",
-"value": 2
-},
-{
-"stat": "research_speed",
-"op": "mul",
-"value": 0.1
-}
-]
-}
-},
-{
-"id": "environment_suit",
-"name": {
-"en": "Environment Suit",
-"ko": "환경 보호복"
-},
-"category": "armor",
-"material": "plastic",
-"stackSize": 1,
-"weight": 6,
-"volume": 8,
-"value": 800,
-"color": "#e0e6ea",
-"icon": "🧑‍🚀",
-"durability": 1500,
-"equip": {
-"slot": "body",
-"insulation": 30,
-"heatProtection": 30,
-"armor": {
-"physical": 4,
-"chemical": 10,
-"thermal": 8
-},
-"modifiers": [
-{
-"stat": "move_speed",
-"op": "mul",
-"value": -0.05
-}
-],
-"set": "space"
-},
-"tags": [
-"breathing",
-"radiation_shield",
-"sealed"
-]
-},
-{
-"id": "ancient_relic",
-"name": {
-"en": "Ancient Relic",
-"ko": "고대 유물"
-},
-"category": "artifact",
-"material": "exotic_crystal",
-"stackSize": 1,
-"weight": 1,
-"volume": 1,
-"value": 400,
-"color": "#c9a0ff",
-"icon": "🏺",
-"tags": [
-"artifact",
-"research"
-]
-},
-{
-"id": "settlement_charter",
-"name": {
-"en": "Settlement Charter",
-"ko": "정착지 헌장"
-},
-"category": "quest",
-"stackSize": 1,
-"weight": 0.1,
-"volume": 0.1,
-"value": 0,
-"color": "#f0e0b0",
-"icon": "📜"
-},
-{
-"id": "death_pack",
-"name": {
-"en": "Dropped Pack",
-"ko": "떨어뜨린 짐 꾸러미"
-},
-"desc": {
-"en": "Belongings dropped on death. Pick up to recover the contents.",
-"ko": "사망 시 떨어뜨린 소지품입니다. 주우면 내용물을 되찾습니다."
-},
-"category": "container",
-"stackSize": 1,
-"weight": 0,
-"volume": 0,
-"value": 0,
-"color": "#a07850",
-"icon": "🎒",
-"tags": [
-"no_trade",
-"no_craft"
-]
-},
-{
-"id": "spoiled_food",
-"name": {
-"en": "Spoiled Food",
-"ko": "상한 음식"
-},
-"desc": {
-"en": "Rotten food. Useless to eat, but it can be composted.",
-"ko": "썩은 음식입니다. 먹을 수 없지만 퇴비로 쓸 수 있습니다."
-},
-"category": "material",
-"material": "food",
-"stackSize": 50,
-"weight": 0.3,
-"volume": 0.3,
-"value": 0.05,
-"color": "#5d6b3a",
-"icon": "🦠",
-"tags": [
-"compost"
-]
-}
+ {
+  "id": "log",
+  "name": {
+   "en": "Log",
+   "ko": "통나무"
+  },
+  "category": "material",
+  "material": "wood",
+  "stackSize": 999,
+  "weight": 0.25,
+  "volume": 6,
+  "value": 3,
+  "color": "#8b5a2b",
+  "icon": "🪵",
+  "fuel": {
+   "energy": 12
+  }
+ },
+ {
+  "id": "hardwood_log",
+  "name": {
+   "en": "Hardwood Log",
+   "ko": "단단한 통나무"
+  },
+  "category": "material",
+  "material": "hardwood",
+  "stackSize": 999,
+  "weight": 0.25,
+  "volume": 6,
+  "value": 7,
+  "color": "#5e3a1e",
+  "icon": "🪵",
+  "fuel": {
+   "energy": 16
+  }
+ },
+ {
+  "id": "plank",
+  "name": {
+   "en": "Plank",
+   "ko": "판자"
+  },
+  "category": "material",
+  "material": "wood",
+  "stackSize": 999,
+  "weight": 0.04,
+  "volume": 2,
+  "value": 2,
+  "color": "#c19a6b",
+  "icon": "🟫",
+  "fuel": {
+   "energy": 4
+  },
+  "place": {
+   "tile": "plank_block"
+  }
+ },
+ {
+  "id": "stick",
+  "name": {
+   "en": "Stick",
+   "ko": "막대기"
+  },
+  "category": "material",
+  "material": "wood",
+  "stackSize": 999,
+  "weight": 0.04,
+  "volume": 0.5,
+  "value": 0.5,
+  "color": "#a07850",
+  "icon": "🥢",
+  "fuel": {
+   "energy": 1
+  }
+ },
+ {
+  "id": "wood_chips",
+  "name": {
+   "en": "Wood Chips",
+   "ko": "나무 조각"
+  },
+  "category": "material",
+  "material": "wood",
+  "stackSize": 999,
+  "weight": 0.04,
+  "volume": 0.5,
+  "value": 0.3,
+  "color": "#c8a878",
+  "icon": "·",
+  "fuel": {
+   "energy": 0.8
+  }
+ },
+ {
+  "id": "fiber",
+  "name": {
+   "en": "Plant Fiber",
+   "ko": "식물 섬유"
+  },
+  "category": "material",
+  "material": "fiber",
+  "stackSize": 999,
+  "weight": 0.04,
+  "volume": 0.3,
+  "value": 0.5,
+  "color": "#9fb563",
+  "icon": "🌾"
+ },
+ {
+  "id": "rope",
+  "name": {
+   "en": "Rope",
+   "ko": "밧줄"
+  },
+  "category": "component",
+  "material": "fiber",
+  "stackSize": 50,
+  "weight": 0.3,
+  "volume": 0.5,
+  "value": 2,
+  "color": "#c2a35a",
+  "icon": "➰",
+  "place": {
+   "tile": "rope_tile"
+  }
+ },
+ {
+  "id": "stone",
+  "name": {
+   "en": "Stone",
+   "ko": "돌"
+  },
+  "category": "material",
+  "material": "stone",
+  "stackSize": 999,
+  "weight": 0.04,
+  "volume": 1,
+  "value": 1,
+  "color": "#8a8a86",
+  "icon": "🪨",
+  "place": {
+   "tile": "stone"
+  }
+ },
+ {
+  "id": "flint",
+  "name": {
+   "en": "Flint",
+   "ko": "부싯돌"
+  },
+  "category": "material",
+  "material": "flint",
+  "stackSize": 999,
+  "weight": 0.04,
+  "volume": 0.3,
+  "value": 2,
+  "color": "#4a4a52",
+  "icon": "◆"
+ },
+ {
+  "id": "clay",
+  "name": {
+   "en": "Clay",
+   "ko": "점토"
+  },
+  "category": "material",
+  "material": "clay",
+  "stackSize": 999,
+  "weight": 0.04,
+  "volume": 1,
+  "value": 1.5,
+  "color": "#b36b48",
+  "icon": "🟤",
+  "place": {
+   "tile": "clay"
+  }
+ },
+ {
+  "id": "sand",
+  "name": {
+   "en": "Sand",
+   "ko": "모래"
+  },
+  "category": "material",
+  "material": "sand",
+  "stackSize": 999,
+  "weight": 0.04,
+  "volume": 1,
+  "value": 0.5,
+  "color": "#e3d39a",
+  "icon": "⏳",
+  "place": {
+   "tile": "sand"
+  }
+ },
+ {
+  "id": "coal",
+  "name": {
+   "en": "Coal",
+   "ko": "석탄"
+  },
+  "category": "fuel",
+  "material": "coal",
+  "stackSize": 999,
+  "weight": 0.1,
+  "volume": 1,
+  "value": 4,
+  "color": "#2b2b2b",
+  "icon": "⬛",
+  "fuel": {
+   "energy": 24
+  }
+ },
+ {
+  "id": "charcoal",
+  "name": {
+   "en": "Charcoal",
+   "ko": "숯"
+  },
+  "category": "fuel",
+  "material": "coal",
+  "stackSize": 999,
+  "weight": 0.1,
+  "volume": 1,
+  "value": 3,
+  "color": "#3a3330",
+  "icon": "▪",
+  "fuel": {
+   "energy": 20
+  }
+ },
+ {
+  "id": "iron_ore",
+  "name": {
+   "en": "Iron Ore",
+   "ko": "철광석"
+  },
+  "category": "material",
+  "material": "iron_ore",
+  "stackSize": 999,
+  "weight": 0.1,
+  "volume": 1,
+  "value": 5,
+  "color": "#8c5a46",
+  "icon": "🟠"
+ },
+ {
+  "id": "copper_ore",
+  "name": {
+   "en": "Copper Ore",
+   "ko": "구리 광석"
+  },
+  "category": "material",
+  "material": "copper_ore",
+  "stackSize": 999,
+  "weight": 0.1,
+  "volume": 1,
+  "value": 5,
+  "color": "#3f9a7f",
+  "icon": "🟢"
+ },
+ {
+  "id": "tin_ore",
+  "name": {
+   "en": "Tin Ore",
+   "ko": "주석 광석"
+  },
+  "category": "material",
+  "material": "tin_ore",
+  "stackSize": 999,
+  "weight": 0.1,
+  "volume": 1,
+  "value": 7,
+  "color": "#a9a9b5",
+  "icon": "⚪"
+ },
+ {
+  "id": "gold_ore",
+  "name": {
+   "en": "Gold Ore",
+   "ko": "금광석"
+  },
+  "category": "material",
+  "material": "gold_ore",
+  "stackSize": 999,
+  "weight": 0.1,
+  "volume": 1,
+  "value": 25,
+  "color": "#d9b43a",
+  "icon": "🟡"
+ },
+ {
+  "id": "quartz",
+  "name": {
+   "en": "Quartz",
+   "ko": "석영"
+  },
+  "category": "material",
+  "material": "quartz",
+  "stackSize": 999,
+  "weight": 0.1,
+  "volume": 0.5,
+  "value": 8,
+  "color": "#e8e4f0",
+  "icon": "💎"
+ },
+ {
+  "id": "sulfur",
+  "name": {
+   "en": "Sulfur",
+   "ko": "황"
+  },
+  "category": "material",
+  "material": "sulfur",
+  "stackSize": 999,
+  "weight": 0.1,
+  "volume": 0.6,
+  "value": 6,
+  "color": "#e6d42e",
+  "icon": "🟨"
+ },
+ {
+  "id": "uranium_ore",
+  "name": {
+   "en": "Uranium Ore",
+   "ko": "우라늄 광석"
+  },
+  "category": "material",
+  "material": "uranium_ore",
+  "stackSize": 999,
+  "weight": 0.1,
+  "volume": 0.5,
+  "value": 50,
+  "color": "#6fae3a",
+  "icon": "☢"
+ },
+ {
+  "id": "titanium_ore",
+  "name": {
+   "en": "Titanium Ore",
+   "ko": "티타늄 광석"
+  },
+  "category": "material",
+  "material": "titanium_ore",
+  "stackSize": 999,
+  "weight": 0.1,
+  "volume": 1,
+  "value": 30,
+  "color": "#7c8aa0",
+  "icon": "🔷"
+ },
+ {
+  "id": "exotic_crystal",
+  "name": {
+   "en": "Resonant Crystal",
+   "ko": "공명 결정"
+  },
+  "category": "material",
+  "material": "exotic_crystal",
+  "stackSize": 999,
+  "weight": 0.1,
+  "volume": 0.3,
+  "value": 180,
+  "color": "#9b6cff",
+  "icon": "🔮",
+  "tags": [
+   "exotic"
+  ]
+ },
+ {
+  "id": "scrap_metal",
+  "name": {
+   "en": "Scrap Metal",
+   "ko": "고철"
+  },
+  "category": "material",
+  "material": "scrap",
+  "stackSize": 999,
+  "weight": 0.1,
+  "volume": 1,
+  "value": 3,
+  "color": "#6d6a64",
+  "icon": "🔩"
+ },
+ {
+  "id": "iron_ingot",
+  "name": {
+   "en": "Iron Ingot",
+   "ko": "철 주괴"
+  },
+  "category": "material",
+  "material": "iron",
+  "stackSize": 999,
+  "weight": 0.2,
+  "volume": 0.3,
+  "value": 14,
+  "color": "#7d7f84",
+  "icon": "▬"
+ },
+ {
+  "id": "copper_ingot",
+  "name": {
+   "en": "Copper Ingot",
+   "ko": "구리 주괴"
+  },
+  "category": "material",
+  "material": "copper",
+  "stackSize": 999,
+  "weight": 0.2,
+  "volume": 0.3,
+  "value": 13,
+  "color": "#c47a45",
+  "icon": "▬"
+ },
+ {
+  "id": "tin_ingot",
+  "name": {
+   "en": "Tin Ingot",
+   "ko": "주석 주괴"
+  },
+  "category": "material",
+  "material": "tin",
+  "stackSize": 999,
+  "weight": 0.2,
+  "volume": 0.3,
+  "value": 16,
+  "color": "#c0c0c8",
+  "icon": "▬"
+ },
+ {
+  "id": "bronze_ingot",
+  "name": {
+   "en": "Bronze Ingot",
+   "ko": "청동 주괴"
+  },
+  "category": "material",
+  "material": "bronze",
+  "stackSize": 999,
+  "weight": 0.2,
+  "volume": 0.3,
+  "value": 32,
+  "color": "#b0803c",
+  "icon": "▬"
+ },
+ {
+  "id": "steel_ingot",
+  "name": {
+   "en": "Steel Ingot",
+   "ko": "강철 주괴"
+  },
+  "category": "material",
+  "material": "steel",
+  "stackSize": 999,
+  "weight": 0.2,
+  "volume": 0.3,
+  "value": 42,
+  "color": "#9aa3ad",
+  "icon": "▬"
+ },
+ {
+  "id": "gold_ingot",
+  "name": {
+   "en": "Gold Ingot",
+   "ko": "금 주괴"
+  },
+  "category": "material",
+  "material": "gold",
+  "stackSize": 999,
+  "weight": 0.2,
+  "volume": 0.2,
+  "value": 75,
+  "color": "#ffcf40",
+  "icon": "▬"
+ },
+ {
+  "id": "titanium_ingot",
+  "name": {
+   "en": "Titanium Ingot",
+   "ko": "티타늄 주괴"
+  },
+  "category": "material",
+  "material": "titanium",
+  "stackSize": 999,
+  "weight": 0.2,
+  "volume": 0.3,
+  "value": 85,
+  "color": "#b5c1d0",
+  "icon": "▬"
+ },
+ {
+  "id": "glass",
+  "name": {
+   "en": "Glass",
+   "ko": "유리"
+  },
+  "category": "material",
+  "material": "glass",
+  "stackSize": 999,
+  "weight": 0.04,
+  "volume": 0.5,
+  "value": 7,
+  "color": "#bfe3ee",
+  "icon": "🔲",
+  "place": {
+   "tile": "glass_block"
+  }
+ },
+ {
+  "id": "brick",
+  "name": {
+   "en": "Brick",
+   "ko": "벽돌"
+  },
+  "category": "material",
+  "material": "brick",
+  "stackSize": 999,
+  "weight": 0.04,
+  "volume": 1,
+  "value": 4,
+  "color": "#a34d32",
+  "icon": "🧱",
+  "place": {
+   "tile": "brick_block"
+  }
+ },
+ {
+  "id": "concrete",
+  "name": {
+   "en": "Concrete Mix",
+   "ko": "콘크리트 혼합물"
+  },
+  "category": "material",
+  "material": "concrete",
+  "stackSize": 999,
+  "weight": 0.04,
+  "volume": 1,
+  "value": 8,
+  "color": "#b9b8b2",
+  "icon": "▩",
+  "place": {
+   "tile": "concrete_block"
+  }
+ },
+ {
+  "id": "silicon",
+  "name": {
+   "en": "Silicon",
+   "ko": "실리콘"
+  },
+  "category": "material",
+  "material": "silicon",
+  "stackSize": 50,
+  "weight": 1,
+  "volume": 0.4,
+  "value": 25,
+  "color": "#5d6670",
+  "icon": "◼"
+ },
+ {
+  "id": "plastic",
+  "name": {
+   "en": "Plastic",
+   "ko": "플라스틱"
+  },
+  "category": "material",
+  "material": "plastic",
+  "stackSize": 50,
+  "weight": 0.5,
+  "volume": 0.5,
+  "value": 10,
+  "color": "#e8e8e0",
+  "icon": "▭"
+ },
+ {
+  "id": "crude_oil",
+  "name": {
+   "en": "Crude Oil Barrel",
+   "ko": "원유 통"
+  },
+  "category": "material",
+  "material": "oil",
+  "stackSize": 10,
+  "weight": 20,
+  "volume": 25,
+  "value": 15,
+  "color": "#1c1a17",
+  "icon": "🛢",
+  "fuel": {
+   "energy": 45
+  }
+ },
+ {
+  "id": "fuel_cell",
+  "name": {
+   "en": "Fuel Cell",
+   "ko": "연료 전지"
+  },
+  "category": "fuel",
+  "material": "plastic",
+  "stackSize": 20,
+  "weight": 2,
+  "volume": 1,
+  "value": 40,
+  "color": "#f0a020",
+  "icon": "🔋",
+  "fuel": {
+   "energy": 200
+  }
+ },
+ {
+  "id": "uranium_rod",
+  "name": {
+   "en": "Uranium Fuel Rod",
+   "ko": "우라늄 연료봉"
+  },
+  "category": "fuel",
+  "material": "uranium_ore",
+  "stackSize": 10,
+  "weight": 4,
+  "volume": 0.5,
+  "value": 160,
+  "color": "#7ad14b",
+  "icon": "🟩",
+  "fuel": {
+   "energy": 20000
+  }
+ },
+ {
+  "id": "hide",
+  "name": {
+   "en": "Raw Hide",
+   "ko": "생가죽"
+  },
+  "category": "material",
+  "material": "hide",
+  "stackSize": 30,
+  "weight": 1.5,
+  "volume": 1.5,
+  "value": 3,
+  "color": "#8a6a4a",
+  "icon": "🟫",
+  "perishable": {
+   "days": 6
+  }
+ },
+ {
+  "id": "leather",
+  "name": {
+   "en": "Leather",
+   "ko": "가죽"
+  },
+  "category": "material",
+  "material": "leather",
+  "stackSize": 50,
+  "weight": 1,
+  "volume": 1,
+  "value": 8,
+  "color": "#6b4a2b",
+  "icon": "🟫"
+ },
+ {
+  "id": "cloth",
+  "name": {
+   "en": "Cloth",
+   "ko": "천"
+  },
+  "category": "material",
+  "material": "cloth",
+  "stackSize": 50,
+  "weight": 0.5,
+  "volume": 0.8,
+  "value": 5,
+  "color": "#d9cfb4",
+  "icon": "🧵"
+ },
+ {
+  "id": "nails",
+  "name": {
+   "en": "Nails",
+   "ko": "못"
+  },
+  "category": "component",
+  "material": "iron",
+  "stackSize": 200,
+  "weight": 0.02,
+  "volume": 0.01,
+  "value": 0.5,
+  "color": "#9a9a9a",
+  "icon": "📌"
+ },
+ {
+  "id": "gear",
+  "name": {
+   "en": "Gear",
+   "ko": "톱니바퀴"
+  },
+  "category": "component",
+  "material": "iron",
+  "stackSize": 50,
+  "weight": 0.8,
+  "volume": 0.2,
+  "value": 20,
+  "color": "#8d9196",
+  "icon": "⚙"
+ },
+ {
+  "id": "pipe",
+  "name": {
+   "en": "Pipe",
+   "ko": "파이프"
+  },
+  "category": "component",
+  "material": "iron",
+  "stackSize": 50,
+  "weight": 2,
+  "volume": 1,
+  "value": 18,
+  "color": "#787c80",
+  "icon": "⏸"
+ },
+ {
+  "id": "wire",
+  "name": {
+   "en": "Copper Wire",
+   "ko": "구리선"
+  },
+  "category": "component",
+  "material": "copper",
+  "stackSize": 100,
+  "weight": 0.2,
+  "volume": 0.1,
+  "value": 8,
+  "color": "#d4884f",
+  "icon": "〰"
+ },
+ {
+  "id": "circuit",
+  "name": {
+   "en": "Circuit Board",
+   "ko": "회로 기판"
+  },
+  "category": "component",
+  "material": "silicon",
+  "stackSize": 50,
+  "weight": 0.2,
+  "volume": 0.1,
+  "value": 60,
+  "color": "#2f8f4f",
+  "icon": "🟩"
+ },
+ {
+  "id": "motor",
+  "name": {
+   "en": "Electric Motor",
+   "ko": "전기 모터"
+  },
+  "category": "component",
+  "material": "copper",
+  "stackSize": 20,
+  "weight": 4,
+  "volume": 1,
+  "value": 90,
+  "color": "#5577aa",
+  "icon": "🌀"
+ },
+ {
+  "id": "steel_frame",
+  "name": {
+   "en": "Steel Frame",
+   "ko": "강철 골조"
+  },
+  "category": "component",
+  "material": "steel",
+  "stackSize": 20,
+  "weight": 10,
+  "volume": 4,
+  "value": 120,
+  "color": "#8f99a3",
+  "icon": "🏗",
+  "place": {
+   "tile": "steel_block"
+  }
+ },
+ {
+  "id": "battery_cell",
+  "name": {
+   "en": "Battery Cell",
+   "ko": "배터리 셀"
+  },
+  "category": "component",
+  "material": "copper",
+  "stackSize": 50,
+  "weight": 1,
+  "volume": 0.3,
+  "value": 45,
+  "color": "#4a8f6a",
+  "icon": "🔋"
+ },
+ {
+  "id": "solar_cell",
+  "name": {
+   "en": "Solar Cell",
+   "ko": "태양 전지"
+  },
+  "category": "component",
+  "material": "silicon",
+  "stackSize": 50,
+  "weight": 0.5,
+  "volume": 0.5,
+  "value": 80,
+  "color": "#2a3f8a",
+  "icon": "🔷"
+ },
+ {
+  "id": "processor",
+  "name": {
+   "en": "Processor",
+   "ko": "프로세서"
+  },
+  "category": "component",
+  "material": "silicon",
+  "stackSize": 50,
+  "weight": 0.1,
+  "volume": 0.05,
+  "value": 220,
+  "color": "#1d5f3a",
+  "icon": "🖥"
+ },
+ {
+  "id": "hull_plate",
+  "name": {
+   "en": "Hull Plate",
+   "ko": "선체 판"
+  },
+  "category": "component",
+  "material": "titanium",
+  "stackSize": 20,
+  "weight": 12,
+  "volume": 4,
+  "value": 260,
+  "color": "#a7b2c0",
+  "icon": "🛡"
+ },
+ {
+  "id": "thruster_core",
+  "name": {
+   "en": "Thruster Core",
+   "ko": "추진기 코어"
+  },
+  "category": "component",
+  "material": "steel",
+  "stackSize": 10,
+  "weight": 25,
+  "volume": 6,
+  "value": 900,
+  "color": "#ff8844",
+  "icon": "🚀"
+ },
+ {
+  "id": "life_support_unit",
+  "name": {
+   "en": "Life Support Unit",
+   "ko": "생명 유지 장치"
+  },
+  "category": "component",
+  "material": "plastic",
+  "stackSize": 10,
+  "weight": 15,
+  "volume": 8,
+  "value": 700,
+  "color": "#66ccaa",
+  "icon": "🫁"
+ },
+ {
+  "id": "exotic_matrix",
+  "name": {
+   "en": "Exotic Matter Matrix",
+   "ko": "특이 물질 매트릭스"
+  },
+  "category": "component",
+  "material": "exotic_crystal",
+  "stackSize": 10,
+  "weight": 2,
+  "volume": 1,
+  "value": 2500,
+  "color": "#c08cff",
+  "icon": "✴",
+  "tags": [
+   "exotic"
+  ]
+ },
+ {
+  "id": "data_sample",
+  "name": {
+   "en": "Research Data",
+   "ko": "연구 데이터"
+  },
+  "category": "data",
+  "stackSize": 200,
+  "weight": 0,
+  "volume": 0,
+  "value": 5,
+  "color": "#66ddff",
+  "icon": "📊"
+ },
+ {
+  "id": "raw_meat",
+  "name": {
+   "en": "Raw Meat",
+   "ko": "생고기"
+  },
+  "category": "consumable",
+  "material": "food",
+  "stackSize": 50,
+  "weight": 0.5,
+  "volume": 0.5,
+  "value": 3,
+  "color": "#c0504d",
+  "icon": "🥩",
+  "perishable": {
+   "days": 3
+  },
+  "consumable": {
+   "effects": [
+    {
+     "type": "vital",
+     "vital": "hunger",
+     "amount": 12
+    },
+    {
+     "type": "effect",
+     "id": "poisoned",
+     "duration": 8
+    }
+   ]
+  }
+ },
+ {
+  "id": "cooked_meat",
+  "name": {
+   "en": "Cooked Meat",
+   "ko": "구운 고기"
+  },
+  "category": "consumable",
+  "material": "food",
+  "stackSize": 50,
+  "weight": 0.4,
+  "volume": 0.5,
+  "value": 6,
+  "color": "#8b4513",
+  "icon": "🍖",
+  "perishable": {
+   "days": 5
+  },
+  "consumable": {
+   "effects": [
+    {
+     "type": "vital",
+     "vital": "hunger",
+     "amount": 35
+    },
+    {
+     "type": "effect",
+     "id": "well_fed"
+    }
+   ]
+  }
+ },
+ {
+  "id": "raw_fish",
+  "name": {
+   "en": "Raw Fish",
+   "ko": "생선"
+  },
+  "category": "consumable",
+  "material": "food",
+  "stackSize": 50,
+  "weight": 0.4,
+  "volume": 0.5,
+  "value": 3,
+  "color": "#9ab8c9",
+  "icon": "🐟",
+  "perishable": {
+   "days": 2
+  },
+  "consumable": {
+   "effects": [
+    {
+     "type": "vital",
+     "vital": "hunger",
+     "amount": 10
+    }
+   ]
+  }
+ },
+ {
+  "id": "cooked_fish",
+  "name": {
+   "en": "Grilled Fish",
+   "ko": "구운 생선"
+  },
+  "category": "consumable",
+  "material": "food",
+  "stackSize": 50,
+  "weight": 0.3,
+  "volume": 0.5,
+  "value": 6,
+  "color": "#c28a52",
+  "icon": "🍣",
+  "perishable": {
+   "days": 4
+  },
+  "consumable": {
+   "effects": [
+    {
+     "type": "vital",
+     "vital": "hunger",
+     "amount": 28
+    },
+    {
+     "type": "vital",
+     "vital": "thirst",
+     "amount": 4
+    },
+    {
+     "type": "effect",
+     "id": "well_fed"
+    }
+   ]
+  }
+ },
+ {
+  "id": "berries",
+  "name": {
+   "en": "Berries",
+   "ko": "산딸기"
+  },
+  "category": "consumable",
+  "material": "food",
+  "stackSize": 50,
+  "weight": 0.1,
+  "volume": 0.2,
+  "value": 1,
+  "color": "#b03060",
+  "icon": "🫐",
+  "perishable": {
+   "days": 4
+  },
+  "consumable": {
+   "effects": [
+    {
+     "type": "vital",
+     "vital": "hunger",
+     "amount": 6
+    },
+    {
+     "type": "vital",
+     "vital": "thirst",
+     "amount": 4
+    }
+   ]
+  }
+ },
+ {
+  "id": "grain",
+  "name": {
+   "en": "Grain",
+   "ko": "곡물"
+  },
+  "category": "material",
+  "material": "food",
+  "stackSize": 100,
+  "weight": 0.2,
+  "volume": 0.3,
+  "value": 1,
+  "color": "#d8b45a",
+  "icon": "🌾"
+ },
+ {
+  "id": "potato",
+  "name": {
+   "en": "Potato",
+   "ko": "감자"
+  },
+  "category": "consumable",
+  "material": "food",
+  "stackSize": 50,
+  "weight": 0.3,
+  "volume": 0.3,
+  "value": 1.2,
+  "color": "#c2a060",
+  "icon": "🥔",
+  "perishable": {
+   "days": 20
+  },
+  "consumable": {
+   "effects": [
+    {
+     "type": "vital",
+     "vital": "hunger",
+     "amount": 8
+    }
+   ]
+  }
+ },
+ {
+  "id": "bread",
+  "name": {
+   "en": "Bread",
+   "ko": "빵"
+  },
+  "category": "consumable",
+  "material": "food",
+  "stackSize": 50,
+  "weight": 0.3,
+  "volume": 0.5,
+  "value": 5,
+  "color": "#d29b52",
+  "icon": "🍞",
+  "perishable": {
+   "days": 7
+  },
+  "consumable": {
+   "effects": [
+    {
+     "type": "vital",
+     "vital": "hunger",
+     "amount": 30
+    },
+    {
+     "type": "effect",
+     "id": "well_fed"
+    }
+   ]
+  }
+ },
+ {
+  "id": "stew",
+  "name": {
+   "en": "Hearty Stew",
+   "ko": "든든한 스튜"
+  },
+  "category": "consumable",
+  "material": "food",
+  "stackSize": 50,
+  "weight": 0.8,
+  "volume": 1,
+  "value": 14,
+  "color": "#9a5b2f",
+  "icon": "🍲",
+  "perishable": {
+   "days": 3
+  },
+  "consumable": {
+   "effects": [
+    {
+     "type": "vital",
+     "vital": "hunger",
+     "amount": 50
+    },
+    {
+     "type": "vital",
+     "vital": "thirst",
+     "amount": 15
+    },
+    {
+     "type": "vital",
+     "vital": "bodyTemp",
+     "amount": 1
+    },
+    {
+     "type": "effect",
+     "id": "well_fed"
+    }
+   ]
+  }
+ },
+ {
+  "id": "herb",
+  "name": {
+   "en": "Medicinal Herb",
+   "ko": "약초"
+  },
+  "category": "material",
+  "material": "fiber",
+  "stackSize": 50,
+  "weight": 0.05,
+  "volume": 0.1,
+  "value": 3,
+  "color": "#5aa86a",
+  "icon": "🌿",
+  "place": {
+   "tile": "herb_crop"
+  }
+ },
+ {
+  "id": "mushroom",
+  "name": {
+   "en": "Mushroom",
+   "ko": "버섯"
+  },
+  "category": "consumable",
+  "material": "food",
+  "stackSize": 50,
+  "weight": 0.1,
+  "volume": 0.2,
+  "value": 2,
+  "color": "#c9a27a",
+  "icon": "🍄",
+  "perishable": {
+   "days": 5
+  },
+  "consumable": {
+   "effects": [
+    {
+     "type": "vital",
+     "vital": "hunger",
+     "amount": 5
+    }
+   ]
+  }
+ },
+ {
+  "id": "water_flask",
+  "name": {
+   "en": "Water Flask",
+   "ko": "물병"
+  },
+  "category": "consumable",
+  "material": "water",
+  "stackSize": 50,
+  "weight": 1,
+  "volume": 1,
+  "value": 1,
+  "color": "#3d7fbf",
+  "icon": "💧",
+  "consumable": {
+   "effects": [
+    {
+     "type": "vital",
+     "vital": "thirst",
+     "amount": 40
+    },
+    {
+     "type": "effect",
+     "id": "hydrated"
+    },
+    {
+     "type": "cure",
+     "ids": [
+      "dehydrated"
+     ]
+    }
+   ],
+   "returns": "empty_flask"
+  }
+ },
+ {
+  "id": "herbal_tea",
+  "name": {
+   "en": "Herbal Tea",
+   "ko": "약초차"
+  },
+  "category": "consumable",
+  "material": "water",
+  "stackSize": 50,
+  "weight": 0.6,
+  "volume": 0.6,
+  "value": 6,
+  "color": "#7a9a4a",
+  "icon": "🍵",
+  "consumable": {
+   "effects": [
+    {
+     "type": "vital",
+     "vital": "thirst",
+     "amount": 25
+    },
+    {
+     "type": "vital",
+     "vital": "bodyTemp",
+     "amount": 1.5
+    },
+    {
+     "type": "cure",
+     "ids": [
+      "poisoned",
+      "cold"
+     ]
+    }
+   ],
+   "returns": "empty_flask"
+  }
+ },
+ {
+  "id": "bandage",
+  "name": {
+   "en": "Bandage",
+   "ko": "붕대"
+  },
+  "category": "consumable",
+  "material": "cloth",
+  "stackSize": 50,
+  "weight": 0.1,
+  "volume": 0.1,
+  "value": 5,
+  "color": "#f2f2f2",
+  "icon": "🩹",
+  "consumable": {
+   "effects": [
+    {
+     "type": "vital",
+     "vital": "health",
+     "amount": 15
+    },
+    {
+     "type": "cure",
+     "ids": [
+      "bleeding"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "id": "medkit",
+  "name": {
+   "en": "Medkit",
+   "ko": "구급 상자"
+  },
+  "category": "consumable",
+  "material": "plastic",
+  "stackSize": 50,
+  "weight": 0.6,
+  "volume": 0.5,
+  "value": 40,
+  "color": "#e74c3c",
+  "icon": "⛑",
+  "consumable": {
+   "effects": [
+    {
+     "type": "vital",
+     "vital": "health",
+     "amount": 45
+    },
+    {
+     "type": "effect",
+     "id": "regeneration"
+    },
+    {
+     "type": "cure",
+     "ids": [
+      "bleeding",
+      "poisoned",
+      "sprained"
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "id": "grain_seeds",
+  "name": {
+   "en": "Grain Seeds",
+   "ko": "곡물 씨앗"
+  },
+  "category": "seed",
+  "material": "food",
+  "stackSize": 100,
+  "weight": 0.02,
+  "volume": 0.02,
+  "value": 0.5,
+  "color": "#c9a24a",
+  "icon": "🌱",
+  "place": {
+   "tile": "wheat_crop"
+  }
+ },
+ {
+  "id": "potato_seeds",
+  "name": {
+   "en": "Seed Potatoes",
+   "ko": "씨감자"
+  },
+  "category": "seed",
+  "material": "food",
+  "stackSize": 100,
+  "weight": 0.1,
+  "volume": 0.1,
+  "value": 0.8,
+  "color": "#a88a50",
+  "icon": "🌱",
+  "place": {
+   "tile": "potato_crop"
+  }
+ },
+ {
+  "id": "sapling",
+  "name": {
+   "en": "Tree Sapling",
+   "ko": "묘목"
+  },
+  "category": "seed",
+  "material": "wood",
+  "stackSize": 50,
+  "weight": 0.5,
+  "volume": 1,
+  "value": 2,
+  "color": "#4a8a3a",
+  "icon": "🌳",
+  "place": {
+   "tile": "sapling_tile"
+  }
+ },
+ {
+  "id": "arrow",
+  "name": {
+   "en": "Arrow",
+   "ko": "화살"
+  },
+  "category": "ammo",
+  "material": "wood",
+  "stackSize": 999,
+  "weight": 0.05,
+  "volume": 0.1,
+  "value": 0.8,
+  "color": "#b0905a",
+  "icon": "➶"
+ },
+ {
+  "id": "bolt",
+  "name": {
+   "en": "Crossbow Bolt",
+   "ko": "석궁 볼트"
+  },
+  "category": "ammo",
+  "material": "iron",
+  "stackSize": 999,
+  "weight": 0.08,
+  "volume": 0.1,
+  "value": 1.5,
+  "color": "#7d7f84",
+  "icon": "➹"
+ },
+ {
+  "id": "energy_cell",
+  "name": {
+   "en": "Energy Cell",
+   "ko": "에너지 셀"
+  },
+  "category": "ammo",
+  "material": "copper",
+  "stackSize": 999,
+  "weight": 0.2,
+  "volume": 0.1,
+  "value": 12,
+  "color": "#f6e05e",
+  "icon": "⚡"
+ },
+ {
+  "id": "stone_axe",
+  "name": {
+   "en": "Stone Axe",
+   "ko": "돌도끼"
+  },
+  "category": "tool",
+  "material": "stone",
+  "stackSize": 1,
+  "weight": 2,
+  "volume": 2,
+  "value": 8,
+  "color": "#8a8a86",
+  "icon": "🪓",
+  "durability": 120,
+  "tool": {
+   "type": "axe",
+   "tier": 1,
+   "power": 1,
+   "speed": 1
+  },
+  "equip": {
+   "slot": "mainhand"
+  },
+  "weapon": {
+   "kind": "melee",
+   "damage": {
+    "physical": 7
+   },
+   "range": 2,
+   "cooldown": 0.9,
+   "staminaCost": 8
+  }
+ },
+ {
+  "id": "stone_pickaxe",
+  "name": {
+   "en": "Stone Pickaxe",
+   "ko": "돌 곡괭이"
+  },
+  "category": "tool",
+  "material": "stone",
+  "stackSize": 1,
+  "weight": 2.5,
+  "volume": 2,
+  "value": 8,
+  "color": "#8a8a86",
+  "icon": "⛏",
+  "durability": 120,
+  "tool": {
+   "type": "pickaxe",
+   "tier": 1,
+   "power": 1,
+   "speed": 1
+  },
+  "equip": {
+   "slot": "mainhand"
+  },
+  "weapon": {
+   "kind": "melee",
+   "damage": {
+    "physical": 6
+   },
+   "range": 2,
+   "cooldown": 1,
+   "staminaCost": 8
+  }
+ },
+ {
+  "id": "flint_knife",
+  "name": {
+   "en": "Flint Knife",
+   "ko": "부싯돌 칼"
+  },
+  "category": "tool",
+  "material": "flint",
+  "stackSize": 1,
+  "weight": 0.4,
+  "volume": 0.5,
+  "value": 6,
+  "color": "#4a4a52",
+  "icon": "🔪",
+  "durability": 100,
+  "tool": {
+   "type": "knife",
+   "tier": 1,
+   "power": 1,
+   "speed": 1.3
+  },
+  "equip": {
+   "slot": "mainhand"
+  },
+  "weapon": {
+   "kind": "melee",
+   "damage": {
+    "physical": 5
+   },
+   "range": 1.6,
+   "cooldown": 0.5,
+   "staminaCost": 4,
+   "onHit": [
+    {
+     "effect": "bleeding",
+     "chance": 0.25
+    }
+   ]
+  }
+ },
+ {
+  "id": "bronze_axe",
+  "name": {
+   "en": "Bronze Axe",
+   "ko": "청동 도끼"
+  },
+  "category": "tool",
+  "material": "bronze",
+  "stackSize": 1,
+  "weight": 2.2,
+  "volume": 2,
+  "value": 60,
+  "color": "#b0803c",
+  "icon": "🪓",
+  "durability": 300,
+  "tool": {
+   "type": "axe",
+   "tier": 2,
+   "power": 1.6,
+   "speed": 1.25
+  },
+  "equip": {
+   "slot": "mainhand"
+  },
+  "weapon": {
+   "kind": "melee",
+   "damage": {
+    "physical": 11
+   },
+   "range": 2,
+   "cooldown": 0.9,
+   "staminaCost": 8
+  }
+ },
+ {
+  "id": "bronze_pickaxe",
+  "name": {
+   "en": "Bronze Pickaxe",
+   "ko": "청동 곡괭이"
+  },
+  "category": "tool",
+  "material": "bronze",
+  "stackSize": 1,
+  "weight": 2.6,
+  "volume": 2,
+  "value": 60,
+  "color": "#b0803c",
+  "icon": "⛏",
+  "durability": 300,
+  "tool": {
+   "type": "pickaxe",
+   "tier": 2,
+   "power": 1.6,
+   "speed": 1.25
+  },
+  "equip": {
+   "slot": "mainhand"
+  },
+  "weapon": {
+   "kind": "melee",
+   "damage": {
+    "physical": 9
+   },
+   "range": 2,
+   "cooldown": 1,
+   "staminaCost": 8
+  }
+ },
+ {
+  "id": "iron_axe",
+  "name": {
+   "en": "Iron Axe",
+   "ko": "철 도끼"
+  },
+  "category": "tool",
+  "material": "iron",
+  "stackSize": 1,
+  "weight": 2.4,
+  "volume": 2,
+  "value": 45,
+  "color": "#7d7f84",
+  "icon": "🪓",
+  "durability": 450,
+  "tool": {
+   "type": "axe",
+   "tier": 3,
+   "power": 2.2,
+   "speed": 1.4
+  },
+  "equip": {
+   "slot": "mainhand"
+  },
+  "weapon": {
+   "kind": "melee",
+   "damage": {
+    "physical": 14
+   },
+   "range": 2,
+   "cooldown": 0.9,
+   "staminaCost": 8
+  }
+ },
+ {
+  "id": "iron_pickaxe",
+  "name": {
+   "en": "Iron Pickaxe",
+   "ko": "철 곡괭이"
+  },
+  "category": "tool",
+  "material": "iron",
+  "stackSize": 1,
+  "weight": 2.8,
+  "volume": 2,
+  "value": 45,
+  "color": "#7d7f84",
+  "icon": "⛏",
+  "durability": 450,
+  "tool": {
+   "type": "pickaxe",
+   "tier": 3,
+   "power": 2.2,
+   "speed": 1.4
+  },
+  "equip": {
+   "slot": "mainhand"
+  },
+  "weapon": {
+   "kind": "melee",
+   "damage": {
+    "physical": 12
+   },
+   "range": 2,
+   "cooldown": 1,
+   "staminaCost": 8
+  }
+ },
+ {
+  "id": "steel_pickaxe",
+  "name": {
+   "en": "Steel Pickaxe",
+   "ko": "강철 곡괭이"
+  },
+  "category": "tool",
+  "material": "steel",
+  "stackSize": 1,
+  "weight": 2.6,
+  "volume": 2,
+  "value": 140,
+  "color": "#9aa3ad",
+  "icon": "⛏",
+  "durability": 900,
+  "tool": {
+   "type": "pickaxe",
+   "tier": 4,
+   "power": 3,
+   "speed": 1.7
+  },
+  "equip": {
+   "slot": "mainhand"
+  },
+  "weapon": {
+   "kind": "melee",
+   "damage": {
+    "physical": 15
+   },
+   "range": 2,
+   "cooldown": 1,
+   "staminaCost": 8
+  }
+ },
+ {
+  "id": "steel_axe",
+  "name": {
+   "en": "Steel Axe",
+   "ko": "강철 도끼"
+  },
+  "category": "tool",
+  "material": "steel",
+  "stackSize": 1,
+  "weight": 2.3,
+  "volume": 2,
+  "value": 140,
+  "color": "#9aa3ad",
+  "icon": "🪓",
+  "durability": 900,
+  "tool": {
+   "type": "axe",
+   "tier": 4,
+   "power": 3,
+   "speed": 1.7
+  },
+  "equip": {
+   "slot": "mainhand"
+  },
+  "weapon": {
+   "kind": "melee",
+   "damage": {
+    "physical": 18
+   },
+   "range": 2,
+   "cooldown": 0.9,
+   "staminaCost": 8
+  }
+ },
+ {
+  "id": "hammer",
+  "name": {
+   "en": "Builder's Hammer",
+   "ko": "건축 망치"
+  },
+  "category": "tool",
+  "material": "iron",
+  "stackSize": 1,
+  "weight": 1.5,
+  "volume": 1,
+  "value": 12,
+  "color": "#6e6e6e",
+  "icon": "🔨",
+  "durability": 400,
+  "tool": {
+   "type": "hammer",
+   "tier": 1,
+   "power": 1,
+   "speed": 1
+  },
+  "equip": {
+   "slot": "mainhand"
+  },
+  "weapon": {
+   "kind": "melee",
+   "damage": {
+    "physical": 6
+   },
+   "range": 1.8,
+   "cooldown": 0.8,
+   "staminaCost": 6,
+   "onHit": [
+    {
+     "effect": "stunned",
+     "chance": 0.1
+    }
+   ]
+  }
+ },
+ {
+  "id": "stone_hammer",
+  "name": {
+   "en": "Stone Hammer",
+   "ko": "돌망치"
+  },
+  "category": "tool",
+  "material": "stone",
+  "stackSize": 1,
+  "weight": 2,
+  "volume": 1.5,
+  "value": 6,
+  "color": "#8a8a86",
+  "icon": "🔨",
+  "durability": 150,
+  "tool": {
+   "type": "hammer",
+   "tier": 1,
+   "power": 0.8,
+   "speed": 0.8
+  },
+  "equip": {
+   "slot": "mainhand"
+  },
+  "weapon": {
+   "kind": "melee",
+   "damage": {
+    "physical": 5
+   },
+   "range": 1.8,
+   "cooldown": 0.9,
+   "staminaCost": 6
+  }
+ },
+ {
+  "id": "sickle",
+  "name": {
+   "en": "Sickle",
+   "ko": "낫"
+  },
+  "category": "tool",
+  "material": "bronze",
+  "stackSize": 1,
+  "weight": 0.8,
+  "volume": 1,
+  "value": 20,
+  "color": "#b0803c",
+  "icon": "🌙",
+  "durability": 300,
+  "tool": {
+   "type": "sickle",
+   "tier": 2,
+   "power": 1.5,
+   "speed": 1.5
+  },
+  "equip": {
+   "slot": "mainhand"
+  },
+  "weapon": {
+   "kind": "melee",
+   "damage": {
+    "physical": 7
+   },
+   "range": 1.8,
+   "cooldown": 0.6,
+   "staminaCost": 5,
+   "onHit": [
+    {
+     "effect": "bleeding",
+     "chance": 0.2
+    }
+   ]
+  }
+ },
+ {
+  "id": "shovel",
+  "name": {
+   "en": "Shovel",
+   "ko": "삽"
+  },
+  "category": "tool",
+  "material": "iron",
+  "stackSize": 1,
+  "weight": 2,
+  "volume": 2,
+  "value": 18,
+  "color": "#7d7f84",
+  "icon": "🪏",
+  "durability": 400,
+  "tool": {
+   "type": "shovel",
+   "tier": 2,
+   "power": 1.5,
+   "speed": 1.2
+  },
+  "equip": {
+   "slot": "mainhand"
+  }
+ },
+ {
+  "id": "survey_scanner",
+  "name": {
+   "en": "Survey Scanner",
+   "ko": "지질 측량기"
+  },
+  "category": "tool",
+  "material": "copper",
+  "stackSize": 1,
+  "weight": 1.2,
+  "volume": 1,
+  "value": 120,
+  "color": "#3fa3b5",
+  "icon": "📡",
+  "durability": 600,
+  "tool": {
+   "type": "scanner",
+   "tier": 2,
+   "power": 1,
+   "speed": 1
+  },
+  "equip": {
+   "slot": "offhand",
+   "modifiers": [
+    {
+     "stat": "survey_precision",
+     "op": "add",
+     "value": 0.3
+    }
+   ]
+  }
+ },
+ {
+  "id": "power_drill",
+  "name": {
+   "en": "Power Drill",
+   "ko": "전동 드릴"
+  },
+  "category": "tool",
+  "material": "steel",
+  "stackSize": 1,
+  "weight": 4,
+  "volume": 3,
+  "value": 350,
+  "color": "#e0a030",
+  "icon": "🔧",
+  "durability": 1200,
+  "tool": {
+   "type": "drill",
+   "tier": 5,
+   "power": 4,
+   "speed": 2.5
+  },
+  "equip": {
+   "slot": "mainhand"
+  },
+  "weapon": {
+   "kind": "melee",
+   "damage": {
+    "physical": 16
+   },
+   "range": 1.8,
+   "cooldown": 0.4,
+   "staminaCost": 4
+  }
+ },
+ {
+  "id": "wooden_club",
+  "name": {
+   "en": "Wooden Club",
+   "ko": "나무 몽둥이"
+  },
+  "category": "weapon",
+  "material": "wood",
+  "stackSize": 1,
+  "weight": 2,
+  "volume": 2,
+  "value": 3,
+  "color": "#8b5a2b",
+  "icon": "🏏",
+  "durability": 100,
+  "equip": {
+   "slot": "mainhand"
+  },
+  "weapon": {
+   "kind": "melee",
+   "damage": {
+    "physical": 9
+   },
+   "range": 2,
+   "cooldown": 1,
+   "staminaCost": 10,
+   "knockback": 2,
+   "onHit": [
+    {
+     "effect": "stunned",
+     "chance": 0.08
+    }
+   ]
+  }
+ },
+ {
+  "id": "stone_spear",
+  "name": {
+   "en": "Stone Spear",
+   "ko": "돌창"
+  },
+  "category": "weapon",
+  "material": "stone",
+  "stackSize": 1,
+  "weight": 2,
+  "volume": 3,
+  "value": 8,
+  "color": "#8a8a86",
+  "icon": "🔱",
+  "durability": 140,
+  "equip": {
+   "slot": "mainhand"
+  },
+  "weapon": {
+   "kind": "melee",
+   "damage": {
+    "physical": 12
+   },
+   "range": 3,
+   "cooldown": 1.1,
+   "staminaCost": 10,
+   "onHit": [
+    {
+     "effect": "bleeding",
+     "chance": 0.15
+    }
+   ]
+  }
+ },
+ {
+  "id": "bronze_sword",
+  "name": {
+   "en": "Bronze Sword",
+   "ko": "청동 검"
+  },
+  "category": "weapon",
+  "material": "bronze",
+  "stackSize": 1,
+  "weight": 2,
+  "volume": 2,
+  "value": 70,
+  "color": "#b0803c",
+  "icon": "🗡",
+  "durability": 350,
+  "equip": {
+   "slot": "mainhand"
+  },
+  "weapon": {
+   "kind": "melee",
+   "damage": {
+    "physical": 17
+   },
+   "range": 2.2,
+   "cooldown": 0.8,
+   "staminaCost": 9,
+   "onHit": [
+    {
+     "effect": "bleeding",
+     "chance": 0.2
+    }
+   ]
+  }
+ },
+ {
+  "id": "iron_sword",
+  "name": {
+   "en": "Iron Sword",
+   "ko": "철검"
+  },
+  "category": "weapon",
+  "material": "iron",
+  "stackSize": 1,
+  "weight": 2.2,
+  "volume": 2,
+  "value": 60,
+  "color": "#7d7f84",
+  "icon": "🗡",
+  "durability": 500,
+  "equip": {
+   "slot": "mainhand"
+  },
+  "weapon": {
+   "kind": "melee",
+   "damage": {
+    "physical": 22
+   },
+   "range": 2.2,
+   "cooldown": 0.8,
+   "staminaCost": 9,
+   "onHit": [
+    {
+     "effect": "bleeding",
+     "chance": 0.25
+    }
+   ]
+  }
+ },
+ {
+  "id": "steel_sword",
+  "name": {
+   "en": "Steel Sword",
+   "ko": "강철 검"
+  },
+  "category": "weapon",
+  "material": "steel",
+  "stackSize": 1,
+  "weight": 2,
+  "volume": 2,
+  "value": 160,
+  "color": "#9aa3ad",
+  "icon": "⚔",
+  "durability": 1000,
+  "equip": {
+   "slot": "mainhand"
+  },
+  "weapon": {
+   "kind": "melee",
+   "damage": {
+    "physical": 30
+   },
+   "range": 2.3,
+   "cooldown": 0.75,
+   "staminaCost": 9,
+   "onHit": [
+    {
+     "effect": "bleeding",
+     "chance": 0.3
+    }
+   ]
+  }
+ },
+ {
+  "id": "bow",
+  "name": {
+   "en": "Hunting Bow",
+   "ko": "사냥 활"
+  },
+  "category": "weapon",
+  "material": "wood",
+  "stackSize": 1,
+  "weight": 1,
+  "volume": 3,
+  "value": 15,
+  "color": "#9a6b3f",
+  "icon": "🏹",
+  "durability": 250,
+  "equip": {
+   "slot": "mainhand"
+  },
+  "weapon": {
+   "kind": "ranged",
+   "damage": {
+    "physical": 14
+   },
+   "range": 40,
+   "cooldown": 1.2,
+   "staminaCost": 6,
+   "ammo": "arrow",
+   "projectileSpeed": 40
+  }
+ },
+ {
+  "id": "crossbow",
+  "name": {
+   "en": "Crossbow",
+   "ko": "석궁"
+  },
+  "category": "weapon",
+  "material": "iron",
+  "stackSize": 1,
+  "weight": 3.5,
+  "volume": 4,
+  "value": 80,
+  "color": "#5a5048",
+  "icon": "🎯",
+  "durability": 500,
+  "equip": {
+   "slot": "mainhand"
+  },
+  "weapon": {
+   "kind": "ranged",
+   "damage": {
+    "physical": 26
+   },
+   "range": 55,
+   "cooldown": 2,
+   "staminaCost": 4,
+   "ammo": "bolt",
+   "projectileSpeed": 60
+  }
+ },
+ {
+  "id": "arc_pistol",
+  "name": {
+   "en": "Arc Pistol",
+   "ko": "아크 권총"
+  },
+  "category": "weapon",
+  "material": "copper",
+  "stackSize": 1,
+  "weight": 1.4,
+  "volume": 1,
+  "value": 400,
+  "color": "#5fb0ff",
+  "icon": "🔫",
+  "durability": 800,
+  "equip": {
+   "slot": "mainhand"
+  },
+  "weapon": {
+   "kind": "energy",
+   "damage": {
+    "electrical": 20,
+    "energy": 8
+   },
+   "range": 35,
+   "cooldown": 0.5,
+   "staminaCost": 1,
+   "ammo": "energy_cell",
+   "projectileSpeed": 120,
+   "onHit": [
+    {
+     "effect": "stunned",
+     "chance": 0.15
+    }
+   ]
+  }
+ },
+ {
+  "id": "torch_item",
+  "name": {
+   "en": "Torch",
+   "ko": "횃불"
+  },
+  "category": "tool",
+  "material": "wood",
+  "stackSize": 99,
+  "weight": 0.5,
+  "volume": 0.5,
+  "value": 1,
+  "color": "#ff9a3d",
+  "icon": "🔥",
+  "weapon": {
+   "kind": "melee",
+   "damage": {
+    "physical": 3,
+    "thermal": 4
+   },
+   "range": 1.6,
+   "cooldown": 0.9,
+   "staminaCost": 5,
+   "onHit": [
+    {
+     "effect": "burning",
+     "chance": 0.2
+    }
+   ]
+  },
+  "place": {
+   "object": "torch"
+  }
+ },
+ {
+  "id": "wooden_shield",
+  "name": {
+   "en": "Wooden Shield",
+   "ko": "나무 방패"
+  },
+  "category": "armor",
+  "material": "wood",
+  "stackSize": 1,
+  "weight": 3,
+  "volume": 4,
+  "value": 12,
+  "color": "#8b5a2b",
+  "icon": "🛡",
+  "durability": 200,
+  "equip": {
+   "slot": "offhand",
+   "armor": {
+    "physical": 4
+   },
+   "modifiers": [
+    {
+     "stat": "block_power",
+     "op": "add",
+     "value": 0.25
+    }
+   ]
+  }
+ },
+ {
+  "id": "straw_hat",
+  "name": {
+   "en": "Straw Hat",
+   "ko": "밀짚모자"
+  },
+  "category": "armor",
+  "material": "fiber",
+  "stackSize": 1,
+  "weight": 0.2,
+  "volume": 1,
+  "value": 4,
+  "color": "#e0c87a",
+  "icon": "👒",
+  "durability": 100,
+  "equip": {
+   "slot": "head",
+   "heatProtection": 6
+  }
+ },
+ {
+  "id": "fur_hood",
+  "name": {
+   "en": "Fur Hood",
+   "ko": "털 두건"
+  },
+  "category": "armor",
+  "material": "hide",
+  "stackSize": 1,
+  "weight": 0.6,
+  "volume": 1,
+  "value": 10,
+  "color": "#a08060",
+  "icon": "🧢",
+  "durability": 200,
+  "equip": {
+   "slot": "head",
+   "insulation": 5,
+   "armor": {
+    "physical": 1
+   }
+  }
+ },
+ {
+  "id": "leather_cap",
+  "name": {
+   "en": "Leather Cap",
+   "ko": "가죽 모자"
+  },
+  "category": "armor",
+  "material": "leather",
+  "stackSize": 1,
+  "weight": 0.5,
+  "volume": 1,
+  "value": 14,
+  "color": "#6b4a2b",
+  "icon": "🎩",
+  "durability": 250,
+  "equip": {
+   "slot": "head",
+   "armor": {
+    "physical": 2
+   },
+   "insulation": 2,
+   "set": "leather"
+  }
+ },
+ {
+  "id": "leather_vest",
+  "name": {
+   "en": "Leather Vest",
+   "ko": "가죽 조끼"
+  },
+  "category": "armor",
+  "material": "leather",
+  "stackSize": 1,
+  "weight": 2,
+  "volume": 3,
+  "value": 28,
+  "color": "#6b4a2b",
+  "icon": "🦺",
+  "durability": 300,
+  "equip": {
+   "slot": "body",
+   "armor": {
+    "physical": 5
+   },
+   "insulation": 4,
+   "set": "leather"
+  }
+ },
+ {
+  "id": "leather_pants",
+  "name": {
+   "en": "Leather Pants",
+   "ko": "가죽 바지"
+  },
+  "category": "armor",
+  "material": "leather",
+  "stackSize": 1,
+  "weight": 1.5,
+  "volume": 2,
+  "value": 22,
+  "color": "#6b4a2b",
+  "icon": "👖",
+  "durability": 300,
+  "equip": {
+   "slot": "legs",
+   "armor": {
+    "physical": 3
+   },
+   "insulation": 3,
+   "set": "leather"
+  }
+ },
+ {
+  "id": "leather_boots",
+  "name": {
+   "en": "Leather Boots",
+   "ko": "가죽 장화"
+  },
+  "category": "armor",
+  "material": "leather",
+  "stackSize": 1,
+  "weight": 1,
+  "volume": 2,
+  "value": 16,
+  "color": "#5a3b20",
+  "icon": "🥾",
+  "durability": 300,
+  "equip": {
+   "slot": "feet",
+   "armor": {
+    "physical": 1
+   },
+   "insulation": 2,
+   "modifiers": [
+    {
+     "stat": "move_speed",
+     "op": "mul",
+     "value": 0.05
+    }
+   ],
+   "set": "leather"
+  }
+ },
+ {
+  "id": "leather_gloves",
+  "name": {
+   "en": "Leather Gloves",
+   "ko": "가죽 장갑"
+  },
+  "category": "armor",
+  "material": "leather",
+  "stackSize": 1,
+  "weight": 0.4,
+  "volume": 0.5,
+  "value": 12,
+  "color": "#5a3b20",
+  "icon": "🧤",
+  "durability": 250,
+  "equip": {
+   "slot": "hands",
+   "armor": {
+    "physical": 1
+   },
+   "insulation": 1,
+   "modifiers": [
+    {
+     "stat": "gather_speed",
+     "op": "mul",
+     "value": 0.08
+    }
+   ],
+   "set": "leather"
+  }
+ },
+ {
+  "id": "fur_coat",
+  "name": {
+   "en": "Fur Coat",
+   "ko": "모피 코트"
+  },
+  "category": "armor",
+  "material": "hide",
+  "stackSize": 1,
+  "weight": 3,
+  "volume": 4,
+  "value": 40,
+  "color": "#9a7a5a",
+  "icon": "🧥",
+  "durability": 350,
+  "equip": {
+   "slot": "body",
+   "insulation": 14,
+   "armor": {
+    "physical": 2
+   },
+   "modifiers": [
+    {
+     "stat": "heat_resist",
+     "op": "add",
+     "value": -6
+    }
+   ]
+  }
+ },
+ {
+  "id": "iron_helmet",
+  "name": {
+   "en": "Iron Helmet",
+   "ko": "철 투구"
+  },
+  "category": "armor",
+  "material": "iron",
+  "stackSize": 1,
+  "weight": 2.5,
+  "volume": 2,
+  "value": 40,
+  "color": "#7d7f84",
+  "icon": "⛑",
+  "durability": 600,
+  "equip": {
+   "slot": "head",
+   "armor": {
+    "physical": 6,
+    "thermal": 1
+   },
+   "set": "iron"
+  }
+ },
+ {
+  "id": "iron_chestplate",
+  "name": {
+   "en": "Iron Chestplate",
+   "ko": "철 흉갑"
+  },
+  "category": "armor",
+  "material": "iron",
+  "stackSize": 1,
+  "weight": 9,
+  "volume": 6,
+  "value": 90,
+  "color": "#7d7f84",
+  "icon": "🛡",
+  "durability": 700,
+  "equip": {
+   "slot": "body",
+   "armor": {
+    "physical": 14,
+    "thermal": 2
+   },
+   "modifiers": [
+    {
+     "stat": "move_speed",
+     "op": "mul",
+     "value": -0.06
+    }
+   ],
+   "set": "iron"
+  }
+ },
+ {
+  "id": "iron_greaves",
+  "name": {
+   "en": "Iron Greaves",
+   "ko": "철 각반"
+  },
+  "category": "armor",
+  "material": "iron",
+  "stackSize": 1,
+  "weight": 5,
+  "volume": 4,
+  "value": 60,
+  "color": "#7d7f84",
+  "icon": "🦿",
+  "durability": 650,
+  "equip": {
+   "slot": "legs",
+   "armor": {
+    "physical": 8
+   },
+   "modifiers": [
+    {
+     "stat": "move_speed",
+     "op": "mul",
+     "value": -0.03
+    }
+   ],
+   "set": "iron"
+  }
+ },
+ {
+  "id": "backpack",
+  "name": {
+   "en": "Leather Backpack",
+   "ko": "가죽 배낭"
+  },
+  "category": "armor",
+  "material": "leather",
+  "stackSize": 1,
+  "weight": 1.5,
+  "volume": 3,
+  "value": 30,
+  "color": "#7a5532",
+  "icon": "🎒",
+  "durability": 500,
+  "equip": {
+   "slot": "back",
+   "modifiers": [
+    {
+     "stat": "carry_weight",
+     "op": "add",
+     "value": 25
+    }
+   ]
+  }
+ },
+ {
+  "id": "explorer_charm",
+  "name": {
+   "en": "Explorer's Compass",
+   "ko": "탐험가의 나침반"
+  },
+  "category": "armor",
+  "material": "gold",
+  "stackSize": 1,
+  "weight": 0.2,
+  "volume": 0.1,
+  "value": 120,
+  "color": "#ffcf40",
+  "icon": "🧭",
+  "equip": {
+   "slot": "accessory",
+   "modifiers": [
+    {
+     "stat": "perception_range",
+     "op": "add",
+     "value": 10
+    },
+    {
+     "stat": "move_speed",
+     "op": "mul",
+     "value": 0.04
+    }
+   ]
+  }
+ },
+ {
+  "id": "thinkers_ring",
+  "name": {
+   "en": "Thinker's Ring",
+   "ko": "사색가의 반지"
+  },
+  "category": "armor",
+  "material": "gold",
+  "stackSize": 1,
+  "weight": 0.05,
+  "volume": 0.01,
+  "value": 150,
+  "color": "#ffd86b",
+  "icon": "💍",
+  "equip": {
+   "slot": "accessory",
+   "modifiers": [
+    {
+     "stat": "intelligence",
+     "op": "add",
+     "value": 2
+    },
+    {
+     "stat": "research_speed",
+     "op": "mul",
+     "value": 0.1
+    }
+   ]
+  }
+ },
+ {
+  "id": "environment_suit",
+  "name": {
+   "en": "Environment Suit",
+   "ko": "환경 보호복"
+  },
+  "category": "armor",
+  "material": "plastic",
+  "stackSize": 1,
+  "weight": 6,
+  "volume": 8,
+  "value": 800,
+  "color": "#e0e6ea",
+  "icon": "🧑‍🚀",
+  "durability": 1500,
+  "equip": {
+   "slot": "body",
+   "insulation": 30,
+   "heatProtection": 30,
+   "armor": {
+    "physical": 4,
+    "chemical": 10,
+    "thermal": 8
+   },
+   "modifiers": [
+    {
+     "stat": "move_speed",
+     "op": "mul",
+     "value": -0.05
+    }
+   ],
+   "set": "space"
+  },
+  "tags": [
+   "breathing",
+   "radiation_shield",
+   "sealed"
+  ]
+ },
+ {
+  "id": "ancient_relic",
+  "name": {
+   "en": "Ancient Relic",
+   "ko": "고대 유물"
+  },
+  "category": "artifact",
+  "material": "exotic_crystal",
+  "stackSize": 1,
+  "weight": 1,
+  "volume": 1,
+  "value": 400,
+  "color": "#c9a0ff",
+  "icon": "🏺",
+  "tags": [
+   "artifact",
+   "research"
+  ]
+ },
+ {
+  "id": "settlement_charter",
+  "name": {
+   "en": "Settlement Charter",
+   "ko": "정착지 헌장"
+  },
+  "category": "quest",
+  "stackSize": 1,
+  "weight": 0.1,
+  "volume": 0.1,
+  "value": 0,
+  "color": "#f0e0b0",
+  "icon": "📜"
+ },
+ {
+  "id": "death_pack",
+  "name": {
+   "en": "Dropped Pack",
+   "ko": "떨어뜨린 짐 꾸러미"
+  },
+  "desc": {
+   "en": "Belongings dropped on death. Pick up to recover the contents.",
+   "ko": "사망 시 떨어뜨린 소지품입니다. 주우면 내용물을 되찾습니다."
+  },
+  "category": "container",
+  "stackSize": 1,
+  "weight": 0,
+  "volume": 0,
+  "value": 0,
+  "color": "#a07850",
+  "icon": "🎒",
+  "tags": [
+   "no_trade",
+   "no_craft"
+  ]
+ },
+ {
+  "id": "spoiled_food",
+  "name": {
+   "en": "Spoiled Food",
+   "ko": "상한 음식"
+  },
+  "desc": {
+   "en": "Rotten food. Useless to eat, but it can be composted.",
+   "ko": "썩은 음식입니다. 먹을 수 없지만 퇴비로 쓸 수 있습니다."
+  },
+  "category": "material",
+  "material": "food",
+  "stackSize": 50,
+  "weight": 0.3,
+  "volume": 0.3,
+  "value": 0.05,
+  "color": "#5d6b3a",
+  "icon": "🦠",
+  "tags": [
+   "compost"
+  ]
+ },
+ {
+  "id": "dirt",
+  "name": {
+   "en": "Dirt",
+   "ko": "흙"
+  },
+  "category": "material",
+  "material": "soil",
+  "stackSize": 999,
+  "weight": 0.04,
+  "volume": 0.5,
+  "value": 0.2,
+  "color": "#7a4d2f",
+  "place": {
+   "tile": "dirt"
+  },
+  "art": {
+   "shape": "block"
+  }
+ },
+ {
+  "id": "mud",
+  "name": {
+   "en": "Mud",
+   "ko": "진흙"
+  },
+  "category": "material",
+  "material": "soil",
+  "stackSize": 999,
+  "weight": 0.04,
+  "volume": 0.5,
+  "value": 0.2,
+  "color": "#5c4834",
+  "place": {
+   "tile": "mud"
+  },
+  "art": {
+   "shape": "block"
+  }
+ },
+ {
+  "id": "gravel",
+  "name": {
+   "en": "Gravel",
+   "ko": "자갈"
+  },
+  "category": "material",
+  "material": "stone",
+  "stackSize": 999,
+  "weight": 0.04,
+  "volume": 0.5,
+  "value": 0.2,
+  "color": "#8e8780",
+  "place": {
+   "tile": "gravel"
+  },
+  "art": {
+   "shape": "block"
+  }
+ },
+ {
+  "id": "snowball",
+  "name": {
+   "en": "Snow",
+   "ko": "눈덩이"
+  },
+  "category": "material",
+  "material": "water",
+  "stackSize": 999,
+  "weight": 0.04,
+  "volume": 0.5,
+  "value": 0.2,
+  "color": "#e4eef6",
+  "place": {
+   "tile": "snow"
+  },
+  "art": {
+   "shape": "block"
+  }
+ },
+ {
+  "id": "ice",
+  "name": {
+   "en": "Ice",
+   "ko": "얼음"
+  },
+  "category": "material",
+  "material": "water",
+  "stackSize": 999,
+  "weight": 0.04,
+  "volume": 0.5,
+  "value": 0.2,
+  "color": "#a2d2f0",
+  "place": {
+   "tile": "ice"
+  },
+  "art": {
+   "shape": "block"
+  }
+ },
+ {
+  "id": "ash",
+  "name": {
+   "en": "Ash",
+   "ko": "화산재"
+  },
+  "category": "material",
+  "material": "stone",
+  "stackSize": 999,
+  "weight": 0.04,
+  "volume": 0.5,
+  "value": 0.2,
+  "color": "#5e5650",
+  "place": {
+   "tile": "ash"
+  },
+  "art": {
+   "shape": "block"
+  }
+ },
+ {
+  "id": "granite",
+  "name": {
+   "en": "Granite",
+   "ko": "화강암"
+  },
+  "category": "material",
+  "material": "stone",
+  "stackSize": 999,
+  "weight": 0.04,
+  "volume": 0.5,
+  "value": 0.2,
+  "color": "#8a6e68",
+  "place": {
+   "tile": "granite"
+  },
+  "art": {
+   "shape": "block"
+  }
+ },
+ {
+  "id": "limestone",
+  "name": {
+   "en": "Limestone",
+   "ko": "석회암"
+  },
+  "category": "material",
+  "material": "stone",
+  "stackSize": 999,
+  "weight": 0.04,
+  "volume": 0.5,
+  "value": 0.2,
+  "color": "#b8b098",
+  "place": {
+   "tile": "limestone"
+  },
+  "art": {
+   "shape": "block"
+  }
+ },
+ {
+  "id": "sandstone",
+  "name": {
+   "en": "Sandstone",
+   "ko": "사암"
+  },
+  "category": "material",
+  "material": "stone",
+  "stackSize": 999,
+  "weight": 0.04,
+  "volume": 0.5,
+  "value": 0.2,
+  "color": "#c48e52",
+  "place": {
+   "tile": "sandstone"
+  },
+  "art": {
+   "shape": "block"
+  }
+ },
+ {
+  "id": "slate",
+  "name": {
+   "en": "Slate",
+   "ko": "점판암"
+  },
+  "category": "material",
+  "material": "stone",
+  "stackSize": 999,
+  "weight": 0.04,
+  "volume": 0.5,
+  "value": 0.2,
+  "color": "#444c5a",
+  "place": {
+   "tile": "slate"
+  },
+  "art": {
+   "shape": "block"
+  }
+ },
+ {
+  "id": "basalt",
+  "name": {
+   "en": "Basalt",
+   "ko": "현무암"
+  },
+  "category": "material",
+  "material": "stone",
+  "stackSize": 999,
+  "weight": 0.04,
+  "volume": 0.5,
+  "value": 0.2,
+  "color": "#32323a",
+  "place": {
+   "tile": "basalt"
+  },
+  "art": {
+   "shape": "block"
+  }
+ },
+ {
+  "id": "obsidian",
+  "name": {
+   "en": "Obsidian",
+   "ko": "흑요석"
+  },
+  "category": "material",
+  "material": "stone",
+  "stackSize": 999,
+  "weight": 0.04,
+  "volume": 0.5,
+  "value": 3,
+  "color": "#2a1e3e",
+  "place": {
+   "tile": "obsidian"
+  },
+  "art": {
+   "shape": "block"
+  }
+ },
+ {
+  "id": "stone_brick",
+  "name": {
+   "en": "Stone Brick",
+   "ko": "석재 벽돌"
+  },
+  "category": "material",
+  "material": "stone",
+  "stackSize": 999,
+  "weight": 0.04,
+  "volume": 0.5,
+  "value": 1,
+  "color": "#70707a",
+  "place": {
+   "tile": "stone_brick"
+  },
+  "art": {
+   "shape": "block"
+  }
+ },
+ {
+  "id": "wood_platform",
+  "name": {
+   "en": "Wood Platform",
+   "ko": "나무 발판"
+  },
+  "desc": {
+   "en": "One-way platform: drop through with S.",
+   "ko": "아래(S)로 통과할 수 있는 발판입니다."
+  },
+  "category": "placeable",
+  "material": "wood",
+  "stackSize": 999,
+  "weight": 0.03,
+  "volume": 0.3,
+  "value": 0.3,
+  "color": "#8e643a",
+  "place": {
+   "tile": "wood_platform"
+  },
+  "art": {
+   "shape": "platform"
+  }
+ },
+ {
+  "id": "ladder",
+  "name": {
+   "en": "Ladder",
+   "ko": "사다리"
+  },
+  "category": "placeable",
+  "material": "wood",
+  "stackSize": 999,
+  "weight": 0.05,
+  "volume": 0.5,
+  "value": 0.5,
+  "color": "#8e643a",
+  "place": {
+   "tile": "ladder"
+  },
+  "art": {
+   "shape": "ladder"
+  }
+ },
+ {
+  "id": "plank_wall",
+  "name": {
+   "en": "Plank Wall",
+   "ko": "판자벽"
+  },
+  "category": "placeable",
+  "material": "wood",
+  "stackSize": 999,
+  "weight": 0.02,
+  "volume": 0.2,
+  "value": 0.2,
+  "color": "#52341e",
+  "place": {
+   "wall": "plank_wall"
+  },
+  "art": {
+   "shape": "wall"
+  }
+ },
+ {
+  "id": "stone_brick_wall",
+  "name": {
+   "en": "Stone Brick Wall",
+   "ko": "석재 벽돌벽"
+  },
+  "category": "placeable",
+  "material": "stone",
+  "stackSize": 999,
+  "weight": 0.02,
+  "volume": 0.2,
+  "value": 0.2,
+  "color": "#3a3a44",
+  "place": {
+   "wall": "stone_brick_wall"
+  },
+  "art": {
+   "shape": "wall"
+  }
+ },
+ {
+  "id": "brick_wall",
+  "name": {
+   "en": "Brick Wall",
+   "ko": "벽돌벽"
+  },
+  "category": "placeable",
+  "material": "brick",
+  "stackSize": 999,
+  "weight": 0.02,
+  "volume": 0.2,
+  "value": 0.2,
+  "color": "#5a281a",
+  "place": {
+   "wall": "brick_wall"
+  },
+  "art": {
+   "shape": "wall"
+  }
+ },
+ {
+  "id": "glass_wall",
+  "name": {
+   "en": "Window Pane",
+   "ko": "창문"
+  },
+  "category": "placeable",
+  "material": "glass",
+  "stackSize": 999,
+  "weight": 0.02,
+  "volume": 0.2,
+  "value": 0.2,
+  "color": "#8ac0d0",
+  "place": {
+   "wall": "glass_wall"
+  },
+  "art": {
+   "shape": "wall"
+  }
+ },
+ {
+  "id": "concrete_wall",
+  "name": {
+   "en": "Concrete Wall",
+   "ko": "콘크리트벽"
+  },
+  "category": "placeable",
+  "material": "concrete",
+  "stackSize": 999,
+  "weight": 0.02,
+  "volume": 0.2,
+  "value": 0.2,
+  "color": "#52524c",
+  "place": {
+   "wall": "concrete_wall"
+  },
+  "art": {
+   "shape": "wall"
+  }
+ },
+ {
+  "id": "steel_wall",
+  "name": {
+   "en": "Steel Wall",
+   "ko": "강철벽"
+  },
+  "category": "placeable",
+  "material": "steel",
+  "stackSize": 999,
+  "weight": 0.02,
+  "volume": 0.2,
+  "value": 0.2,
+  "color": "#3c444e",
+  "place": {
+   "wall": "steel_wall"
+  },
+  "art": {
+   "shape": "wall"
+  }
+ },
+ {
+  "id": "workbench",
+  "name": {
+   "en": "Workbench",
+   "ko": "작업대"
+  },
+  "category": "placeable",
+  "material": "wood",
+  "stackSize": 99,
+  "weight": 2,
+  "volume": 4,
+  "value": 4,
+  "color": "#8a6038",
+  "place": {
+   "object": "workbench"
+  },
+  "art": {
+   "shape": "workbench"
+  }
+ },
+ {
+  "id": "campfire",
+  "name": {
+   "en": "Campfire",
+   "ko": "모닥불"
+  },
+  "category": "placeable",
+  "material": "wood",
+  "stackSize": 99,
+  "weight": 2,
+  "volume": 4,
+  "value": 2,
+  "color": "#ff7a2a",
+  "place": {
+   "object": "campfire"
+  },
+  "art": {
+   "shape": "campfire"
+  }
+ },
+ {
+  "id": "furnace",
+  "name": {
+   "en": "Furnace",
+   "ko": "화로"
+  },
+  "category": "placeable",
+  "material": "stone",
+  "stackSize": 99,
+  "weight": 2,
+  "volume": 4,
+  "value": 10,
+  "color": "#6e6e78",
+  "place": {
+   "object": "furnace"
+  },
+  "art": {
+   "shape": "furnace"
+  }
+ },
+ {
+  "id": "anvil",
+  "name": {
+   "en": "Anvil",
+   "ko": "모루"
+  },
+  "category": "placeable",
+  "material": "iron",
+  "stackSize": 99,
+  "weight": 2,
+  "volume": 4,
+  "value": 25,
+  "color": "#5a606a",
+  "place": {
+   "object": "anvil"
+  },
+  "art": {
+   "shape": "anvil"
+  }
+ },
+ {
+  "id": "loom",
+  "name": {
+   "en": "Loom",
+   "ko": "베틀"
+  },
+  "category": "placeable",
+  "material": "wood",
+  "stackSize": 99,
+  "weight": 2,
+  "volume": 4,
+  "value": 8,
+  "color": "#c8a866",
+  "place": {
+   "object": "loom"
+  },
+  "art": {
+   "shape": "object"
+  }
+ },
+ {
+  "id": "tanning_rack",
+  "name": {
+   "en": "Tanning Rack",
+   "ko": "무두질 틀"
+  },
+  "category": "placeable",
+  "material": "wood",
+  "stackSize": 99,
+  "weight": 2,
+  "volume": 4,
+  "value": 6,
+  "color": "#8a5a3a",
+  "place": {
+   "object": "tanning_rack"
+  },
+  "art": {
+   "shape": "object"
+  }
+ },
+ {
+  "id": "cooking_pot",
+  "name": {
+   "en": "Cooking Pot",
+   "ko": "요리 솥"
+  },
+  "category": "placeable",
+  "material": "stone",
+  "stackSize": 99,
+  "weight": 2,
+  "volume": 4,
+  "value": 8,
+  "color": "#5a5a62",
+  "place": {
+   "object": "cooking_pot"
+  },
+  "art": {
+   "shape": "pot"
+  }
+ },
+ {
+  "id": "chest",
+  "name": {
+   "en": "Chest",
+   "ko": "상자"
+  },
+  "category": "placeable",
+  "material": "wood",
+  "stackSize": 99,
+  "weight": 2,
+  "volume": 4,
+  "value": 6,
+  "color": "#9a6c42",
+  "place": {
+   "object": "chest"
+  },
+  "art": {
+   "shape": "chest"
+  }
+ },
+ {
+  "id": "wood_door",
+  "name": {
+   "en": "Wooden Door",
+   "ko": "나무 문"
+  },
+  "category": "placeable",
+  "material": "wood",
+  "stackSize": 99,
+  "weight": 2,
+  "volume": 4,
+  "value": 4,
+  "color": "#8a6038",
+  "place": {
+   "object": "wood_door"
+  },
+  "art": {
+   "shape": "door"
+  }
+ },
+ {
+  "id": "bed",
+  "name": {
+   "en": "Bed",
+   "ko": "침대"
+  },
+  "category": "placeable",
+  "material": "wood",
+  "stackSize": 99,
+  "weight": 2,
+  "volume": 4,
+  "value": 12,
+  "color": "#c84a4a",
+  "place": {
+   "object": "bed"
+  },
+  "art": {
+   "shape": "bed"
+  }
+ },
+ {
+  "id": "glow_lamp",
+  "name": {
+   "en": "Glowcap Lamp",
+   "ko": "빛버섯 등"
+  },
+  "category": "placeable",
+  "material": "fiber",
+  "stackSize": 99,
+  "weight": 2,
+  "volume": 4,
+  "value": 6,
+  "color": "#3e7ef0",
+  "place": {
+   "object": "glow_lamp"
+  },
+  "art": {
+   "shape": "lamp"
+  }
+ },
+ {
+  "id": "table",
+  "name": {
+   "en": "Table",
+   "ko": "탁자"
+  },
+  "category": "placeable",
+  "material": "wood",
+  "stackSize": 99,
+  "weight": 2,
+  "volume": 4,
+  "value": 5,
+  "color": "#8a6038",
+  "place": {
+   "object": "table"
+  },
+  "art": {
+   "shape": "table"
+  }
+ },
+ {
+  "id": "chair",
+  "name": {
+   "en": "Chair",
+   "ko": "의자"
+  },
+  "category": "placeable",
+  "material": "wood",
+  "stackSize": 99,
+  "weight": 2,
+  "volume": 4,
+  "value": 3,
+  "color": "#8a6038",
+  "place": {
+   "object": "chair"
+  },
+  "art": {
+   "shape": "chair"
+  }
+ },
+ {
+  "id": "research_desk",
+  "name": {
+   "en": "Research Desk",
+   "ko": "연구 책상"
+  },
+  "category": "placeable",
+  "material": "wood",
+  "stackSize": 99,
+  "weight": 2,
+  "volume": 4,
+  "value": 20,
+  "color": "#e8dcc0",
+  "place": {
+   "object": "research_desk"
+  },
+  "art": {
+   "shape": "desk"
+  }
+ },
+ {
+  "id": "electronics_bench",
+  "name": {
+   "en": "Electronics Bench",
+   "ko": "전자 작업대"
+  },
+  "category": "placeable",
+  "material": "steel",
+  "stackSize": 99,
+  "weight": 2,
+  "volume": 4,
+  "value": 120,
+  "color": "#4ae0a0",
+  "place": {
+   "object": "electronics_bench"
+  },
+  "art": {
+   "shape": "machine"
+  }
+ },
+ {
+  "id": "chemistry_lab",
+  "name": {
+   "en": "Chemistry Lab",
+   "ko": "화학 실험대"
+  },
+  "category": "placeable",
+  "material": "glass",
+  "stackSize": 99,
+  "weight": 2,
+  "volume": 4,
+  "value": 120,
+  "color": "#7aff6a",
+  "place": {
+   "object": "chemistry_lab"
+  },
+  "art": {
+   "shape": "machine"
+  }
+ },
+ {
+  "id": "assembler",
+  "name": {
+   "en": "Assembler",
+   "ko": "조립기"
+  },
+  "category": "placeable",
+  "material": "steel",
+  "stackSize": 99,
+  "weight": 2,
+  "volume": 4,
+  "value": 200,
+  "color": "#f0a030",
+  "place": {
+   "object": "assembler"
+  },
+  "art": {
+   "shape": "machine"
+  }
+ },
+ {
+  "id": "arc_furnace",
+  "name": {
+   "en": "Arc Furnace",
+   "ko": "아크로"
+  },
+  "category": "placeable",
+  "material": "steel",
+  "stackSize": 99,
+  "weight": 2,
+  "volume": 4,
+  "value": 220,
+  "color": "#8ab4ff",
+  "place": {
+   "object": "arc_furnace"
+  },
+  "art": {
+   "shape": "machine"
+  }
+ },
+ {
+  "id": "refinery",
+  "name": {
+   "en": "Refinery",
+   "ko": "정제기"
+  },
+  "category": "placeable",
+  "material": "steel",
+  "stackSize": 99,
+  "weight": 2,
+  "volume": 4,
+  "value": 260,
+  "color": "#e0c040",
+  "place": {
+   "object": "refinery"
+  },
+  "art": {
+   "shape": "machine"
+  }
+ },
+ {
+  "id": "quantum_lab",
+  "name": {
+   "en": "Quantum Lab",
+   "ko": "양자 연구소"
+  },
+  "category": "placeable",
+  "material": "exotic_crystal",
+  "stackSize": 99,
+  "weight": 2,
+  "volume": 4,
+  "value": 900,
+  "color": "#c080ff",
+  "place": {
+   "object": "quantum_lab"
+  },
+  "art": {
+   "shape": "machine"
+  }
+ },
+ {
+  "id": "cactus_flesh",
+  "name": {
+   "en": "Cactus Flesh",
+   "ko": "선인장 과육"
+  },
+  "category": "consumable",
+  "material": "food",
+  "stackSize": 99,
+  "weight": 0.2,
+  "volume": 0.3,
+  "value": 1,
+  "color": "#5aae50",
+  "perishable": {
+   "days": 5
+  },
+  "consumable": {
+   "effects": [
+    {
+     "type": "vital",
+     "vital": "thirst",
+     "amount": 14
+    },
+    {
+     "type": "vital",
+     "vital": "hunger",
+     "amount": 2
+    }
+   ]
+  },
+  "art": {
+   "shape": "food"
+  }
+ },
+ {
+  "id": "glow_mushroom",
+  "name": {
+   "en": "Glowcap",
+   "ko": "빛버섯"
+  },
+  "desc": {
+   "en": "Faintly luminous. Edible, and useful for lamps.",
+   "ko": "은은하게 빛납니다. 먹을 수 있고 등불 재료가 됩니다."
+  },
+  "category": "consumable",
+  "material": "food",
+  "stackSize": 99,
+  "weight": 0.05,
+  "volume": 0.1,
+  "value": 2,
+  "color": "#3e7ef0",
+  "consumable": {
+   "effects": [
+    {
+     "type": "vital",
+     "vital": "hunger",
+     "amount": 5
+    },
+    {
+     "type": "vital",
+     "vital": "health",
+     "amount": 4
+    }
+   ]
+  },
+  "art": {
+   "shape": "mushroom"
+  }
+ },
+ {
+  "id": "coconut",
+  "name": {
+   "en": "Coconut",
+   "ko": "코코넛"
+  },
+  "category": "consumable",
+  "material": "food",
+  "stackSize": 99,
+  "weight": 0.4,
+  "volume": 0.5,
+  "value": 2,
+  "color": "#7a5a34",
+  "perishable": {
+   "days": 10
+  },
+  "consumable": {
+   "effects": [
+    {
+     "type": "vital",
+     "vital": "thirst",
+     "amount": 20
+    },
+    {
+     "type": "vital",
+     "vital": "hunger",
+     "amount": 8
+    }
+   ]
+  },
+  "art": {
+   "shape": "food"
+  }
+ },
+ {
+  "id": "kelp",
+  "name": {
+   "en": "Kelp",
+   "ko": "다시마"
+  },
+  "category": "consumable",
+  "material": "food",
+  "stackSize": 99,
+  "weight": 0.1,
+  "volume": 0.2,
+  "value": 1,
+  "color": "#2a6a3a",
+  "perishable": {
+   "days": 6
+  },
+  "consumable": {
+   "effects": [
+    {
+     "type": "vital",
+     "vital": "hunger",
+     "amount": 5
+    }
+   ]
+  },
+  "art": {
+   "shape": "food"
+  }
+ },
+ {
+  "id": "gel",
+  "name": {
+   "en": "Gel",
+   "ko": "젤"
+  },
+  "desc": {
+   "en": "Sticky and flammable. Makes bright torches.",
+   "ko": "끈적하고 잘 탑니다. 밝은 횃불 재료."
+  },
+  "category": "material",
+  "material": "hide",
+  "stackSize": 999,
+  "weight": 0.05,
+  "volume": 0.1,
+  "value": 1,
+  "color": "#4ab0e0",
+  "art": {
+   "shape": "gel"
+  }
+ },
+ {
+  "id": "bone",
+  "name": {
+   "en": "Bone",
+   "ko": "뼈"
+  },
+  "category": "material",
+  "material": "hide",
+  "stackSize": 999,
+  "weight": 0.1,
+  "volume": 0.2,
+  "value": 1,
+  "color": "#e8e0c8",
+  "art": {
+   "shape": "bone"
+  }
+ },
+ {
+  "id": "warden_core",
+  "name": {
+   "en": "Warden Core",
+   "ko": "파수꾼의 핵"
+  },
+  "desc": {
+   "en": "Heart of the Deep Warden. Hums with ancient energy.",
+   "ko": "심연의 파수꾼의 심장. 고대 에너지가 울립니다."
+  },
+  "category": "artifact",
+  "material": "exotic_crystal",
+  "stackSize": 10,
+  "weight": 1,
+  "volume": 1,
+  "value": 400,
+  "color": "#4af0e0",
+  "art": {
+   "shape": "gem"
+  }
+ },
+ {
+  "id": "empty_flask",
+  "name": {
+   "en": "Empty Flask",
+   "ko": "빈 물병"
+  },
+  "category": "component",
+  "material": "glass",
+  "stackSize": 99,
+  "weight": 0.2,
+  "volume": 0.5,
+  "value": 1,
+  "color": "#c4ecfc",
+  "art": {
+   "shape": "flask"
+  }
+ }
 ]
