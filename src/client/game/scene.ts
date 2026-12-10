@@ -537,6 +537,12 @@ export class WorldScene extends Phaser.Scene {
       const x = near(f.x, this.camX, W);
       if (Math.abs(x - this.camX) > 70) continue;
       if (f.kind === 'impact') fx.sparks(x, f.y, 0xffe0a0, 5);
+      else if (f.kind === 'doorHit') {
+        // Splinters (or sparks off iron) from a door being battered.
+        const art = s.content.maps.objects.get(f.b ?? '')?.art as { colors?: string[] } | undefined;
+        fx.debris(x, f.y, hex(art?.colors?.[2] ?? '#8a6038'), 4);
+        audio.play('hit', 0.5);
+      }
       else if (f.kind === 'roar') {
         fx.shake = Math.max(fx.shake, 0.6);
         audio.play('alert', 0.5);

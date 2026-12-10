@@ -62,6 +62,7 @@ export const THOUGHTS: Record<string, ThoughtDef> = {
   raid_lost: { mood: -6, days: 1 },
   fell_sick: { mood: -3, days: 1 },
   cured: { mood: 6, days: 1 },
+  goal_done: { mood: 10, days: 2 },
 };
 const MAX_MEMORIES = 14;
 
@@ -235,7 +236,7 @@ export interface MoodPart {
 export function moodParts(ctx: SimContext, n: NpcState): MoodPart[] {
   const parts: MoodPart[] = [];
   for (const t of traitsOf(ctx, n)) if (t.mood) parts.push({ key: 'mood.trait', value: t.mood, params: { trait: t.id } });
-  for (const m of n.memories) if (m.until > ctx.now) parts.push({ key: `thought.${m.id}`, value: m.mood });
+  for (const m of n.memories) if (m.until > ctx.now) parts.push({ key: `thought.${m.id}`, value: m.mood, ...(m.id === 'goal_done' && m.about ? { params: { goal: m.about } } : {}) });
   if (isSick(ctx, n)) parts.push({ key: 'mood.sick', value: -8 });
   const h = n.needs.hunger, r = n.needs.rest, so = n.needs.social;
   if (h < 10) parts.push({ key: 'mood.starving', value: -18 });

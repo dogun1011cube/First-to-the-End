@@ -12,6 +12,7 @@ import { motionOfNpc, updateNpcs } from './ai';
 import { updateMerchant } from './merchant';
 import { houseGone, recheckHousesNear, updateVillage } from './village';
 import { raidKilled, updateDirector } from './director';
+import { updateGoals } from './goals';
 import './commands';
 
 export function settlementModule(sim: Simulation): void {
@@ -25,6 +26,7 @@ export function settlementModule(sim: Simulation): void {
       updateVillage(c);
       updateMerchant(c);
       updateDirector(c);
+      updateGoals(c);
     },
   });
   // Beds become houses at once; furniture, lights and doors re-judge the houses around them.

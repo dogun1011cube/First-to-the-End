@@ -79,6 +79,7 @@ export function giftTo(ctx: SimContext, p: PlayerState, npcId: string, slot: num
     if (!new Transaction(ctx).removeSlot(inv.id, slot, 1).commit().ok) return 'bad_slot';
     recover(ctx, n, true);
     remember(ctx, n, 'cured', p.id);
+    n.stats.gifts = (n.stats.gifts ?? 0) + 1;
     n.opinion[p.id] = Math.min(100, (n.opinion[p.id] ?? 0) + 10);
     return null;
   }
@@ -91,6 +92,7 @@ export function giftTo(ctx: SimContext, p: PlayerState, npcId: string, slot: num
     if (!new Transaction(ctx).transferSlot(inv.id, slot, 1, own.id).commit().ok) return 'npc_full';
   }
   const value = def.value ?? 1;
+  n.stats.gifts = (n.stats.gifts ?? 0) + 1;
   n.opinion[p.id] = Math.min(100, (n.opinion[p.id] ?? 0) + Math.min(15, 3 + value / 5));
   remember(ctx, n, 'gift', p.id, Math.min(2, 0.5 + value / 20));
   notify(ctx, p.id, 'msg.giftThanks', { nameKo: n.name.ko, nameEn: n.name.en, item }, 'good');

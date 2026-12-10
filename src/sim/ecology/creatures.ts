@@ -18,6 +18,7 @@ import type { CreatureState, PlayerState, RegionState } from '../state';
 import { DAY, REGION_W } from '../state';
 import { ABYSS_TOP, CAVERN_TOP, LIQ_WATER, TILE_METERS, WORLD_HEIGHT, wrapDx, zoneAt, type Zone } from '../world/constants';
 import { moveBody, type Body } from '../actor/physics';
+import { closedDoorAhead, damageDoor } from '../world/doors';
 import { canStand } from '../world/spawn';
 import { sunElevation } from '../world/weather';
 import { creatureAttack } from '../combat/combat';
@@ -354,7 +355,17 @@ export function updateCreatures(ctx: SimContext, dt: number): void {
     }
     const prevX = body.x;
     const r = moveBody(w, body, dt, { canStep: sp.body.move === 'walk' });
-    if (sp.body.move === 'walk' && r.hitWall && cm.grounded && cm.jumpCd <= 0) {
+    // A closed door between a hostile and its prey: batter it down instead of trying to climb it.
+    const door = sp.hostile && r.hitWall && dir !== 0 && target && (st === 'chase' || st === 'attack') && Math.sign(wrapDx(c.x, target.x, w.width)) === dir
+      ? closedDoorAhead(ctx, body.x, body.y, sp.body.w, sp.body.h, dir) : null;
+    if (door) {
+      if (ctx.now >= (c.ai.nextAttack ?? 0)) {
+        c.ai.nextAttack = ctx.now + (sp.attackCooldown ?? 1.4);
+        const diff = { peaceful: 0, easy: 0.6, normal: 1, hard: 1.4 }[ctx.state.meta.settings.difficulty] ?? 1;
+        const dmg = Object.values(sp.damage ?? {}).reduce<number>((a, v) => a + (v ?? 0), 0) * diff * (c.boss ? 3 : 1);
+        damageDoor(ctx, door, Math.max(1, dmg), c.id);
+      }
+    } else if (sp.body.move === 'walk' && r.hitWall && cm.grounded && cm.jumpCd <= 0) {
       body.vy = -Math.sqrt(2 * G * Math.min(4.5, sp.body.h + 1.6));
       cm.jumpCd = 0.6;
     }

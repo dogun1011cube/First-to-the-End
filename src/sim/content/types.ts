@@ -246,7 +246,7 @@ export type ObjectFunction =
   | { type: 'workstation'; tags: string[]; speed?: number }
   | { type: 'storage'; slots: number; maxWeight: number; tags?: string[] }
   | { type: 'bed' }
-  | { type: 'door' }
+  | { type: 'door'; hp?: number }
   | { type: 'light'; radius: number }
   | { type: 'heat'; radius: number; amount: number; fuel?: string; burnRate?: number }
   | { type: 'research'; points: number; fields?: string[] }
@@ -505,6 +505,7 @@ export interface ContentPack {
   loot?: LootTableDef[];
   traits?: TraitDef[];
   cultures?: CultureDef[];
+  goals?: GoalDef[];
   /** Ids to remove from earlier packs (mods may disable content). */
   remove?: Partial<Record<ContentKind, string[]>>;
 }
@@ -512,10 +513,30 @@ export interface ContentPack {
 export type ContentKind = Exclude<keyof ContentPack, 'remove'>;
 
 export const CONTENT_KINDS: readonly ContentKind[] = [
-  'attributes', 'stats', 'damageTypes', 'materials', 'items', 'recipes', 'tiles', 'walls', 'objects', 'trees', 'biomes', 'skills', 'techs', 'effects', 'species', 'sets', 'backgrounds', 'loot', 'traits', 'cultures',
+  'attributes', 'stats', 'damageTypes', 'materials', 'items', 'recipes', 'tiles', 'walls', 'objects', 'trees', 'biomes', 'skills', 'techs', 'effects', 'species', 'sets', 'backgrounds', 'loot', 'traits', 'cultures', 'goals',
 ];
 
 export interface ModPack {
   manifest: ModManifest;
   content: ContentPack;
+}
+
+/**
+ * A settler's personal goal. Counter measures (meals, harvested, hauled, kills, festivals, gifts)
+ * count from when the goal was taken up; level measures (friends, comfort, skill) are read as they are.
+ */
+export type GoalMeasure = 'friends' | 'meals' | 'comfort' | 'harvested' | 'hauled' | 'kills' | 'festivals' | 'skill' | 'gifts';
+export interface GoalDef {
+  id: string;
+  name: LocalizedText;
+  desc?: LocalizedText;
+  measure: GoalMeasure;
+  target: number;
+  /** For measure 'skill': which skill (farming, hauling, combat). */
+  skill?: string;
+  /** Mood of the memory left when it is reached. */
+  mood: number;
+  /** Jobs and traits that make this goal three times likelier to be chosen. */
+  jobs?: string[];
+  traits?: string[];
 }

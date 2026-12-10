@@ -23,14 +23,14 @@ content/core/*.json      기본 게임 데이터(아이템·레시피·타일·�
 src/core/                엔진 중립 기반: rng, noise, events, scheduler, schema, serialize, semver, codec, text, math
 src/sim/                 순수 게임 규칙(DOM·Phaser 의존 없음) — 브라우저와 테스트에서 똑같이 실행
   content/               모드 로더·스키마 검증·타일 레지스트리
-  world/                 생성(generator/terrain/structures/geography, 워커용 genhost), 청크(chunks), 액체, 지형 변화, 날씨, 식물 성장, 탐험
+  world/                 생성(generator/terrain/structures/geography, 워커용 genhost), 청크(chunks), 액체, 지형 변화, 날씨, 식물 성장, 탐험, 문 내구도(doors)
   actor/                 플레이어: 물리, 사용(채굴·설치·괭이), 인벤토리, 제작, 장비, 생존, 효과, 능력치, 진행, 상호작용
   combat/                근접·원거리·투사체·피해 계산
   ecology/               생물 개체 수·스폰·AI·보스
   economy/, research/    시장(상인 노점·교역소 포함), 연구
   industry/              전력망(power.ts): 발전기·전봇대·축전지·소비 기계, 기계 제작 / 물류(logistics.ts): 벨트·투입기
   settlement/            정착지: 상태(state), 집 판정(housing), 이주민(npcs: 욕구·특성·기억·기분·열병), 행동(ai), 길 찾기(path),
-                         관계(social), 이벤트 디렉터(director), 도착·입주(village), 떠돌이 상인(merchant), 명령(commands),
+                         관계(social), 이벤트 디렉터(director), 개인 목표(goals), 도착·입주(village), 떠돌이 상인(merchant), 명령(commands),
                          시스템 등록(index)
   commands.ts            모든 플레이어 행동의 단일 입구 processCommand
   sim.ts                 Simulation: 상태 + 컨텍스트 + 스케줄러 + 시스템 등록
@@ -67,7 +67,7 @@ scripts/                 smoke.mjs(브라우저 스모크), bench.ts(시뮬레�
 | frame | 매 틱 | physics, use, creatures, npcs(이주민 이동·작업, 결정은 0.5초마다 엇갈려), projectiles, belts → drops, dynamics(1/20초), liquids |
 | fast | 0.25초 | survival, spawning, exploration, inserters |
 | medium | 1초 | calendar, weather, plants, randomTicks, research.passive, discovery, power, npc.needs |
-| slow | 10초 | spoilage, chunks.unload, settlement(집 정리·이주민 도착·상인 방문·이벤트 디렉터) |
+| slow | 10초 | spoilage, chunks.unload, settlement(집 정리·이주민 도착·상인 방문·이벤트 디렉터·개인 목표), doors.mend |
 
 느린 계층은 경과 시간 `dt`를 한 번에 받아 해석적으로 처리합니다(작물 성장·부패는 시간 기반이라 언로드 중에도 따라잡음).
 
@@ -115,7 +115,7 @@ scripts/                 smoke.mjs(브라우저 스모크), bench.ts(시뮬레�
   다음 도착 시각, 상인 방문 일정. 사람의 인벤토리는 일반 인벤토리(`state.inventories`)라 트랜잭션 규칙을 그대로 따릅니다.
 - **집 판정**은 침대에서 시작하는 범위 제한 채우기(flood fill)입니다. 침대·문·조명·가구의 놓기/치우기 이벤트마다
   24칸 안의 집을 다시 판정하고, 좋던 집이 나빠지면 이유와 함께 알립니다.
-- **결정**은 우선순위 목록입니다(위협 → 잠 → 축제 → 주먹다짐 → 식사 → 대화 → 일 → 산책). 0.5초마다 사람별로 엇갈려 실행해
+- **결정**은 우선순위 목록입니다(위협 → 습격 경보(경비 집결·대피) → 잠 → 축제 → 주먹다짐 → 식사 → 대화 → 일 → 산책). 0.5초마다 사람별로 엇갈려 실행해
   한 틱에 몰리지 않고, 진행 중인 작업(먹기·수확·배달·대화·주먹다짐·귀가)은 유효한 동안 유지합니다. 일은 `workOrder()`가 정한
   순서대로 하나씩 시도해 할 거리가 있는 첫 일을 합니다(우선순위가 없으면 일거리 하나가 1순위).
 - **관계**(`social.ts`)는 사람마다 다른 사람에 대한 호감(−100~100)입니다. 대화가 끝날 때 `npc.chat` 난수로 말다툼 여부를 정하고
@@ -124,6 +124,13 @@ scripts/                 smoke.mjs(브라우저 스모크), bench.ts(시뮬레�
   상태에 저장하므로, 저장·불러오기 중에도 사건이 이어집니다. 발생 순간에 조건(정착민 수·기분·설정)을 다시 확인하고,
   아무도 보지 않으면 다음 날로 미룹니다. 습격 생물은 보통 생물이고, 디렉터는 그들의 배회 중심(`ai.homeX`)과 경계 수치만
   마을 쪽으로 맞춥니다. 습격 처치는 `entity.died` 이벤트로 셉니다.
+  예고 때 정한 방향(`pending.side`)으로 `raidAlarm()`이 집결 지점을 돌려주고, 행동 결정이 그것을 보고 경비를 모으거나
+  나머지를 침대로 보냅니다(경보는 저장된 디렉터 상태에서 매번 계산하므로 따로 저장하지 않음).
+- **개인 목표**(`goals.ts`, slow 계층, 권한 쪽만)는 콘텐츠(`goals.json`)의 측정 종류로 진행을 읽습니다. 횟수형은 정할 때의
+  통계(`base`)를 빼고, 수준형(친구·안락함·기술)은 그대로 씁니다. 고르기는 `goal:<id>` 난수 흐름의 가중치 추첨입니다.
+- **문 부수기**(`world/doors.ts`)는 생물 AI 쪽에 있습니다. 대상을 쫓던 적대 생물이 벽에 막혔고 앞이 닫힌 문이면
+  `damageDoor`를 부르고, 내구도는 물체 `state`(`doorHp`, `doorHitAt`)에 둡니다. 0이 되면 `removeObject(..., 'broken')`로
+  지워져 집 판정이 다시 돌고, `door.broken` 이벤트가 나갑니다. 회복은 `doors.mend`(slow) 시스템이 맡습니다.
 - **이동**은 플레이어와 같은 몸 물리(`moveBody`)입니다. 목표가 바뀌면 `path.ts`의 A*로 경로를 세우고(한 틱에 최대 2번,
   실패한 탐색은 5초에 한 번만 다시) 웨이포인트를 따라 걷고·점프하고·떨어지고·사다리를 탑니다. 경로가 없으면 목표를 향해
   곧장 가다가 막히면 포기합니다. 경로·막힘 시간·연 문은 `ctx.transient` 캐시에 두고 저장하지 않습니다(불러온 뒤 다시 계산).

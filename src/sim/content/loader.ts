@@ -12,7 +12,7 @@ import {
   CONTENT_KINDS, type AttributeDef, type BiomeDef, type ContentKind, type ContentPack,
   type DamageTypeDef, type EffectDef, type ItemDef, type MaterialDef, type ModManifest, type ModPack,
   type RecipeDef, type SkillDef, type SpeciesArchetypeDef, type StatDef, type TechDef, type EquipmentSetDef, type BackgroundDef,
-  type TileDef, type WallDef, type ObjectDef, type ObjectFunction, type TreeDef, type LootTableDef, type TraitDef, type CultureDef,
+  type TileDef, type WallDef, type ObjectDef, type ObjectFunction, type TreeDef, type LootTableDef, type TraitDef, type CultureDef, type GoalDef,
 } from './types';
 import { TileRegistry } from './tiles';
 
@@ -22,7 +22,7 @@ type KindMap = {
   attributes: AttributeDef; stats: StatDef; damageTypes: DamageTypeDef; materials: MaterialDef; items: ItemDef;
   recipes: RecipeDef; tiles: TileDef; walls: WallDef; objects: ObjectDef; trees: TreeDef; biomes: BiomeDef; skills: SkillDef; techs: TechDef;
   effects: EffectDef; species: SpeciesArchetypeDef; sets: EquipmentSetDef; backgrounds: BackgroundDef; loot: LootTableDef;
-  traits: TraitDef; cultures: CultureDef;
+  traits: TraitDef; cultures: CultureDef; goals: GoalDef;
 };
 
 export interface LoadReport {
@@ -36,7 +36,7 @@ export class ContentDB {
   readonly maps: { [K in ContentKind]: Map<string, KindMap[K]> } = {
     attributes: new Map(), stats: new Map(), damageTypes: new Map(), materials: new Map(), items: new Map(), recipes: new Map(),
     tiles: new Map(), walls: new Map(), objects: new Map(), trees: new Map(), biomes: new Map(), skills: new Map(), techs: new Map(), effects: new Map(), species: new Map(),
-    sets: new Map(), backgrounds: new Map(), loot: new Map(), traits: new Map(), cultures: new Map(),
+    sets: new Map(), backgrounds: new Map(), loot: new Map(), traits: new Map(), cultures: new Map(), goals: new Map(),
   };
   /** Recipes and objects gated by each tech (derived from their `requires.techs`). */
   readonly techUnlocks = new Map<string, { recipes: string[]; objects: string[] }>();
@@ -308,6 +308,10 @@ function crossValidate(db: ContentDB): string[] {
   }
   for (const tr of db.maps.traits.values()) {
     for (const o of tr.opposes ?? []) if (!db.maps.traits.has(o)) e.push(`trait ${tr.id}: unknown opposed trait ${o}`);
+  }
+  for (const g of db.maps.goals.values()) {
+    for (const t of g.traits ?? []) if (!db.maps.traits.has(t)) e.push(`goal ${g.id}: unknown trait ${t}`);
+    if (g.measure === 'skill' && !g.skill) e.push(`goal ${g.id}: measure skill needs a skill`);
   }
   const sc = findCycle(db.list('skills'));
   if (sc) e.push(`skill prerequisite cycle: ${sc.join(' -> ')}`);

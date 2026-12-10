@@ -145,6 +145,12 @@ export const CONTENT_SCHEMAS: Record<ContentKind, Schema> = {
     skills: S.opt(S.rec(S.num({ min: -10, max: 10 }))), opposes: S.opt(S.arr(ID)),
     argue: S.opt(S.num({ min: 0, max: 10 })), charm: S.opt(S.num({ min: 0, max: 5 })),
   }),
+  goals: S.obj({
+    id: ID, name: S.text(), desc: S.text(true),
+    measure: S.str({ enum: ['friends', 'meals', 'comfort', 'harvested', 'hauled', 'kills', 'festivals', 'skill', 'gifts'] }),
+    target: S.num({ min: 1 }), skill: S.opt(S.str({ enum: ['farming', 'hauling', 'combat'] })), mood: S.num({ min: 0, max: 50 }),
+    jobs: S.opt(S.arr(S.str({ enum: ['farmer', 'hauler', 'guard', 'idle'] }))), traits: S.opt(S.arr(ID)),
+  }),
   cultures: S.obj({
     id: ID, name: S.text(),
     first: S.arr(S.obj({ ko: S.str(), en: S.str() }), { minItems: 1 }), second: S.arr(S.obj({ ko: S.str(), en: S.str() }), { minItems: 1 }),

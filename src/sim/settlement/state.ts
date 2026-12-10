@@ -28,7 +28,7 @@ export interface Memory {
 }
 
 export interface NpcTask {
-  kind: 'wander' | 'go_home' | 'sleep' | 'eat' | 'harvest' | 'pick' | 'deliver' | 'guard' | 'flee' | 'leave' | 'visit' | 'chat' | 'brawl' | 'party';
+  kind: 'wander' | 'go_home' | 'sleep' | 'eat' | 'harvest' | 'pick' | 'deliver' | 'guard' | 'flee' | 'leave' | 'visit' | 'chat' | 'brawl' | 'party' | 'shelter';
   x: number;
   y: number;
   /** Object, drop, creature or npc id the task is about. */
@@ -87,7 +87,12 @@ export interface NpcState {
   stayRoll?: number;
   immuneUntil?: number;
   hurtAt?: number;
-  stats: { harvested: number; hauled: number; kills: number; meals: number };
+  stats: { harvested: number; hauled: number; kills: number; meals: number; festivals?: number; gifts?: number };
+  /** The personal goal being pursued (content/core/goals.json id), its counter at the start, and when it was taken up. */
+  goal?: { id: string; base: number; since: number };
+  /** Goals reached (latest last) and when the next may be taken up. */
+  goalsDone?: string[];
+  nextGoalAt?: number;
 }
 
 export interface HouseState {
@@ -126,7 +131,7 @@ export interface DirectorState {
   /** Last time each kind of event happened. */
   last: Partial<Record<EventKind, number>>;
   /** Chosen and waiting for its moment (raids come at dusk, festivals in the evening). */
-  pending?: { kind: EventKind; at: number; warned?: boolean };
+  pending?: { kind: EventKind; at: number; warned?: boolean; side?: number };
   raid?: { ids: string[]; species: string; size: number; started: number; kills: number; side: number };
   festival?: { until: number; x: number; y: number; started: number; attended: Record<string, number> };
 }

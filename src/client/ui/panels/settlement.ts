@@ -21,6 +21,7 @@ import { audio } from '../../audio';
 import { DAY } from '../../../sim/state';
 import { JOBS, MAX_PRIORITY, npcName, relationOf, WORK_TYPES, workPriority, type NpcState, type SettlementState, type WorkType } from '../../../sim/settlement/state';
 import { moodLabel, moodParts } from '../../../sim/settlement/npcs';
+import { goalProgress } from '../../../sim/settlement/goals';
 import { TALK_RANGE } from '../../../sim/settlement/commands';
 import { wrapDx } from '../../../sim/world/constants';
 
@@ -133,6 +134,21 @@ export class SettlerPanel extends Panel {
     work.appendChild(h('div.section-title', null, t('settler.skills')));
     for (const k of ['farming', 'hauling', 'combat'] as const) work.appendChild(h('div.kv', null, h('span', null, t(`npcskill.${k}`)), h('span.v', null, fmt(n.skills[k], 1))));
     work.appendChild(h('div.dim', null, t('settler.stats', { h: n.stats.harvested, c: n.stats.hauled, k: n.stats.kills, m: n.stats.meals })));
+    if (!visitor) {
+      work.appendChild(h('div.section-title', null, t('settler.goal')));
+      const gp = goalProgress(ctx, n);
+      if (gp) {
+        const name = L(gp.def.name, gp.def.id);
+        const b = bar(name, '#e0b040', '★');
+        setBar(b, gp.value, gp.target, `${fmt(gp.value, 1)} / ${gp.target}`);
+        b.root.classList.remove('low'); // a goal just begun is not a warning
+        work.appendChild(h('div.goal', { 'data-tip': gp.def.desc ? L(gp.def.desc) : '' },
+          h('div.goal-name', null, name),
+          gp.def.desc ? h('div.dim.goal-desc', null, L(gp.def.desc)) : null,
+          b.root));
+      } else work.appendChild(h('div.dim', null, t('settler.noGoal')));
+      if (n.goalsDone?.length) work.appendChild(h('div.dim', null, t('settler.goalsDone', { n: n.goalsDone.length })));
+    }
     work.appendChild(h('div.section-title', null, t('settler.carrying')));
     const inv = this.session.sim.state.inventories[n.inventoryId];
     const slots = h('div.slot-row');
@@ -287,6 +303,13 @@ export class VillagePanel extends Panel {
       const left = d.raid.ids.filter((id) => ctx.state.creatures[id]).length;
       const sp = this.content.maps.species.get(d.raid.species);
       lines.push(h('div.warn-note', null, `⚔ ${t('village.raidOn', { name: sp ? L(sp.name, sp.id) : d.raid.species, n: left, m: d.raid.size })}`));
+    }
+    if (d?.raid || d?.pending?.kind === 'raid' && d.pending.warned) {
+      const people = Object.values(s.npcs).filter((n) => n.role === 'settler' && !n.leaving);
+      const guards = people.filter((n) => n.task.kind === 'guard').length;
+      const hiding = people.filter((n) => n.task.kind === 'shelter' || n.task.kind === 'go_home' || n.task.kind === 'sleep' && !!n.task.target).length;
+      const side = d.raid?.side ?? d.pending?.side ?? 1;
+      lines.push(h('div.dim', null, t('village.raidDefense', { side: t(side > 0 ? 'side.east' : 'side.west'), g: guards, s: hiding })));
     }
     if (d?.festival && d.festival.until > ctx.now) lines.push(h('div.good-note', null, `♪ ${t('village.festivalOn', { s: Math.ceil(d.festival.until - ctx.now) })}`));
     const v = Object.values(s.npcs).find((n) => n.role === 'visitor' && !n.leaving);

@@ -3,6 +3,7 @@
  * tiered scheduler, advances game time with a fixed step, and exposes the command entry point.
  * Identical code runs in the browser (single-player authority) and on the Node server.
  */
+import { mendDoors } from './world/doors';
 import { Scheduler, type SimSystem } from '../core/scheduler';
 import { createContext, ext, type SimContext } from './context';
 import type { ContentDB } from './content/loader';
@@ -129,6 +130,7 @@ export class Simulation {
     this.system({ id: 'discovery', tier: 'medium', update: (c) => updateDiscoveries(c) });
     this.system({ id: 'power', tier: 'medium', update: (c, dt) => updatePower(c, dt) });
     this.system({ id: 'spoilage', tier: 'slow', update: (c, dt) => updateSpoilage(c, dt) });
+    this.system({ id: 'doors.mend', tier: 'slow', update: (c) => { if (c.authority) mendDoors(c); } });
     this.system({ id: 'chunks.unload', tier: 'slow', update: () => this.unloadChunks() });
     ctx.events.on('day.started', () => {
       resetDailyWeather(ctx);

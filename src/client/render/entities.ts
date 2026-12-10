@@ -5,6 +5,8 @@
  * mining crack overlay and the build cursor/placement ghost. Sprites are pooled by entity id and tinted by the light map. All x
  * coordinates are unwrapped to the copy of the world nearest the camera.
  */
+import { raidAlarm as settlementAlarm } from '../../sim/settlement/director';
+import { doorMaxHp } from '../../sim/world/doors';
 import Phaser from 'phaser';
 import type { SimContext } from '../../sim/context';
 import type { PlayerState } from '../../sim/state';
@@ -66,6 +68,7 @@ export class EntityRenderer {
   private ghost: Phaser.GameObjects.Image;
   private wires: Phaser.GameObjects.Graphics;
   private warnings: Phaser.GameObjects.Graphics;
+  private doorMarks: Phaser.GameObjects.Graphics;
   private seen = new Set<string>();
   time = 0;
 
@@ -93,6 +96,8 @@ export class EntityRenderer {
     layers.objects.add(this.wires);
     this.warnings = scene.add.graphics();
     layers.overlay.add(this.warnings);
+    this.doorMarks = scene.add.graphics();
+    layers.overlay.add(this.doorMarks);
   }
 
   /** Sagging wires from poles to what they connect, and a blinking bolt over unpowered machines. */
@@ -149,6 +154,7 @@ export class EntityRenderer {
 
     // ── objects ──
     this.seen.clear();
+    this.doorMarks.clear();
     for (const o of Object.values(ctx.state.objects)) {
       const def = ctx.content.maps.objects.get(o.def);
       if (!def) continue;
@@ -181,6 +187,20 @@ export class EntityRenderer {
       s.setFrame(frame);
       s.setFlipX(st.dir === -1);
       s.setPosition(x * TS, (o.y + 1) * TS);
+      // A battered door: cracks across it and a health bar over it.
+      if (typeof o.state.doorHp === 'number') {
+        const f = Math.max(0, Math.min(1, o.state.doorHp / doorMaxHp(ctx, o)));
+        const left = x * TS, top = (o.y + 1) * TS - (def.size[1] * TS);
+        const g = this.doorMarks;
+        g.lineStyle(1, 0x1a1008, 0.85);
+        const cracks = Math.ceil((1 - f) * 4);
+        for (let i = 0; i < cracks; i++) {
+          const cy = top + 6 + i * 9;
+          g.lineBetween(left + 1, cy, left + 5, cy + 3).lineBetween(left + 5, cy + 3, left + 3, cy + 6);
+        }
+        g.fillStyle(0x000000, 0.6).fillRect(left - 3, top - 5, def.size[0] * TS + 6, 3);
+        g.fillStyle(f > 0.5 ? 0xd0c040 : 0xe05030, 1).fillRect(left - 2, top - 4, (def.size[0] * TS + 4) * f, 1);
+      }
     }
     for (const [id, s] of this.objects) if (!this.seen.has(id)) { s.destroy(); this.objects.delete(id); }
     this.drawPower(ctx, refX, inView);
@@ -407,6 +427,8 @@ export class EntityRenderer {
     else if (t.kind === 'brawl') emote = Math.floor(this.time * 3) % 2 ? '✊' : '💢';
     else if (t.kind === 'chat') emote = Math.floor(this.time * 2) % 2 ? '…' : '♪';
     else if (t.kind === 'party') emote = Math.floor(this.time * 2) % 2 ? '♪' : '♫';
+    else if (t.kind === 'shelter') emote = '⌂';
+    else if (t.kind === 'guard' && !t.target && settlementAlarm(ctx)) emote = '⚔';
     else if (t.kind === 'eat' && (t.progress ?? 0) > 0) emote = '♨';
     else if ((n.sickUntil ?? 0) > ctx.now) emote = '✚';
     else if (n.leaving && n.role === 'settler') emote = '☁';

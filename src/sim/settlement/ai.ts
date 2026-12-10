@@ -30,7 +30,7 @@ import { breakTile, placeTile, tileDropDefs } from '../world/terrain';
 import { does, settlement, workOrder, type NpcState, type NpcTask } from './state';
 import { findRoute, SPAN, type Waypoint } from './path';
 import { brawlFoe, brawlStep, chatPartner, finishChat, startBrawl } from './social';
-import { attend, festivalOn } from './director';
+import { attend, festivalOn, raidAlarm } from './director';
 import {
   eatFromSlot, feed, foodValue, isBrave, killNpc, NPC_H, NPC_W, practise, remember, removeNpc, workSpeed,
 } from './npcs';
@@ -308,6 +308,24 @@ export function decide(ctx: SimContext, n: NpcState, m: NpcMotion, loaded: boole
     return;
   }
   if (t.kind === 'flee' && (t.until ?? 0) > ctx.now) return;
+  // ── raid alarm: guards gather on the side the raiders come from, everyone else goes indoors ──
+  const alarm = n.role === 'settler' ? raidAlarm(ctx) : null;
+  if (alarm) {
+    if (does(n, 'guard')) {
+      if (t.kind === 'sleep') wake(ctx, n);
+      rally(ctx, n, m, alarm);
+      return;
+    }
+    const bed = bedSpot(ctx, n);
+    if (bed && t.kind !== 'sleep' && !routeFailed(ctx, n, m, bed.x, bed.y)) {
+      const home = Math.abs(wrapDx(n.x, bed.x, ctx.world.width)) < 0.9 && Math.abs(bed.y - n.y) < 1.5;
+      if (home) {
+        if (night) setTask(ctx, n, { kind: 'sleep', x: bed.x, y: bed.y, target: n.home });
+        else if (t.kind !== 'shelter') setTask(ctx, n, { kind: 'shelter', x: bed.x, y: bed.y, target: n.home });
+      } else if (t.kind !== 'go_home') setTask(ctx, n, { kind: 'go_home', x: bed.x, y: bed.y, target: n.home });
+      return;
+    }
+  } else if (t.kind === 'shelter') setTask(ctx, n, { kind: 'wander', x: n.x, y: n.y, until: ctx.now + 2 });
   // ── sleep ──
   if (t.kind === 'sleep') {
     if (!night && n.needs.rest > 60) wake(ctx, n);
@@ -464,6 +482,19 @@ function wander(ctx: SimContext, n: NpcState, range: number, m?: NpcMotion): voi
   const idle = rng.chance(0.4);
   const x = idle ? n.x : ctx.world.wrap(a.x + rng.range(-range, range));
   setTask(ctx, n, { kind: 'wander', x, y: n.y, until: ctx.now + rng.range(3, 8) });
+}
+
+/** Stand watch near the rally point on the raid side, a few steps either way (or near home if there is no way there). */
+function rally(ctx: SimContext, n: NpcState, m: NpcMotion, at: { x: number; y: number }): void {
+  const t = n.task;
+  if (routeFailed(ctx, n, m, at.x, at.y) || routeFailed(ctx, n, m, t.x, t.y) && Math.abs(wrapDx(t.x, at.x, ctx.world.width)) < 5) {
+    patrol(ctx, n, 12);
+    return;
+  }
+  const near = Math.abs(wrapDx(t.x, at.x, ctx.world.width)) < 5;
+  if (t.kind === 'guard' && !t.target && near && (t.until ?? 0) > ctx.now) return;
+  const rng = ctx.rng(`npcrally:${n.id}`);
+  setTask(ctx, n, { kind: 'guard', x: ctx.world.wrap(at.x + rng.range(-4, 4)), y: at.y, until: ctx.now + rng.range(4, 8) });
 }
 
 function patrol(ctx: SimContext, n: NpcState, range: number): void {
@@ -810,7 +841,7 @@ export function updateNpcs(ctx: SimContext, dt: number): void {
     const goal = nextWaypoint(ctx, n, m, budget);
     const dx = wrapDx(n.x, goal.x, w.width);
     const k = n.task.kind;
-    const stand = k === 'eat' || k === 'harvest' || k === 'deliver' || k === 'chat' || k === 'brawl' || k === 'party' ? arrived(ctx, n, k === 'chat' ? 1.6 : k === 'harvest' || k === 'brawl' || k === 'party' ? 1.2 : 0.8) : false;
+    const stand = k === 'eat' || k === 'harvest' || k === 'deliver' || k === 'chat' || k === 'brawl' || k === 'party' || k === 'shelter' ? arrived(ctx, n, k === 'chat' ? 1.6 : k === 'harvest' || k === 'brawl' || k === 'party' ? 1.2 : 0.8) : false;
     let dir = stand || Math.abs(dx) < 0.35 ? 0 : Math.sign(dx);
     if (n.task.kind === 'guard' && n.task.target) {
       const c = ctx.state.creatures[n.task.target];

@@ -5,7 +5,7 @@
  * craft a workbench and place it, open every panel, fight a creature, trade at the trader camp
  * (sell logs, buy a torch), smelt iron in a generator-powered electric furnace,
  * carry the ingots away with a filtered inserter and a belt, build a house that a settler moves
- * into (talk to them, open the village panel with a traveller and a fever on, change a work
+ * into (see their goal, talk to them, open the village panel with a traveller and a fever on, change a work
  * priority, buy from the walking merchant), save and quit to the title,
  * continue, check the world came back, and look at the night. Also checks that terrain chunks come
  * from the worldgen Web Worker. Fails on any step error or uncaught
@@ -359,8 +359,14 @@ try {
     if (!(await inside())) throw new Error('the settler did not walk in through the door');
     await page.waitForTimeout(600);
     await shot('08f-settler-home');
-    // Right-click them: the settler panel; talk.
-    const n = await page.evaluate((id) => { const n = window.__ftte.scene.session.sim.state.ext.settlement.npcs[id]; n.task.until = window.__ftte.scene.session.sim.state.meta.time + 30; return { x: n.x, y: n.y }; }, id);
+    // Right-click them: the settler panel (with their personal goal); talk.
+    const n = await page.evaluate((id) => {
+      const st = window.__ftte.scene.session.sim.state;
+      const n = st.ext.settlement.npcs[id];
+      n.task.until = st.meta.time + 30;
+      n.goal = { id: 'eat_well', base: Math.max(0, n.stats.meals - 4), since: st.meta.time };
+      return { x: n.x, y: n.y };
+    }, id);
     const pos = await tileScreen(Math.floor(n.x), Math.floor(n.y - 1.5));
     await page.mouse.click(pos.x, pos.y, { button: 'right' });
     await page.waitForSelector('.panel-settler.open', { timeout: 3000 });
@@ -368,6 +374,8 @@ try {
     await page.waitForTimeout(300);
     const talked = await page.evaluate((id) => Object.keys(window.__ftte.scene.session.sim.state.ext.settlement.npcs[id].talkedAt).length, id);
     if (!talked) throw new Error('talking did nothing');
+    const goal = await page.textContent('.panel-settler .goal');
+    if (!/든든히 먹기|Eat well/.test(goal ?? '') || !/\d+(\.\d)? \/ 12/.test(goal ?? '')) throw new Error(`settler panel goal shows "${goal}"`);
     await shot('08g-settler-panel');
     await page.keyboard.press('Escape');
     // N: the village panel lists them and their house.

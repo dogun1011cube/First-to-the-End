@@ -3094,6 +3094,29 @@
   "station": "workbench"
  },
  {
+  "id": "iron_door",
+  "category": "furniture",
+  "inputs": [
+   {
+    "item": "iron_ingot",
+    "count": 4
+   },
+   {
+    "item": "plank",
+    "count": 2
+   }
+  ],
+  "outputs": [
+   {
+    "item": "iron_door",
+    "count": 1
+   }
+  ],
+  "time": 4,
+  "xp": 6,
+  "station": "anvil"
+ },
+ {
   "id": "bed",
   "category": "furniture",
   "inputs": [

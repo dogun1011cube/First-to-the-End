@@ -149,7 +149,6 @@ export function removeObject(ctx: SimContext, o: ObjectState, cause: string, opt
   ctx.events.emit('object.removed', { objectId: o.id, def: o.def, cause, owner: o.owner, x: o.x, y: o.y });
 }
 
-/** Fill a worldgen container from its loot table the first time it is opened (or broken). */
 /** Roll a loot table: the stacks it gives (unknown items left out) and its coins. */
 export function rollLootTable(ctx: SimContext, tableId: string, rngKey: string): { picks: Array<{ item: string; count: number }>; coins: number } {
   const table = ctx.content.maps.loot.get(tableId);
@@ -172,6 +171,7 @@ export function rollLootTable(ctx: SimContext, tableId: string, rngKey: string):
   return { picks: picks.filter((pk) => ctx.content.maps.items.has(pk.item)), coins };
 }
 
+/** Fill a worldgen container from its loot table the first time it is opened (or broken). */
 export function rollLoot(ctx: SimContext, o: ObjectState): void {
   if (!o.state.loot || o.state.looted || !o.inventoryId) return;
   o.state.looted = true;

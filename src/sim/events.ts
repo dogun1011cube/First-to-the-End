@@ -32,6 +32,7 @@ export interface GameEvents {
   'object.placed': { objectId: string; def: string; owner: string; x: number; y: number };
   'object.removed': { objectId: string; def: string; cause: string; owner: string; x: number; y: number };
   'door.toggled': { objectId: string; open: boolean };
+  'door.broken': { objectId: string; def: string; x: number; y: number; by?: string };
   'container.looted': { objectId: string; playerId: string; table: string };
   'plant.grown': { x: number; y: number; plant: string; result: string };
   'liquid.reacted': { x: number; y: number; result: string };

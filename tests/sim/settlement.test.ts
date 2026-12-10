@@ -27,10 +27,12 @@ import { ARRIVAL_DELAY, moveIn } from '../../src/sim/settlement/village';
 import { currentMerchant, npcMarketId } from '../../src/sim/settlement/merchant';
 import { findRoute } from '../../src/sim/settlement/path';
 import { argueChance, finishChat, startBrawl } from '../../src/sim/settlement/social';
-import { director, eventAllowed, FESTIVAL_LENGTH, raidSize, startFestival, startRaid, startSickness, startVisitor, visitorWouldStay } from '../../src/sim/settlement/director';
+import { director, eventAllowed, FESTIVAL_LENGTH, RALLY_OUT, raidAlarm, raidSize, startFestival, startRaid, startSickness, startVisitor, visitorWouldStay } from '../../src/sim/settlement/director';
 import { villageCentre } from '../../src/sim/settlement/merchant';
 import { isSick, remember, workSpeed } from '../../src/sim/settlement/npcs';
 import { damageCreature } from '../../src/sim/combat/combat';
+import { damageDoor, doorHp, doorMaxHp, MEND_AFTER } from '../../src/sim/world/doors';
+import { chooseGoal, FIRST_GOAL_AFTER, goalProgress, measure, NEXT_GOAL_AFTER, updateGoals } from '../../src/sim/settlement/goals';
 import { FRIEND_AT, RIVAL_AT, settlement, workOrder, workPriority, type NpcState } from '../../src/sim/settlement/state';
 
 const unaccounted = (sim: Simulation) => {
@@ -369,6 +371,7 @@ describe('settlers', () => {
     expect(countItem(getInventory(sim.ctx, n.inventoryId), 'iron_ingot')).toBe(1);
     expect(n.opinion[p.id]).toBeGreaterThan(10);
     expect(n.memories.some((m) => m.id === 'gift')).toBe(true);
+    expect(n.stats.gifts).toBe(2);
     // Jobs, and range.
     expect(processCommand(sim.ctx, p.id, { type: 'npcJob', npc: n.id, job: 'guard' }).ok).toBe(true);
     expect(n.job).toBe('guard');
@@ -394,6 +397,57 @@ describe('settlers', () => {
     const x0 = n.x;
     sim.advance(3);
     expect(Math.abs(n.x - x0)).toBeLessThan(0.5);
+  });
+});
+
+describe('doors under attack', () => {
+  it('a monster hunting someone behind a closed door batters it down', () => {
+    const v = village({ settler: true });
+    const { sim, gy, x } = v;
+    const n = v.n!;
+    n.job = 'idle';
+    n.traits = [];
+    n.x = x + 8.5;
+    n.y = gy + 1;
+    expect(v.door.state.open).toBe(false);
+    v.p.location.x = x + 44;
+    const sp = sim.ctx.content.maps.species.get('wolf')!;
+    const wolf = spawnCreature(sim.ctx, sp, x + 16, gy + 1, regionIndex(sim.ctx, x + 16));
+    let hit = false;
+    for (let i = 0; i < 80 && sim.state.objects[v.door.id]; i++) {
+      sim.advance(0.5);
+      hit ||= typeof v.door.state.doorHp === 'number';
+      // Keep the hunt going (the settler stays inside; the wolf stays keen).
+      n.x = x + 8.5;
+      if (sim.state.creatures[wolf.id]) sim.state.creatures[wolf.id]!.ai.alert = 10;
+    }
+    expect(hit).toBe(true);
+    expect(sim.state.objects[v.door.id]).toBeUndefined();
+    expect(sim.ctx.transient.notices.some((x) => x.key === 'msg.doorBroken')).toBe(true);
+    // No door, no house.
+    sim.advance(0.5);
+    expect(settlement(sim.ctx).houses[v.bed.id]?.ok).toBe(false);
+  });
+
+  it('iron doors hold far longer, and damaged doors mend when left alone', () => {
+    const v = village();
+    const { sim } = v;
+    const iron = v.put('iron_door', v.x - 6);
+    expect(doorMaxHp(sim.ctx, v.door)).toBe(60);
+    expect(doorMaxHp(sim.ctx, iron)).toBe(240);
+    expect(damageDoor(sim.ctx, iron, 100)).toBe(false);
+    expect(doorHp(sim.ctx, iron)).toBe(140);
+    expect(damageDoor(sim.ctx, v.door, 100)).toBe(true);
+    expect(sim.state.objects[v.door.id]).toBeUndefined();
+    // Nothing drops from a broken door.
+    expect(Object.values(sim.state.drops).some((d) => d.stack.item === 'wood_door')).toBe(false);
+    sim.advance(MEND_AFTER - 15);
+    expect(doorHp(sim.ctx, iron)).toBe(140);
+    sim.advance(60);
+    expect(doorHp(sim.ctx, iron)).toBeGreaterThan(140);
+    sim.advance(400);
+    expect(doorHp(sim.ctx, iron)).toBe(240);
+    expect(iron.state.doorHp).toBeUndefined();
   });
 });
 
@@ -599,6 +653,42 @@ describe('events', () => {
     expect(d.next).toBeGreaterThan(ctx.now + 0.8 * DAY);
   });
 
+  it('when a raid is announced guards gather on its side and everyone else goes indoors', () => {
+    const v = town(2);
+    const { sim, x, gy } = v;
+    sim.state.meta.settings.enemies.enabled = true;
+    const [home, guard] = v.list;
+    home.job = 'farmer';
+    guard.job = 'guard';
+    // The farmer is out in the fields when the howls are heard.
+    home.x = x + 24.5;
+    home.y = gy + 1;
+    home.task = { kind: 'wander', x: home.x, y: home.y, since: sim.ctx.now, until: sim.ctx.now + 60 };
+    const d = director(sim.ctx);
+    d.next = sim.ctx.now + DAY;
+    d.pending = { kind: 'raid', at: sim.ctx.now + 80 };
+    expect(raidAlarm(sim.ctx)).toBeNull();
+    sim.advance(11);
+    const first = raidAlarm(sim.ctx)!;
+    expect(first).not.toBeNull();
+    expect(Math.abs(first.x - villageCentre(sim.ctx)!.x)).toBeCloseTo(RALLY_OUT, 0);
+    const warn = sim.ctx.transient.notices.find((n) => n.key === 'msg.raidWarning');
+    expect(warn?.params?.side).toBe(first.side > 0 ? 'east' : 'west');
+    // The test house's only door faces east: have them come from there, so the guard can get out to meet them.
+    d.pending!.side = 1;
+    const alarm = raidAlarm(sim.ctx)!;
+    sim.advance(30);
+    expect(home.task.kind).toBe('shelter');
+    expect(Math.abs(home.x - (v.bed.x + 1.5))).toBeLessThan(1.2);
+    expect(v.door.state.open).toBe(false);
+    expect(guard.task.kind).toBe('guard');
+    expect(Math.abs(guard.x - alarm.x)).toBeLessThan(7);
+    // Called off: back to normal life.
+    delete d.pending;
+    sim.advance(3);
+    expect(home.task.kind).not.toBe('shelter');
+  });
+
   it('a raid is announced, attacks at nightfall and is fought off', () => {
     const v = town(2);
     const { sim } = v;
@@ -712,6 +802,7 @@ describe('events', () => {
     expect(sim.state.history.some((h) => h.text === 'hist.festival')).toBe(true);
     for (const n of v.list) {
       expect(n.memories.some((m) => m.id === 'festival')).toBe(true);
+      expect(n.stats.festivals).toBe(1);
       for (const o of v.list) if (o.id !== n.id) expect(n.opinion[o.id] ?? 0).toBeGreaterThanOrEqual(3);
       expect(n.task.kind).not.toBe('party');
     }
@@ -760,6 +851,95 @@ describe('events', () => {
       return JSON.stringify({ s: v.sim.state.ext.settlement, c: Object.keys(v.sim.state.creatures).sort() });
     };
     expect(run()).toBe(run());
+  });
+});
+
+describe('personal goals', () => {
+  it('a settler takes up a goal once settled in, leaning toward their job and traits', () => {
+    const v = village({ settler: true });
+    const { ctx } = v.sim;
+    const n = v.n!;
+    n.traits = [];
+    n.arrivedAt = ctx.now;
+    updateGoals(ctx);
+    expect(n.goal).toBeUndefined(); // still settling in
+    n.arrivedAt = ctx.now - FIRST_GOAL_AFTER;
+    updateGoals(ctx);
+    expect(ctx.content.maps.goals.has(n.goal!.id)).toBe(true);
+    expect(n.goal!.since).toBe(ctx.now);
+    // Over many picks, a farmer hopes for farming goals far more often than a guard does.
+    const share = (job: NpcState['job']) => {
+      n.job = job;
+      let hits = 0;
+      for (let i = 0; i < 300; i++) if (['good_harvest', 'learn_farming'].includes(chooseGoal(ctx, n)!.id)) hits++;
+      return hits / 300;
+    };
+    const farmer = share('farmer'), guard = share('guard');
+    expect(farmer).toBeGreaterThan(0.35);
+    expect(guard).toBeLessThan(0.2);
+    // A goal already met is never chosen.
+    n.skills.farming = n.skills.combat = 9;
+    n.job = 'farmer';
+    for (let i = 0; i < 100; i++) expect(chooseGoal(ctx, n)!.measure).not.toBe('skill');
+  });
+
+  it('progress counts from when the goal was taken up; levels are read as they stand', () => {
+    const v = village({ settler: true });
+    const { ctx } = v.sim;
+    const n = v.n!;
+    n.stats.meals = 30;
+    n.goal = { id: 'eat_well', base: 30, since: ctx.now };
+    expect(goalProgress(ctx, n)).toMatchObject({ value: 0, target: 12 });
+    n.stats.meals = 35;
+    expect(goalProgress(ctx, n)!.value).toBe(5);
+    // Friends must be mutual; home comfort counts only while the house holds up.
+    const o = createNpc(ctx, { role: 'settler', x: v.x + 3.5, y: v.gy + 1, job: 'idle' });
+    const friends = ctx.content.maps.goals.get('make_friends')!;
+    n.opinion[o.id] = FRIEND_AT + 5;
+    expect(measure(ctx, n, friends)).toBe(0);
+    o.opinion[n.id] = FRIEND_AT + 5;
+    expect(measure(ctx, n, friends)).toBe(1);
+    const cozy = ctx.content.maps.goals.get('cozy_home')!;
+    const house = settlement(ctx).houses[n.home!]!;
+    expect(measure(ctx, n, cozy)).toBe(house.comfort);
+    house.ok = false;
+    expect(measure(ctx, n, cozy)).toBe(0);
+  });
+
+  it('reaching a goal is remembered, announced and chronicled; a new one follows later', () => {
+    const v = village({ settler: true });
+    const { ctx } = v.sim;
+    const n = v.n!;
+    n.goal = { id: 'protector', base: n.stats.kills, since: ctx.now };
+    n.stats.kills += 3;
+    const before = computeMood(ctx, n);
+    updateGoals(ctx);
+    expect(n.goal).toBeUndefined();
+    expect(n.goalsDone).toEqual(['protector']);
+    expect(n.nextGoalAt).toBe(ctx.now + NEXT_GOAL_AFTER);
+    expect(moodParts(ctx, n).find((p) => p.key === 'thought.goal_done')).toMatchObject({ value: 12, params: { goal: 'protector' } });
+    expect(computeMood(ctx, n)).toBeGreaterThan(before);
+    expect(ctx.transient.notices.some((x) => x.key === 'msg.goalDone' && x.params?.goal === 'protector')).toBe(true);
+    expect(v.sim.state.history.some((h) => h.text === 'hist.goal')).toBe(true);
+    updateGoals(ctx);
+    expect(n.goal).toBeUndefined(); // a pause before the next
+    n.nextGoalAt = ctx.now;
+    updateGoals(ctx);
+    expect(n.goal!.id).not.toBe('protector');
+  });
+
+  it('goals play out in a running village and survive a save', async () => {
+    const v = village({ settler: true });
+    const n = v.n!;
+    n.arrivedAt = v.sim.ctx.now - FIRST_GOAL_AFTER;
+    v.sim.advance(11);
+    expect(n.goal).toBeDefined();
+    const { makeBundle, loadGame } = await import('../../src/sim/persistence');
+    const exported = v.sim.world.tiles.exportChunks();
+    const bundle = JSON.parse(JSON.stringify(makeBundle(v.sim.state, { palette: exported.palette, chunks: exported.chunks }, 'test')));
+    const r = loadGame(bundle.envelope, v.sim.ctx.content);
+    expect(r.ok).toBe(true);
+    expect(settlement(new Simulation(r.state!, v.sim.ctx.content).ctx).npcs[n.id]!.goal).toEqual(n.goal);
   });
 });
 

@@ -3479,6 +3479,26 @@
   }
  },
  {
+  "id": "iron_door",
+  "name": {
+   "en": "Iron Door",
+   "ko": "철문"
+  },
+  "category": "placeable",
+  "material": "iron",
+  "stackSize": 99,
+  "weight": 8,
+  "volume": 4,
+  "value": 30,
+  "color": "#8a9098",
+  "place": {
+   "object": "iron_door"
+  },
+  "art": {
+   "shape": "door"
+  }
+ },
+ {
   "id": "bed",
   "name": {
    "en": "Bed",

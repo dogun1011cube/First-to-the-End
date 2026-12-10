@@ -123,7 +123,9 @@ function firePending(ctx: SimContext, d: DirectorState, list: NpcState[], centre
   const p = d.pending!;
   if (p.kind === 'raid' && !p.warned && ctx.now >= p.at - RAID_WARNING) {
     p.warned = true;
-    notify(ctx, undefined, 'msg.raidWarning', {}, 'warn');
+    // Which way they will come from is known as soon as the howls are heard.
+    p.side = ctx.rng('raid.side').chance(0.5) ? 1 : -1;
+    notify(ctx, undefined, 'msg.raidWarning', { side: p.side > 0 ? 'east' : 'west' }, 'warn');
   }
   if (ctx.now < p.at) return;
   delete d.pending;
@@ -132,12 +134,12 @@ function firePending(ctx: SimContext, d: DirectorState, list: NpcState[], centre
   if (!still) return;
   if (!seenFrom(ctx, centre.x, SEEN_R)) {
     // Nobody there to see it: try again soon (a raid next nightfall).
-    if (ctx.now - p.at < DAY) d.pending = { kind: p.kind, at: p.kind === 'sickness' ? ctx.now + 0.1 * DAY : p.at + DAY };
+    if (ctx.now - p.at < DAY) d.pending = { kind: p.kind, at: p.kind === 'sickness' ? ctx.now + 0.1 * DAY : p.at + DAY, ...(p.side ? { side: p.side } : {}) };
     return;
   }
   d.last[p.kind] = ctx.now;
   switch (p.kind) {
-    case 'raid': startRaid(ctx, d, centre, list); break;
+    case 'raid': startRaid(ctx, d, centre, list, p.side); break;
     case 'visitor': startVisitor(ctx, centre); break;
     case 'festival': startFestival(ctx, d, centre); break;
     case 'sickness': startSickness(ctx, list); break;
@@ -162,12 +164,12 @@ export function raidSize(ctx: SimContext, settlerCount: number): number {
   return Math.max(2, Math.min(8, 2 + Math.floor(settlerCount / 2) + Math.floor(day / 8) + diff));
 }
 
-export function startRaid(ctx: SimContext, d: DirectorState, centre: { x: number; y: number }, list: NpcState[]): void {
+export function startRaid(ctx: SimContext, d: DirectorState, centre: { x: number; y: number }, list: NpcState[], fromSide?: number): void {
   const sp = raidSpecies(ctx, centre.x);
   if (!sp) return;
   const size = raidSize(ctx, list.length);
   const rng = ctx.rng('raid');
-  const side = rng.chance(0.5) ? 1 : -1;
+  const side = fromSide ?? (rng.chance(0.5) ? 1 : -1);
   const ids: string[] = [];
   const w = ctx.world;
   for (let i = 0; i < size; i++) {
@@ -191,6 +193,21 @@ function aimAt(ctx: SimContext, id: string, x: number): void {
     c.ai.gx = ctx.world.wrap(x + ctx.rng(`raid.aim:${id}`).range(-6, 6));
     c.ai.until = ctx.now + 20;
   }
+}
+
+/** How far out on the raid side guards gather. */
+export const RALLY_OUT = 12;
+
+/**
+ * The village is on alert (a raid announced or under way): where guards should gather (on the
+ * side the raiders come from) — or null when all is calm.
+ */
+export function raidAlarm(ctx: SimContext): { x: number; y: number; side: number } | null {
+  const d = settlement(ctx).director;
+  const side = d?.raid?.side ?? (d?.pending?.kind === 'raid' && d.pending.warned ? d.pending.side : undefined);
+  if (!side) return null;
+  const centre = villageCentre(ctx);
+  return centre ? { x: ctx.world.wrap(centre.x + side * RALLY_OUT), y: centre.y, side } : null;
 }
 
 export function raidKilled(ctx: SimContext, creatureId: string): void {
@@ -319,6 +336,7 @@ export function endFestival(ctx: SimContext, d: DirectorState): void {
   const came = Object.keys(fe.attended).filter((id) => fe.attended[id] >= FESTIVAL_ATTEND && s.npcs[id]).sort().map((id) => s.npcs[id]);
   for (const n of came) {
     remember(ctx, n, 'festival');
+    n.stats.festivals = (n.stats.festivals ?? 0) + 1;
     for (const o of came) if (o.id !== n.id) n.opinion[o.id] = Math.min(100, (n.opinion[o.id] ?? 0) + 3);
   }
   for (const n of Object.values(s.npcs)) if (n.task.kind === 'party') n.task = { kind: 'wander', x: n.x, y: n.y, since: ctx.now, until: ctx.now + 2 };

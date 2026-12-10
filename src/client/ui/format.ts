@@ -64,6 +64,8 @@ export function discoveryName(content: ContentDB, key: string): string {
 export function resolveParams(content: ContentDB, params: Record<string, string | number> = {}): Record<string, string | number> {
   const out: Record<string, string | number> = { ...params };
   if (typeof params.item === 'string') out.item = itemName(content, params.item);
+  if (typeof params.object === 'string') out.object = objectName(content, params.object);
+  if (typeof params.side === 'string' && hasKey(`side.${params.side}`)) out.side = t(`side.${params.side}`);
   if (typeof params.recipe === 'string' && content.maps.items.has(params.recipe)) out.recipe = itemName(content, params.recipe);
   if (typeof params.boss === 'string') out.boss = speciesName(content, params.boss);
   if (typeof params.species === 'string') out.species = speciesName(content, params.species);
@@ -76,6 +78,10 @@ export function resolveParams(content: ContentDB, params: Record<string, string 
   if (typeof params.nameKo === 'string' || typeof params.nameEn === 'string') out.name = String(getLang() === 'ko' ? params.nameKo ?? params.nameEn : params.nameEn ?? params.nameKo);
   if (typeof params.otherKo === 'string' || typeof params.otherEn === 'string') out.other = String(getLang() === 'ko' ? params.otherKo ?? params.otherEn : params.otherEn ?? params.otherKo);
   if (typeof params.reason === 'string' && hasKey(`house.reason.${params.reason}`)) out.reason = t(`house.reason.${params.reason}`);
+  if (typeof params.goal === 'string') {
+    const g = content.maps.goals.get(params.goal);
+    out.goal = g ? L(g.name, params.goal) : params.goal;
+  }
   if (typeof params.trait === 'string') {
     const tr = content.maps.traits.get(params.trait);
     out.trait = tr ? L(tr.name, params.trait) : params.trait;

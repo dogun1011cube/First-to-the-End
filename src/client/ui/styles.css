@@ -353,3 +353,8 @@ details.advanced summary { cursor: pointer; color: var(--dim); }
 .kv.clickable:hover { background: #ffffff0d; }
 .settler-foot .row { margin-top: 12px; gap: 8px; }
 .settler-foot .kv .v { text-align: right; max-width: 220px; }
+
+/* settler personal goal */
+.goal { margin: 2px 0 4px; }
+.goal-name { color: #f0d070; font-weight: bold; }
+.goal-desc { font-size: 11px; margin-bottom: 2px; }
