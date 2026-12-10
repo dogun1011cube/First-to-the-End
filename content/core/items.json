@@ -4321,5 +4321,53 @@
   "art": {
    "shape": "object"
   }
+ },
+ {
+  "id": "ramp_belt",
+  "name": {
+   "en": "Ramp Belt",
+   "ko": "경사 벨트"
+  },
+  "desc": {
+   "en": "Place one row above a belt's end; it faces the way you face and climbs that way.",
+   "ko": "벨트 끝보다 한 줄 위에 설치합니다. 바라보는 방향으로 올라갑니다."
+  },
+  "category": "placeable",
+  "material": "iron",
+  "stackSize": 99,
+  "weight": 1,
+  "volume": 2,
+  "value": 8,
+  "color": "#c8a040",
+  "place": {
+   "object": "ramp_belt"
+  },
+  "art": {
+   "shape": "object"
+  }
+ },
+ {
+  "id": "sorter_belt",
+  "name": {
+   "en": "Sorter Belt",
+   "ko": "분류 벨트"
+  },
+  "desc": {
+   "en": "Place in a belt line above a chest or another belt, then choose what it drops.",
+   "ko": "상자나 다른 벨트 위의 벨트 줄에 설치하고, 떨어뜨릴 물건을 고릅니다."
+  },
+  "category": "placeable",
+  "material": "iron",
+  "stackSize": 99,
+  "weight": 1,
+  "volume": 2,
+  "value": 14,
+  "color": "#4ac0e0",
+  "place": {
+   "object": "sorter_belt"
+  },
+  "art": {
+   "shape": "object"
+  }
  }
 ]

@@ -241,7 +241,13 @@ export class EntityRenderer {
       // Sit the icon's art (not its transparent margin) on the surface; loose drops hover and bob,
       // items on a belt ride flat on it.
       const pad = this.art.iconPad(d.stack.item) * 0.6;
-      const lift = beltAt(ctx, d.x, d.y) ? 0 : 1 + (1 + Math.sin(this.time * 3 + d.t)) * 0.7;
+      const belt = beltAt(ctx, d.x, d.y);
+      let lift = belt ? 0 : 1 + (1 + Math.sin(this.time * 3 + d.t)) * 0.7;
+      // On a ramp the item climbs from the low end (a tile down) to the high end.
+      if (belt && ctx.content.fn(belt.o.def, 'conveyor')?.ramp) {
+        const local = Math.max(0, Math.min(1, wrapDx(belt.o.x, d.x, W)));
+        lift = -(1 - (belt.dir > 0 ? local : 1 - local)) * TS;
+      }
       s.setPosition(x * TS, d.y * TS + pad - lift);
       s.setTint(lightTint(light.sample(x, d.y - 0.5), 0.35));
     }

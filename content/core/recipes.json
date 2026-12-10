@@ -3915,5 +3915,65 @@
     "mechanics"
    ]
   }
+ },
+ {
+  "id": "ramp_belt",
+  "category": "power",
+  "inputs": [
+   {
+    "item": "conveyor_belt",
+    "count": 2
+   },
+   {
+    "item": "iron_ingot",
+    "count": 1
+   }
+  ],
+  "outputs": [
+   {
+    "item": "ramp_belt",
+    "count": 2
+   }
+  ],
+  "time": 3,
+  "xp": 3,
+  "station": "anvil",
+  "requires": {
+   "techs": [
+    "mechanics"
+   ]
+  }
+ },
+ {
+  "id": "sorter_belt",
+  "category": "power",
+  "inputs": [
+   {
+    "item": "conveyor_belt",
+    "count": 1
+   },
+   {
+    "item": "gear",
+    "count": 2
+   },
+   {
+    "item": "iron_ingot",
+    "count": 1
+   }
+  ],
+  "outputs": [
+   {
+    "item": "sorter_belt",
+    "count": 1
+   }
+  ],
+  "time": 4,
+  "xp": 4,
+  "station": "anvil",
+  "requires": {
+   "techs": [
+    "mechanics"
+   ]
+  }
  }
 ]

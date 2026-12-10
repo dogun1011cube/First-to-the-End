@@ -303,6 +303,25 @@ const OBJ: Record<string, ObjPainter> = {
     b.vline(1, 4, H - 1, p[1]!); b.vline(W - 2, 4, H - 1, p[1]!);
     b.hline(1, W - 2, 5, p[0]!);
   },
+  ramp(b, p, f, W, H) {
+    // A belt climbing from the bottom-left corner to the top-right one over a braced frame, its
+    // chevrons scrolling like a flat belt's. Drawn climbing right; mirrored for left.
+    for (let x = 0; x < W; x++) {
+      const top = H - 1 - Math.round((x * (H - 1)) / (W - 1));
+      b.set(x, top, p[0]!);
+      if (top + 1 < H) b.set(x, top + 1, (((x - f) % 4) + 4) % 4 === 0 ? p[3]! : p[2]!);
+      if (top + 2 < H) b.set(x, top + 2, p[1]!);
+      for (let y = top + 3; y < H; y++) if ((x + y) % 3 === 0 || x === W - 1) b.set(x, y, shade(p[1]!, 0.75));
+    }
+    b.hline(0, W - 1, H - 1, p[0]!);
+  },
+  sorter(b, p, f, W, H) {
+    // A flat belt with a trapdoor in the middle and a coloured gate post over it.
+    OBJ.belt!(b, p, f, W, H);
+    b.rect(3, 1, 2, 2, p[0]!);
+    b.vline(3, 3, H - 1, p[3]!); b.vline(4, 3, H - 1, shade(p[3]!, 0.6));
+    b.set(2, 0, p[3]!); b.set(5, 0, p[3]!);
+  },
   inserter(b, p, f, W, H) {
     // Base with a direction arrow, a pillar and a swinging arm. Frame 0 = idle (arm back);
     // 1..4 = one swing back → front → back. Drawn facing right; mirrored for left.
@@ -408,6 +427,7 @@ const OBJ_FRAMES: Record<string, { n: number; fps: number }> = {
   // Machines animate only while running (see the object renderer); frame 0 is "off".
   generator: { n: 4, fps: 0.15 }, elamp: { n: 2, fps: 0 }, belt: { n: 4, fps: 0.1 }, inserter: { n: 5, fps: 0.16 }, battery: { n: 5, fps: 0 }, efurnace: { n: 4, fps: 0.2 }, autocrafter: { n: 4, fps: 0.25 },
   // Pipes: one frame per set of joined sides. Outlets: closed/open. Pumps and sprinklers run like machines.
+  ramp: { n: 4, fps: 0.1 }, sorter: { n: 4, fps: 0.1 },
   pipe: { n: 16, fps: 0 }, pump: { n: 3, fps: 0.15 }, outlet: { n: 2, fps: 0 }, sprinkler: { n: 3, fps: 0.2 },
 };
 

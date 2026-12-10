@@ -132,7 +132,8 @@ function interactObject(ctx: SimContext, p: PlayerState, o: ObjectState): string
   }
   if (research) return { open: 'research', objectId: o.id };
   if (fns.some((f) => f.type === 'workstation')) return { open: 'crafting', objectId: o.id };
-  // Belts flip direction; other grid machines without storage (inserters, batteries, lamps…) show their panel.
+  // Sorters show their filter; belts flip direction; other grid machines without storage (inserters, batteries, lamps…) show their panel.
+  if (fns.some((f) => f.type === 'sorter')) return { open: 'machine', objectId: o.id };
   if (fns.some((f) => f.type === 'conveyor')) return rotateObject(ctx, p, o.id) ?? {};
   if (fns.some((f) => f.type === 'power' || f.type === 'fluid')) return { open: 'machine', objectId: o.id };
   return 'nothing';

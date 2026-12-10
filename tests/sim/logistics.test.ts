@@ -10,7 +10,7 @@ import type { Simulation } from '../../src/sim/sim';
 import type { DropState, ObjectState, PlayerState } from '../../src/sim/state';
 import { DAY } from '../../src/sim/state';
 import { Transaction, countItem, getInventory } from '../../src/sim/actor/inventory';
-import { placeObject } from '../../src/sim/world/objects';
+import { placeObject, removeObject } from '../../src/sim/world/objects';
 import { spawnDrop } from '../../src/sim/world/drops';
 import { networkOf } from '../../src/sim/industry/power';
 import { BELT_GAP } from '../../src/sim/industry/logistics';
@@ -100,6 +100,78 @@ describe('logistics', () => {
     s3.advance(3);
     expect(s3.state.drops[d.id]!.x).toBeGreaterThan(x3 + 3);
     expect(s3.state.drops[d.id]!.y).toBeCloseTo(g3 + 1, 3);
+  });
+
+  it('ramp belts lift items one row onto the belt beyond, and only climb the way they face', () => {
+    const { sim, p, x, gy, put, has, away } = setup();
+    p.location.facing = 1;
+    for (let i = 0; i < 3; i++) put('conveyor_belt', i);
+    const ramp = put('ramp_belt', 3, -1);
+    for (const dx of [4, 5, 6]) sim.world.tiles.setFg(x + dx, gy, sim.world.reg.tid('stone'), 0);
+    put('conveyor_belt', 4, -1);
+    const chest = put('chest', 5, -1);
+    away();
+    const ids = ['log', 'log', 'log'].map((it, i) => onBelt(sim, it, x + 0.5 + i * 0.7, gy).id);
+    let climbed = false;
+    for (let t = 0; t < 60; t++) {
+      sim.advance(0.1);
+      for (const id of ids) {
+        const d = sim.state.drops[id];
+        if (d && d.y === gy - 1 && d.x > x + 3 && d.x < x + 4) climbed = true;
+      }
+    }
+    expect(climbed).toBe(true);
+    expect(has(chest, 'log')).toBe(3);
+
+    // Turned around, the ramp's low end no longer meets the belt: items wait at the belt's end.
+    p.location.x = x + 2;
+    expect(sim.command(p.id, { type: 'rotate', objectId: ramp.id }).ok).toBe(true);
+    away();
+    const d = onBelt(sim, 'stone', x + 0.5, gy);
+    sim.advance(3);
+    expect(sim.state.drops[d.id]!.y).toBe(gy);
+    expect(sim.state.drops[d.id]!.x).toBeLessThanOrEqual(x + 3 - 0.27);
+  });
+
+  it('sorter belts drop the chosen item into the chest or onto the belt below; the rest ride on', () => {
+    const { sim, p, x, gy, put, has, away } = setup();
+    p.location.facing = 1;
+    const row = -2;
+    // The line runs on blocks two rows up; the sorter (which needs no floor) sits over a chest.
+    for (const [dx, dy] of [[0, -1], [1, -1], [4, -1], [4, 0], [5, 0], [6, 0]]) sim.world.tiles.setFg(x + dx!, gy + dy!, sim.world.reg.tid('stone'), 0);
+    const below = put('chest', 2);
+    put('conveyor_belt', 0, row);
+    put('conveyor_belt', 1, row);
+    const sorter = put('sorter_belt', 2, row);
+    put('conveyor_belt', 3, row);
+    put('conveyor_belt', 4, row);
+    const end = put('chest', 5, -1);
+    p.location.x = x + 2;
+    expect(sim.command(p.id, { type: 'setFilter', objectId: sorter.id, item: 'stone' }).ok).toBe(true);
+    expect(sim.command(p.id, { type: 'setFilter', objectId: end.id, item: 'stone' }).error).toBe('not_a_machine');
+    away();
+    ['log', 'stone', 'log', 'stone', 'coal'].forEach((it, i) => onBelt(sim, it, x + 0.4 + i * 0.6, gy + row));
+    sim.advance(5);
+    expect(has(below, 'stone')).toBe(2);
+    expect(has(below, 'log') + has(below, 'coal')).toBe(0);
+    expect(has(end, 'log')).toBe(2);
+    expect(has(end, 'coal')).toBe(1);
+    expect(has(end, 'stone')).toBe(0);
+
+    // Nothing below to take it: the chosen item waits in the middle and holds the line.
+    removeObject(sim.ctx, below, 'test', { drop: false });
+    const st = onBelt(sim, 'stone', x + 1.2, gy + row);
+    const lg = onBelt(sim, 'log', x + 0.5, gy + row);
+    sim.advance(3);
+    expect(sim.state.drops[st.id]!.x).toBeCloseTo(x + 2.5, 3);
+    expect(sorter.state.status).toBe('blocked');
+    expect(sim.state.drops[lg.id]!.x).toBeLessThan(x + 2.5);
+    // A belt below takes it instead.
+    put('conveyor_belt', 2, row + 1);
+    sim.advance(0.3);
+    expect(sim.state.drops[st.id]!.y).toBe(gy + row + 1);
+    sim.advance(3);
+    expect(has(end, 'log')).toBe(3);
   });
 
   it('belt items are not pulled toward a nearby player, only picked up by touch', () => {

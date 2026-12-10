@@ -13,6 +13,12 @@
  * input of its recipe (its products); they never take a generator's fuel. An optional filter limits
  * them to one item.
  *
+ * Ramp belts lift items one tile: a ramp sits one row above the belt that feeds it, its low end
+ * toward that belt, and items climb it onto the belt (or ramp) beyond its high end. (Going down
+ * needs no ramp: items fall off the end of a belt onto whatever is below.) Sorter belts carry items
+ * like a belt, but an item matching the sorter's filter drops out through its bottom at the middle,
+ * into the chest or machine below or onto the belt below; if nothing there takes it, it waits.
+ *
  * Direction (`state.dir`, 1 = right, -1 = left) is set from the placer's facing and flipped by
  * right-clicking a belt or with the inserter's panel. Everything persistent lives in object state
  * and the drops themselves, so belts resume exactly after loading.
@@ -31,6 +37,7 @@ export { beltAt, dirOf };
 
 export type ConveyorFn = Extract<ObjectFunction, { type: 'conveyor' }>;
 export type InserterFn = Extract<ObjectFunction, { type: 'inserter' }>;
+export type SorterFn = Extract<ObjectFunction, { type: 'sorter' }>;
 
 /** Minimum distance between item centres on a belt. */
 export const BELT_GAP = 0.55;
@@ -49,6 +56,14 @@ export function conveyorFn(ctx: SimContext, def: string): ConveyorFn | undefined
 
 export function inserterFn(ctx: SimContext, def: string): InserterFn | undefined {
   return ctx.content.fn(def, 'inserter');
+}
+
+export function sorterFn(ctx: SimContext, def: string): SorterFn | undefined {
+  return ctx.content.fn(def, 'sorter');
+}
+
+export function isRamp(ctx: SimContext, o: ObjectState): boolean {
+  return !!conveyorFn(ctx, o.def)?.ramp;
 }
 
 // ───────────────────────── what a storage object accepts ─────────────────────────
@@ -90,15 +105,31 @@ function storageAt(ctx: SimContext, x: number, y: number, self: string): ObjectS
 
 // ───────────────────────── belts ─────────────────────────
 
-type Exit = 'pass' | 'blocked' | 'consumed' | 'fall';
+type Exit = 'pass' | 'climb' | 'blocked' | 'consumed' | 'fall';
+
+/** Whether an item could be put down on a belt row at x without crowding another. */
+function beltEntryFree(ctx: SimContext, x: number, y: number): boolean {
+  const W = ctx.world.width;
+  for (const d of Object.values(ctx.state.drops)) {
+    if (Math.abs(d.y - y) < 0.3 && Math.abs(wrapDx(d.x, x, W)) < BELT_GAP) return false;
+  }
+  return true;
+}
 
 /** What happens to an item reaching the edge of its belt tile. */
 function beltExit(ctx: SimContext, d: DropState, belt: ObjectState, dir: 1 | -1): Exit {
   const w = ctx.world;
   const tx = belt.x + dir, row = belt.y;
-  const next = w.objectAt(w.wrap(tx), row) ?? w.objectAt(w.wrap(tx), row - 1);
+  const level = w.objectAt(w.wrap(tx), row);
+  const up = w.objectAt(w.wrap(tx), row - 1);
+  // A ramp one row up, low end this way: climb onto it if its foot is clear.
+  if (!level && up && up.y === row - 1 && isRamp(ctx, up) && dirOf(up) === dir) {
+    return beltEntryFree(ctx, dir > 0 ? tx + HALF : tx + 1 - HALF, row - 1) ? 'climb' : 'blocked';
+  }
+  const next = level ?? up;
   if (next) {
-    if (conveyorFn(ctx, next.def)) return next.y === row && dirOf(next) === dir ? 'pass' : 'blocked';
+    // Ramps are only entered from below; a flat belt passes items on along the same row.
+    if (conveyorFn(ctx, next.def)) return next.y === row && dirOf(next) === dir && !isRamp(ctx, next) ? 'pass' : 'blocked';
     if (next.inventoryId) {
       const n = Math.min(d.stack.count, acceptCount(ctx, next, d.stack.item));
       if (n <= 0) return 'blocked';
@@ -114,6 +145,34 @@ function beltExit(ctx: SimContext, d: DropState, belt: ObjectState, dir: 1 | -1)
   }
   if (w.solidAt(w.wrap(tx), row - 1)) return 'blocked';
   return 'fall';
+}
+
+/**
+ * Drop an item out of a sorter: into the storage below (as much as it takes), or onto the belt
+ * below if there is room there. 'blocked' leaves it waiting at the sorter's middle.
+ */
+function sortDown(ctx: SimContext, d: DropState, sorter: ObjectState): 'consumed' | 'moved' | 'blocked' {
+  const w = ctx.world;
+  const below = w.objectAt(sorter.x, sorter.y + 1);
+  if (!below) return 'blocked';
+  if (conveyorFn(ctx, below.def)) {
+    if (below.y !== sorter.y + 1 || isRamp(ctx, below) || !beltEntryFree(ctx, sorter.x + 0.5, below.y)) return 'blocked';
+    d.x = w.wrap(sorter.x + 0.5);
+    d.y = below.y;
+    d.vx = 0;
+    d.vy = 0;
+    return 'moved';
+  }
+  if (!below.inventoryId) return 'blocked';
+  const n = Math.min(d.stack.count, acceptCount(ctx, below, d.stack.item));
+  if (n <= 0) return 'blocked';
+  const part: ItemStack = { ...d.stack, count: n };
+  if (!new Transaction(ctx).add(below.inventoryId, part).commit().ok) return 'blocked';
+  d.stack.count -= n;
+  ctx.events.emit('item.delivered', { objectId: below.id, item: part.item, count: n });
+  if (d.stack.count > 0) return 'blocked';
+  delete ctx.state.drops[d.id];
+  return 'consumed';
 }
 
 /** Frame-tier: move items lying on belts. Runs before drop physics, which skips held drops. */
@@ -146,6 +205,22 @@ export function updateBelts(ctx: SimContext, dt: number): void {
         if ((nx - limit) * dir > 0) nx = limit;
         if ((nx - x0) * dir < 0) nx = x0;
       }
+      // A sorter drops items matching its filter out through its middle.
+      const filter = typeof belt.state.filter === 'string' && sorterFn(ctx, belt.def) ? belt.state.filter : null;
+      if (filter && d.stack.item === filter) {
+        const mid = belt.x + 0.5;
+        if ((x0 - mid) * dir <= 0.001 && (nx - mid) * dir >= 0) {
+          const res = sortDown(ctx, d, belt);
+          belt.state.status = res === 'blocked' ? 'blocked' : 'working';
+          if (res === 'consumed') { held.delete(d.id); continue; }
+          if (res === 'moved') continue;
+          nx = mid;
+          d.x = ctx.world.wrap(nx);
+          d.vx = 0;
+          ahead = nx;
+          continue;
+        }
+      }
       // Crossing out of this belt tile?
       // (x0 lies on this belt tile, so both are in the same wrapped frame.)
       const edgeLocal = dir > 0 ? belt.x + 1 : belt.x;
@@ -157,6 +232,8 @@ export function updateBelts(ctx: SimContext, dt: number): void {
           if ((nx - stop) * dir > 0) nx = stop;
           if ((nx - x0) * dir < 0) nx = x0;
         }
+        // 'climb': once its centre is past the edge it is on the ramp, one row up.
+        if (res === 'climb' && (nx - edgeLocal) * dir >= 0) d.y = belt.y - 1;
         // 'fall': keep going; once its centre passes the end, hop it clear of the belt so it does not
         // rest half on the edge, and let normal drop physics take over.
         if (res === 'fall' && (nx - edgeLocal) * dir > 0) {
@@ -181,14 +258,6 @@ interface InserterPlan {
   slot?: number;
   store?: ObjectState;
   belt?: { x: number; y: number };
-}
-
-function beltEntryFree(ctx: SimContext, x: number, y: number): boolean {
-  const W = ctx.world.width;
-  for (const d of Object.values(ctx.state.drops)) {
-    if (Math.abs(d.y - y) < 0.3 && Math.abs(wrapDx(d.x, x, W)) < BELT_GAP) return false;
-  }
-  return true;
 }
 
 function plan(ctx: SimContext, o: ObjectState): InserterPlan {
@@ -273,12 +342,12 @@ export function rotateObject(ctx: SimContext, p: PlayerState, objectId: string):
   return null;
 }
 
-/** Limit an inserter to one item (or clear the filter with null). */
+/** Limit an inserter to one item, or choose what a sorter drops out (null clears the filter). */
 export function setInserterFilter(ctx: SimContext, p: PlayerState, objectId: string, item: string | null): string | null {
   const o = ctx.state.objects[objectId];
   if (!o) return 'no_object';
   if (!canUseObject(ctx, p, o)) return 'too_far';
-  if (!inserterFn(ctx, o.def)) return 'not_a_machine';
+  if (!inserterFn(ctx, o.def) && !sorterFn(ctx, o.def)) return 'not_a_machine';
   if (item === null || item === '') delete o.state.filter;
   else if (!ctx.content.maps.items.has(item)) return 'unknown_item';
   else o.state.filter = item;

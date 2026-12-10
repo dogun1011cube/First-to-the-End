@@ -17,13 +17,13 @@ import type { Session } from '../../game/session';
 import type { ObjectState } from '../../../sim/state';
 import { FUEL_JOULES, crafterFn, crafterRecipes, networkOf, powerFn } from '../../../sim/industry/power';
 import { recipeLock } from '../../../sim/actor/crafting';
-import { inserterFn, inserterSource, dirOf } from '../../../sim/industry/logistics';
+import { inserterFn, inserterSource, dirOf, sorterFn } from '../../../sim/industry/logistics';
 import { canUseObject } from '../../../sim/world/objects';
 import { fluidFn, fluidNetworkOf, liquidName } from '../../../sim/industry/fluids';
 import { LIQ_FULL } from '../../../sim/world/constants';
 
 export function isMachine(session: Session, o: ObjectState | undefined): boolean {
-  return !!o && (!!powerFn(session.sim.ctx, o.def) || !!fluidFn(session.sim.ctx, o.def));
+  return !!o && (!!powerFn(session.sim.ctx, o.def) || !!fluidFn(session.sim.ctx, o.def) || !!sorterFn(session.sim.ctx, o.def));
 }
 
 export function machineSignature(session: Session, o: ObjectState): string {
@@ -41,6 +41,29 @@ export interface MachineActions {
 }
 
 const kj = (j: number) => fmt(Math.round(j / 100) / 10);
+
+/**
+ * Items offered for a filter: an inserter's source chest; for a sorter, the player's bag and the
+ * items lying on belts within a few tiles of it.
+ */
+export function filterChoices(session: Session, o: ObjectState): string[] {
+  const ctx = session.sim.ctx;
+  const items = new Set<string>();
+  if (sorterFn(ctx, o.def)) {
+    const p = session.player;
+    if (p) for (const st of ctx.state.inventories[p.inventoryId]?.slots ?? []) if (st) items.add(st.item);
+    const W = ctx.world.width;
+    for (const d of Object.values(ctx.state.drops)) {
+      const dx = Math.abs(((d.x - o.x) % W + W + W / 2) % W - W / 2);
+      if (dx < 12 && Math.abs(d.y - o.y) < 6) items.add(d.stack.item);
+    }
+  } else {
+    const src = inserterSource(ctx, o);
+    if (src?.inventoryId) for (const st of ctx.state.inventories[src.inventoryId]?.slots ?? []) if (st) items.add(st.item);
+  }
+  items.delete('death_pack');
+  return [...items].sort();
+}
 
 export interface MachineSection {
   el: HTMLElement;
@@ -145,14 +168,15 @@ export function machineSection(session: Session, o: ObjectState, act: MachineAct
     } else el.appendChild(h('div.hint', null, t(fl.role === 'tank' ? 'fluid.tankHint' : 'fluid.pipeHint')));
   }
 
-  if (inserterFn(ctx, o.def)) {
+  const sorter = !!sorterFn(ctx, o.def);
+  if (inserterFn(ctx, o.def) || sorter) {
     const dir = h('span', null, dirOf(o) === 1 ? t('machine.dirRight') : t('machine.dirLeft'));
     el.appendChild(h('div.machine-pick', null, h('span', null, t('machine.dir')), dir,
       button(t('machine.flip'), () => act.rotate(), 'small')));
-    // Filter: anything in the source chest, plus the current choice.
-    const src = inserterSource(ctx, o);
+    // Filter: anything in the source chest (a sorter: the player's bag and what its belts carry),
+    // plus the current choice.
     const items = new Set<string>();
-    if (src?.inventoryId) for (const st of ctx.state.inventories[src.inventoryId]?.slots ?? []) if (st) items.add(st.item);
+    for (const it of filterChoices(session, o)) items.add(it);
     if (typeof o.state.filter === 'string') items.add(o.state.filter);
     const sel = h('select.machine-filter', { 'aria-label': t('machine.filter') }) as HTMLSelectElement;
     sel.appendChild(h('option', { value: '' }, t('machine.filterAny')));
@@ -163,10 +187,12 @@ export function machineSection(session: Session, o: ObjectState, act: MachineAct
     const status = h('div.machine-status');
     live.push(() => {
       const s = String(o.state.status ?? 'idle');
-      status.textContent = hasKey(`machine.status.${s}`) ? t(`machine.status.${s}`) : s;
-      status.classList.toggle('bad', s !== 'working' && s !== 'idle');
+      status.textContent = sorter
+        ? (typeof o.state.filter !== 'string' ? t('machine.sorterOff') : s === 'blocked' ? t('machine.sorterBlocked') : t('machine.sorterOn'))
+        : hasKey(`machine.status.${s}`) ? t(`machine.status.${s}`) : s;
+      status.classList.toggle('bad', s !== 'working' && s !== 'idle' && (!sorter || s === 'blocked'));
     });
-    el.append(status, h('div.hint', null, t('machine.inserterHint')));
+    el.append(status, h('div.hint', null, t(sorter ? 'machine.sorterHint' : 'machine.inserterHint')));
   }
 
   if (cr && p) {
@@ -230,8 +256,7 @@ export class MachinePanel extends Panel {
     }
     // Don't rebuild under an open dropdown (it would close it).
     if (document.activeElement?.classList.contains('machine-filter')) return this.lastSig;
-    const src = inserterFn(this.session.sim.ctx, o.def) ? inserterSource(this.session.sim.ctx, o) : undefined;
-    const srcItems = src?.inventoryId ? [...new Set((this.session.sim.state.inventories[src.inventoryId]?.slots ?? []).filter((x) => x).map((x) => x!.item))].sort().join(',') : '';
+    const srcItems = inserterFn(this.session.sim.ctx, o.def) || sorterFn(this.session.sim.ctx, o.def) ? filterChoices(this.session, o).join(',') : '';
     this.lastSig = `${o.id}|${machineSignature(this.session, o)}|${srcItems}`;
     return this.lastSig;
   }
