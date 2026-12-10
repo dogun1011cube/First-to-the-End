@@ -29,10 +29,10 @@ import { noticeText } from '../ui/format';
 import type { SimContext } from '../../sim/context';
 import type { PlayerState } from '../../sim/state';
 import { WorldgenStreamer } from './worldgen';
+import { planLayerOf } from '../../sim/settlement/construction';
 
 /** Tools that mark things for taking down in plan mode (a hammer marks back walls). */
 const REMOVE_TOOLS: ReadonlySet<string> = new Set(['pickaxe', 'axe', 'shovel', 'drill', 'hammer']);
-import { planLayerOf } from '../../sim/settlement/construction';
 
 const near = (x: number, ref: number, width: number) => x + width * Math.round((ref - x) / width);
 

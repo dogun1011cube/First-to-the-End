@@ -7,7 +7,7 @@
  * carry the ingots away with a filtered inserter and a belt, build a house that a settler moves
  * into (see their goal, talk to them, open the village panel with a traveller and a fever on, change a work
  * priority, buy from the walking merchant), pump water into a tank and let it out of an outlet, sort
- * stone off a belt into a chest and lift coal up a ramp belt, read the factory panel's charts, toggle plan mode, save and quit to the title,
+ * stone off a belt into a chest and lift coal up a ramp belt, read the factory panel's charts, mark a chair for taking down in plan mode, save and quit to the title,
  * continue, check the world came back, and look at the night. Also checks that terrain chunks come
  * from the worldgen Web Worker. Fails on any step error or uncaught
  * console error. Screenshots go to SMOKE_OUT (default smoke-output/); SMOKE_DPR sets their scale.
@@ -532,9 +532,30 @@ try {
     if (haul !== (was === 0 ? 1 : was >= 3 ? 0 : was + 1)) throw new Error(`priority cell went ${was} → ${haul}`);
     await shot('08h-village');
     await page.keyboard.press('Escape');
-    // B: plan mode on and off — the banner shows while it is on.
+    // B: plan mode on — the banner shows. A pickaxe in hand marks the chair for taking down (a red
+    // crossed-out frame); a right-click on it cancels the plan. B again turns plan mode off.
     await page.keyboard.press('KeyB');
     await page.waitForSelector('.hud-plan:not(:empty)', { timeout: 2000 });
+    await selectItem('stone_pickaxe');
+    const chair = await page.evaluate((d) => {
+      const st = window.__ftte.scene.session.sim.state; const door = st.objects[d];
+      const o = Object.values(st.objects).find((o) => o.def === 'chair' && o.y === door.y && o.x < door.x && o.x > door.x - 11);
+      return o && { x: o.x, y: o.y };
+    }, house.door);
+    if (!chair) throw new Error('the test house has no chair');
+    const cp = await tileScreen(chair.x, chair.y);
+    await page.mouse.move(cp.x, cp.y);
+    await page.mouse.down();
+    await page.waitForTimeout(200);
+    await page.mouse.up();
+    const removal = () => page.evaluate(() => Object.values(window.__ftte.scene.session.sim.state.ext.settlement.plans ?? {}).find((p) => p.remove));
+    const marked = await removal();
+    if (marked?.item !== 'chair') throw new Error(`no removal plan for the chair (${JSON.stringify(marked)})`);
+    await page.waitForTimeout(300);
+    await shot('08h2-removal-plan');
+    await page.mouse.click(cp.x, cp.y, { button: 'right' });
+    await page.waitForTimeout(300);
+    if (await removal()) throw new Error('right-click did not cancel the removal plan');
     await page.keyboard.press('KeyB');
     // The merchant: bring them over and trade through their market.
     const mid = await page.evaluate(() => window.__ftte.debug.merchantNow());
