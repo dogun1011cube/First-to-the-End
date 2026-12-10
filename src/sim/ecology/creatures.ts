@@ -260,6 +260,28 @@ function nearestPlayer(ctx: SimContext, c: CreatureState, range: number): { p: P
   return best;
 }
 
+/** Feet position of whatever a creature is targeting (a player or a registered target), or null. */
+function targetPos(ctx: SimContext, id: string | undefined): { x: number; y: number; player?: PlayerState } | null {
+  if (!id) return null;
+  const p = ctx.state.players[id];
+  if (p) return p.status.alive && p.online !== false ? { x: p.location.x, y: p.location.y, player: p } : null;
+  for (const t of ctx.transient.targets) {
+    const pos = t.position(id);
+    if (pos) return pos;
+  }
+  return null;
+}
+
+/** Nearest non-player prey (settlers…) within range. */
+function nearestOther(ctx: SimContext, c: CreatureState, range: number): { id: string; d: number } | null {
+  let best: { id: string; d: number } | null = null;
+  for (const t of ctx.transient.targets) {
+    const n = t.nearest(c, range);
+    if (n && (!best || n.d < best.d)) best = { id: n.id, d: n.d };
+  }
+  return best;
+}
+
 /** Frame tier: AI decisions (throttled) and movement for every creature. */
 export function updateCreatures(ctx: SimContext, dt: number): void {
   const w = ctx.world;
@@ -279,15 +301,15 @@ export function updateCreatures(ctx: SimContext, dt: number): void {
     // ── decide (every 6 ticks, staggered) ──
     if ((tick + c.id.length * 7 + c.id.charCodeAt(c.id.length - 1)) % 6 === 0) decide(ctx, c, sp, perception);
     // ── steer ──
-    const target = c.ai.target ? ctx.state.players[c.ai.target] : undefined;
+    const target = targetPos(ctx, c.ai.target);
     let dir = 0, wantUp = 0;
     const st = c.ai.state;
     if ((st === 'chase' || st === 'attack') && target) {
-      const dx = wrapDx(c.x, target.location.x, w.width);
+      const dx = wrapDx(c.x, target.x, w.width);
       dir = Math.abs(dx) > 0.4 ? Math.sign(dx) : 0;
-      wantUp = target.location.y - 1.2 - (c.y - sp.body.h / 2);
+      wantUp = target.y - 1.2 - (c.y - sp.body.h / 2);
     } else if (st === 'flee' && target) {
-      dir = -Math.sign(wrapDx(c.x, target.location.x, w.width)) || c.facing;
+      dir = -Math.sign(wrapDx(c.x, target.x, w.width)) || c.facing;
       wantUp = -4;
     } else if (st === 'wander') {
       const gx = c.ai.gx ?? c.x;
@@ -353,30 +375,47 @@ export function updateCreatures(ctx: SimContext, dt: number): void {
     // ── attack ──
     if (st === 'attack' && target && sp.damage) {
       const reach = (sp.reach ?? 1.1) / TILE_METERS * 0.6 + sp.body.w / 2 + 0.6;
-      const dx = Math.abs(wrapDx(c.x, target.location.x, w.width));
-      const dy = Math.abs(target.location.y - 1.3 - (c.y - sp.body.h / 2));
+      const dx = Math.abs(wrapDx(c.x, target.x, w.width));
+      const dy = Math.abs(target.y - 1.3 - (c.y - sp.body.h / 2));
       const next = c.ai.nextAttack ?? 0;
       if (dx < reach && dy < sp.body.h / 2 + 1.8 && ctx.now >= next) {
-        creatureAttack(ctx, c, target);
+        if (target.player) creatureAttack(ctx, c, target.player);
+        else attackOther(ctx, c, sp, c.ai.target!);
         c.ai.nextAttack = ctx.now + (sp.attackCooldown ?? 1.4) / (c.boss ? 1 + (c.ai.phase ?? 0) * 0.3 : 1);
-        fx(ctx, 'bite', target.location.x, target.location.y - 1.3, 0, c.species);
+        fx(ctx, 'bite', target.x, target.y - 1.3, 0, c.species);
       }
     }
   }
 }
 
+/** A creature's attack on a registered (non-player) target, scaled like attacks on players. */
+function attackOther(ctx: SimContext, c: CreatureState, sp: SpeciesArchetypeDef, id: string): void {
+  const diff = { peaceful: 0, easy: 0.6, normal: 1, hard: 1.4 }[ctx.state.meta.settings.difficulty] ?? 1;
+  const aggr = ctx.state.meta.settings.enemies.aggression ?? 1;
+  const phase = c.boss ? 1 + (c.ai.phase ?? 0) * 0.35 : 1;
+  for (const t of ctx.transient.targets) {
+    if (!t.position(id)) continue;
+    for (const [type, amt] of Object.entries(sp.damage ?? {})) if (amt) t.hit(id, c, amt * diff * aggr * phase, type);
+    return;
+  }
+}
+
 function decide(ctx: SimContext, c: CreatureState, sp: SpeciesArchetypeDef, perception: number): void {
   const w = ctx.world;
-  const near = nearestPlayer(ctx, c, perception * (c.ai.alert > 0 ? 1.8 : 1));
+  const range = perception * (c.ai.alert > 0 ? 1.8 : 1);
+  const near = nearestPlayer(ctx, c, range);
   c.ai.alert = Math.max(0, c.ai.alert - 0.1);
   const hurtRecently = c.ai.hurtAt !== undefined && ctx.now - c.ai.hurtAt < 6;
   const lowHp = c.hp < c.maxHp * 0.3;
   const prev = c.ai.state;
   if (c.boss) bossPhase(ctx, c, sp);
-  if (sp.hostile && near && !(lowHp && !c.boss && sp.role !== 'decomposer' && ctx.rng(`fleeroll:${c.id}`).chance(0.3))) {
-    c.ai.target = near.p.id;
+  // Hostiles also hunt settlers when one is closer than any player.
+  const other = sp.hostile && ctx.transient.targets.length ? nearestOther(ctx, c, range) : null;
+  const prey = other && (!near || other.d < near.d) ? other : near ? { id: near.p.id, d: near.d } : null;
+  if (sp.hostile && prey && !(lowHp && !c.boss && sp.role !== 'decomposer' && ctx.rng(`fleeroll:${c.id}`).chance(0.3))) {
+    c.ai.target = prey.id;
     const reach = (sp.reach ?? 1.1) / TILE_METERS * 0.6 + sp.body.w / 2 + 1.2;
-    c.ai.state = near.d < reach + 1 ? 'attack' : 'chase';
+    c.ai.state = prey.d < reach + 1 ? 'attack' : 'chase';
   } else if (!sp.hostile && near && (hurtRecently || near.d < 5)) {
     // Prey flees; large omnivores (boar) retaliate when hurt.
     if (hurtRecently && sp.role === 'omnivore' && sp.mass[1] > 40) {
@@ -386,7 +425,7 @@ function decide(ctx: SimContext, c: CreatureState, sp: SpeciesArchetypeDef, perc
       c.ai.target = near.p.id;
       c.ai.state = 'flee';
     }
-  } else if (hurtRecently && c.ai.target && ctx.state.players[c.ai.target]) {
+  } else if (hurtRecently && targetPos(ctx, c.ai.target)) {
     c.ai.state = sp.hostile || sp.role === 'omnivore' ? 'chase' : 'flee';
   } else {
     c.ai.state = 'wander';

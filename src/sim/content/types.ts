@@ -402,6 +402,45 @@ export interface SpeciesArchetypeDef {
   boss?: { phases: number; title?: LocalizedText };
 }
 
+/** Settler personality trait (data-driven: work speed, needs, mood, courage, skills). */
+export interface TraitDef {
+  id: string;
+  name: LocalizedText;
+  desc?: LocalizedText;
+  /** Work speed multiplier (1 = normal). */
+  work?: number;
+  /** Constant mood offset. */
+  mood?: number;
+  /** Need decay multipliers. */
+  hunger?: number;
+  rest?: number;
+  social?: number;
+  /** Mood from meals multiplier. */
+  mealMood?: number;
+  /** Fights monsters instead of fleeing, and is not upset by them. */
+  brave?: boolean;
+  /** Multiplier for being upset by monsters. */
+  fear?: number;
+  /** Max health multiplier. */
+  health?: number;
+  /** Skill bonuses by job skill (farming, hauling, combat). */
+  skills?: Record<string, number>;
+  /** Traits that cannot be combined with this one. */
+  opposes?: string[];
+}
+
+/** A naming culture for generated people: name syllables and appearance palettes. */
+export interface CultureDef {
+  id: string;
+  name: LocalizedText;
+  /** Given name = one syllable from `first` + one from `second`, written per language. */
+  first: Array<{ ko: string; en: string }>;
+  second: Array<{ ko: string; en: string }>;
+  skins: string[];
+  hairs: string[];
+  outfits: string[];
+}
+
 /** Loot table rolled when a worldgen container is first opened. */
 export interface LootTableDef {
   id: string;
@@ -460,6 +499,8 @@ export interface ContentPack {
   sets?: EquipmentSetDef[];
   backgrounds?: BackgroundDef[];
   loot?: LootTableDef[];
+  traits?: TraitDef[];
+  cultures?: CultureDef[];
   /** Ids to remove from earlier packs (mods may disable content). */
   remove?: Partial<Record<ContentKind, string[]>>;
 }
@@ -467,7 +508,7 @@ export interface ContentPack {
 export type ContentKind = Exclude<keyof ContentPack, 'remove'>;
 
 export const CONTENT_KINDS: readonly ContentKind[] = [
-  'attributes', 'stats', 'damageTypes', 'materials', 'items', 'recipes', 'tiles', 'walls', 'objects', 'trees', 'biomes', 'skills', 'techs', 'effects', 'species', 'sets', 'backgrounds', 'loot',
+  'attributes', 'stats', 'damageTypes', 'materials', 'items', 'recipes', 'tiles', 'walls', 'objects', 'trees', 'biomes', 'skills', 'techs', 'effects', 'species', 'sets', 'backgrounds', 'loot', 'traits', 'cultures',
 ];
 
 export interface ModPack {

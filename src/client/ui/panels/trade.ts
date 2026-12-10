@@ -7,16 +7,19 @@
 import { Panel, invSig, type UiHost } from './base';
 import { h, clear } from '../dom';
 import { button } from '../widgets';
-import { t } from '../../i18n';
+import { getLang, t } from '../../i18n';
 import { errorText, fmt, itemName, objectName } from '../format';
 import { bindItemTip } from '../tooltip';
 import { iconUrl } from '../../render/art';
 import { audio } from '../../audio';
 import { marketAccess, marketIdFor, quoteBuy, quoteSell } from '../../../sim/economy/market';
 import type { MarketState } from '../../../sim/state';
+import { npcName, type SettlementState } from '../../../sim/settlement/state';
 
 export class TradePanel extends Panel {
   objectId = '';
+  /** A market not tied to an object (a visiting merchant). */
+  marketId = '';
   private search = '';
   private searchEl: HTMLInputElement | null = null;
   private lists: HTMLElement[] = [];
@@ -26,8 +29,12 @@ export class TradePanel extends Panel {
     this.interval = 0.3;
   }
 
+  private get key(): string {
+    return this.marketId || marketIdFor(this.objectId);
+  }
+
   private market(): MarketState | undefined {
-    return this.session.sim.state.markets[marketIdFor(this.objectId)];
+    return this.session.sim.state.markets[this.key];
   }
 
   protected override onOpen(): void {
@@ -46,7 +53,7 @@ export class TradePanel extends Panel {
   }
 
   private trade(kind: 'buy' | 'sell', item: string, count: number): void {
-    const r = this.cmd({ type: kind, market: marketIdFor(this.objectId), item, count });
+    const r = this.cmd({ type: kind, market: this.key, item, count });
     if (r.ok) audio.play(kind === 'buy' ? 'pickup' : 'craft');
     else this.host.toast(errorText(r.error ?? 'failed'), 'warn');
     this.invalidate();
@@ -67,7 +74,8 @@ export class TradePanel extends Panel {
     if (!p || !m) return;
     const ctx = this.session.sim.ctx;
     const o = this.session.sim.state.objects[this.objectId];
-    this.titleEl.textContent = o ? objectName(this.content, o.def) : t('panel.trade');
+    const merchant = m.npcId ? (this.session.sim.state.ext.settlement as SettlementState | undefined)?.npcs[m.npcId] : undefined;
+    this.titleEl.textContent = o ? objectName(this.content, o.def) : merchant ? `${t('panel.trade')} — ${npcName(merchant, getLang())}` : t('panel.trade');
     this.searchEl = h('input.search', { type: 'search', placeholder: t('trade.search'), value: this.search });
     this.searchEl.addEventListener('input', () => { this.search = this.searchEl!.value; this.invalidate(); this.update(0); });
 

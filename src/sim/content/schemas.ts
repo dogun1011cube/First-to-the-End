@@ -138,6 +138,17 @@ export const CONTENT_SCHEMAS: Record<ContentKind, Schema> = {
     entries: S.arr(S.obj({ item: ID, count: S.arr(S.int({ min: 1 }), { minItems: 2, maxItems: 2 }), weight: S.num({ min: 0 }) })),
     guaranteed: S.opt(S.arr(stack)), coins: S.opt(S.arr(S.num({ min: 0 }), { minItems: 2, maxItems: 2 })),
   }),
+  traits: S.obj({
+    id: ID, name: S.text(), desc: S.text(true), work: S.opt(S.num({ min: 0.1, max: 5 })), mood: S.opt(S.num({ min: -50, max: 50 })),
+    hunger: S.opt(S.num({ min: 0, max: 5 })), rest: S.opt(S.num({ min: 0, max: 5 })), social: S.opt(S.num({ min: 0, max: 5 })),
+    mealMood: S.opt(S.num({ min: 0, max: 5 })), brave: S.bool(true), fear: S.opt(S.num({ min: 0, max: 5 })), health: S.opt(S.num({ min: 0.1, max: 5 })),
+    skills: S.opt(S.rec(S.num({ min: -10, max: 10 }))), opposes: S.opt(S.arr(ID)),
+  }),
+  cultures: S.obj({
+    id: ID, name: S.text(),
+    first: S.arr(S.obj({ ko: S.str(), en: S.str() }), { minItems: 1 }), second: S.arr(S.obj({ ko: S.str(), en: S.str() }), { minItems: 1 }),
+    skins: S.arr(COLOR, { minItems: 1 }), hairs: S.arr(COLOR, { minItems: 1 }), outfits: S.arr(COLOR, { minItems: 1 }),
+  }),
 };
 
 export const MANIFEST_SCHEMA: Schema = S.obj({

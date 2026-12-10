@@ -1,0 +1,214 @@
+/**
+ * Settlement panels.
+ *
+ * SettlerPanel (right-click a settler): who they are (traits), how they feel (mood with every part
+ * that makes it up, needs), what they do (job buttons, current task, skills, what they carry),
+ * their home and opinion of you, and Talk / Give buttons that run the real commands.
+ *
+ * VillagePanel (N): every house with its verdict and occupant, every settler with mood and job (a
+ * click opens their panel), the merchant's visit, and the village news from the chronicle.
+ */
+import { Panel, invSig, type UiHost } from './base';
+import { h } from '../dom';
+import { bar, button, setBar, slotEl, fillSlot } from '../widgets';
+import { getLang, L, t } from '../../i18n';
+import { errorText, fmt, resolveParams } from '../format';
+import { bindItemTip } from '../tooltip';
+import { audio } from '../../audio';
+import { DAY } from '../../../sim/state';
+import { JOBS, npcName, type NpcState, type SettlementState } from '../../../sim/settlement/state';
+import { moodLabel, moodParts } from '../../../sim/settlement/npcs';
+import { TALK_RANGE } from '../../../sim/settlement/commands';
+import { wrapDx } from '../../../sim/world/constants';
+
+const MOOD_COLOR: Record<string, string> = { happy: '#6ad04a', content: '#a0d050', okay: '#e0c040', unhappy: '#e08040', miserable: '#e04040' };
+
+function village(host: UiHost): SettlementState | undefined {
+  return host.session.sim.state.ext.settlement as SettlementState | undefined;
+}
+
+export class SettlerPanel extends Panel {
+  npcId = '';
+
+  constructor(host: UiHost) {
+    super('settler', t('panel.settler'), host, 'wide');
+    this.interval = 0.5;
+  }
+
+  private npc(): NpcState | undefined {
+    return village(this.host)?.npcs[this.npcId];
+  }
+
+  protected signature(): string {
+    const n = this.npc();
+    if (!n || n.role !== 'settler') {
+      queueMicrotask(() => this.host.close(this.id));
+      return 'gone';
+    }
+    const p = this.player;
+    const inv = this.session.sim.state.inventories[n.inventoryId];
+    const house = n.home ? village(this.host)?.houses[n.home] : undefined;
+    return [
+      n.job, n.task.kind, Math.round(n.mood), Math.round(n.hp), n.memories.map((m) => `${m.id}${m.mood}`).join(','),
+      Math.round(n.needs.hunger / 5), Math.round(n.needs.rest / 5), Math.round(n.needs.social / 5), invSig(inv?.slots), n.leaving ? 1 : 0,
+      house ? `${house.ok}${house.reason ?? ''}${house.comfort}` : '-', p ? n.opinion[p.id] ?? 0 : 0, JSON.stringify(n.stats), JSON.stringify(n.skills), getLang(),
+    ].join('|');
+  }
+
+  private run(type: 'npcTalk' | 'npcGift'): void {
+    const r = this.cmd({ type, npc: this.npcId });
+    if (!r.ok) this.host.toast(errorText(r.error ?? 'failed'), 'warn');
+    else audio.play(type === 'npcGift' ? 'pickup' : 'click');
+    this.invalidate();
+  }
+
+  private setJob(job: string): void {
+    const r = this.cmd({ type: 'npcJob', npc: this.npcId, job });
+    if (!r.ok) this.host.toast(errorText(r.error ?? 'failed'), 'warn');
+    else audio.play('click');
+    this.invalidate();
+  }
+
+  protected render(): void {
+    const n = this.npc();
+    this.body.replaceChildren();
+    if (!n) return;
+    const ctx = this.session.sim.ctx;
+    const p = this.player;
+    const lang = getLang();
+    this.titleEl.textContent = `${t('panel.settler')} — ${npcName(n, lang)}`;
+    const label = moodLabel(n.mood);
+
+    // ── who ──
+    const traits = h('div.chips', null, ...n.traits.map((id) => {
+      const tr = this.content.maps.traits.get(id);
+      return h('span.chip', { 'data-tip': tr?.desc ? L(tr.desc) : '' }, tr ? L(tr.name, id) : id);
+    }));
+    const moodBar = bar(t('settler.mood', { n: Math.round(n.mood), label: t(`mood.${label}`) }), MOOD_COLOR[label] ?? '#e0c040', '☺');
+    setBar(moodBar, n.mood, 100, t('settler.mood', { n: Math.round(n.mood), label: t(`mood.${label}`) }));
+    const hpBar = bar(t('settler.hp', { n: Math.ceil(n.hp), m: n.maxHp }), '#e04848', '♥');
+    setBar(hpBar, n.hp, n.maxHp, t('settler.hp', { n: Math.ceil(n.hp), m: n.maxHp }));
+    const day = Math.floor(n.arrivedAt / DAY) + 1;
+    const head = h('div.char-head', null,
+      h('div.char-name', null, npcName(n, lang)),
+      h('div.dim', null, `${t('settler.arrived', { d: day })} · ${t('settler.doing', { task: t(`task.${n.task.kind}`) })}`),
+      h('div.section-title', null, t('settler.traits')), traits,
+      moodBar.root, hpBar.root,
+      n.leaving || n.unhappySince !== undefined ? h('div.warn-note', null, t('settler.leaving')) : null,
+    );
+
+    // ── feelings ──
+    const feel = h('div.char-col', null, h('div.section-title', null, t('settler.thoughts')));
+    const parts = moodParts(ctx, n).sort((a, b) => a.value - b.value);
+    for (const part of parts) {
+      const text = t(part.key, resolveParams(this.content, part.params ?? {}));
+      feel.appendChild(h('div.kv', null, h('span', null, text), h('span.v', { style: `color:${part.value >= 0 ? 'var(--good)' : 'var(--bad)'}` }, `${part.value > 0 ? '+' : ''}${fmt(part.value, 1)}`)));
+    }
+    feel.appendChild(h('div.section-title', null, t('settler.needs')));
+    const needIcon: Record<string, [string, string]> = { hunger: ['🍖', '#d09040'], rest: ['☾', '#7090e0'], social: ['☻', '#c070c0'] };
+    for (const k of ['hunger', 'rest', 'social'] as const) {
+      const b = bar(t(`need.${k}`), needIcon[k]![1], needIcon[k]![0]);
+      setBar(b, n.needs[k], 100, `${t(`need.${k}`)} ${Math.round(n.needs[k])}`);
+      feel.appendChild(b.root);
+    }
+
+    // ── work ──
+    const work = h('div.char-col', null, h('div.section-title', null, t('settler.job')));
+    work.appendChild(h('div.chips', null, ...JOBS.map((j) => {
+      const el = h('button.chip', { class: `chip${n.job === j ? ' on' : ''}`, 'data-tip': t(`job.${j}.d`), onclick: () => this.setJob(j) }, t(`job.${j}`));
+      return el;
+    })));
+    work.appendChild(h('div.dim', null, t(`job.${n.job}.d`)));
+    work.appendChild(h('div.section-title', null, t('settler.skills')));
+    for (const k of ['farming', 'hauling', 'combat'] as const) work.appendChild(h('div.kv', null, h('span', null, t(`npcskill.${k}`)), h('span.v', null, fmt(n.skills[k], 1))));
+    work.appendChild(h('div.dim', null, t('settler.stats', { h: n.stats.harvested, c: n.stats.hauled, k: n.stats.kills, m: n.stats.meals })));
+    work.appendChild(h('div.section-title', null, t('settler.carrying')));
+    const inv = this.session.sim.state.inventories[n.inventoryId];
+    const slots = h('div.slot-row');
+    let any = false;
+    for (const s of inv?.slots ?? []) {
+      if (!s) continue;
+      any = true;
+      const el = slotEl();
+      fillSlot(el, this.content, s);
+      bindItemTip(el, this.content, () => s);
+      slots.appendChild(el);
+    }
+    work.appendChild(any ? slots : h('div.dim', null, t('settler.nothing')));
+
+    // ── home and you ──
+    const sv = village(this.host);
+    const house = n.home ? sv?.houses[n.home] : undefined;
+    const homeText = !house ? t('settler.homeless') : house.ok ? t('settler.homeOk', { n: fmt(house.comfort, 1) }) : t('settler.homeBad', { reason: t(`house.reason.${house.reason ?? 'not_enclosed'}`) });
+    const near = p ? Math.hypot(wrapDx(p.location.x, n.x, ctx.world.width), p.location.y - n.y) <= TALK_RANGE : false;
+    const talk = button(t('settler.talk'), () => this.run('npcTalk'), 'primary');
+    const gift = button(t('settler.gift'), () => this.run('npcGift'));
+    gift.dataset.tip = t('settler.giftHint');
+    talk.disabled = gift.disabled = !near || !!n.leaving;
+    if (!near) talk.dataset.tip = errorText('too_far');
+    const you = h('div.settler-foot', null,
+      h('div.kv', null, h('span', null, t('settler.home')), h('span.v', { style: `color:${house?.ok ? 'var(--good)' : 'var(--bad)'}` }, homeText)),
+      p ? h('div.kv', null, h('span', null, t('settler.opinion', { n: Math.round(n.opinion[p.id] ?? 0) })), h('span.v', null, '')) : null,
+      h('div.row', null, talk, gift),
+    );
+    this.body.append(head, h('div.char-layout', null, feel, work, h('div.char-col', null, you)));
+  }
+}
+
+export class VillagePanel extends Panel {
+  constructor(host: UiHost) {
+    super('village', t('panel.village'), host, 'wide');
+    this.interval = 1;
+  }
+
+  protected signature(): string {
+    const s = village(this.host);
+    if (!s) return `none|${getLang()}`;
+    const npcs = Object.values(s.npcs).map((n) => `${n.id}${n.job}${Math.round(n.mood)}${n.home ?? ''}${n.task.kind}`).join(',');
+    const houses = Object.values(s.houses).map((hs) => `${hs.bed}${hs.ok}${hs.reason ?? ''}${hs.owner ?? ''}${hs.comfort}`).join(',');
+    return `${npcs}|${houses}|${s.incoming ?? ''}|${s.merchant.nextVisit}|${this.session.sim.state.history.length}|${getLang()}`;
+  }
+
+  protected render(): void {
+    this.body.replaceChildren();
+    const ctx = this.session.sim.ctx;
+    // Read-only: the UI never creates settlement state.
+    const s: SettlementState = village(this.host) ?? { npcs: {}, houses: {}, nextArrival: 0, merchant: { nextVisit: 0, visits: 0 }, arrived: 0 };
+    const lang = getLang();
+    const settlers = Object.values(s.npcs).filter((n) => n.role === 'settler').sort((a, b) => a.arrivedAt - b.arrivedAt);
+
+    const people = h('div.char-col', null, h('div.section-title', null, t('village.settlers', { n: settlers.length })));
+    if (!settlers.length) people.appendChild(h('div.dim', null, t('village.none')));
+    for (const n of settlers) {
+      const label = moodLabel(n.mood);
+      const row = h('div.kv.clickable', { onclick: () => this.host.open('settler', { npcId: n.id }) },
+        h('span', null, `${npcName(n, lang)} · ${t(`job.${n.job}`)}`),
+        h('span.v', { style: `color:${MOOD_COLOR[label]}` }, `${Math.round(n.mood)} ${t(`mood.${label}`)}`),
+      );
+      people.appendChild(row);
+    }
+    if (s.incoming !== undefined) people.appendChild(h('div.good-note', null, t('village.incoming')));
+    const m = Object.values(s.npcs).find((n) => n.role === 'merchant');
+    people.appendChild(h('div.section-title', null, `⚖ ${t('village.merchant')}`));
+    people.appendChild(h('div.dim', null, m ? t('village.merchantHere', { name: npcName(m, lang) }) : t('village.merchantNext', { d: Math.floor(Math.max(s.merchant.nextVisit, ctx.now) / DAY) + 1 })));
+
+    const homes = h('div.char-col', null, h('div.section-title', null, t('village.houses')));
+    const houses = Object.values(s.houses).sort((a, b) => (a.bed < b.bed ? -1 : 1));
+    if (!houses.length) homes.appendChild(h('div.dim', null, t('village.noHouses')));
+    for (const hs of houses) {
+      const bed = ctx.state.objects[hs.bed];
+      const owner = hs.owner ? s.npcs[hs.owner] : undefined;
+      const status = hs.ok ? (owner ? t('village.owner', { name: npcName(owner, lang) }) : t('village.vacant')) : t(`house.reason.${hs.reason ?? 'not_enclosed'}`);
+      homes.appendChild(h('div.kv', { 'data-tip': hs.ok ? t('settler.homeOk', { n: fmt(hs.comfort, 1) }) : '' },
+        h('span', null, bed ? t('village.house', { x: bed.x, y: bed.y }) : hs.bed),
+        h('span.v', { style: `color:${hs.ok ? 'var(--good)' : 'var(--bad)'}` }, status)));
+    }
+
+    const news = h('div.char-col', null, h('div.section-title', null, t('village.news')));
+    const items = this.session.sim.state.history.filter((e) => e.kind === 'settler' || e.kind === 'merchant').slice(-12).reverse();
+    if (!items.length) news.appendChild(h('div.dim', null, t('village.noNews')));
+    for (const e of items) news.appendChild(h('div.kv', null, h('span', null, t(e.text, resolveParams(this.content, e.data ?? {}))), h('span.v.dim', null, t('village.day', { d: e.day + 1 }))));
+
+    this.body.append(h('div.char-layout', null, people, homes, news));
+  }
+}

@@ -19,7 +19,7 @@ export interface UiHost {
   scene: WorldScene;
   settings: ClientSettings;
   toast(text: string, kind?: 'info' | 'good' | 'warn' | 'bad'): void;
-  open(id: string, opts?: { objectId?: string }): void;
+  open(id: string, opts?: { objectId?: string; npcId?: string; marketId?: string }): void;
   close(id?: string): void;
 }
 

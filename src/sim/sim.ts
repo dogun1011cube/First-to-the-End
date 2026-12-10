@@ -32,6 +32,7 @@ import { disturbHabitat, ecologyDay, updateCreatures, updateSpawning } from './e
 import { marketsDay, registerMarketListeners } from './economy/market';
 import { registerPowerListeners, updatePower } from './industry/power';
 import { registerLogisticsListeners, updateBelts, updateInserters } from './industry/logistics';
+import { settlementModule } from './settlement';
 
 export const FRAME_DT = 1 / 60;
 const MAX_STEPS_PER_CALL = 12;
@@ -44,6 +45,8 @@ const MODULES: SystemModule[] = [];
 export function registerSystemModule(m: SystemModule): void {
   if (!MODULES.includes(m)) MODULES.push(m);
 }
+
+registerSystemModule(settlementModule);
 
 export interface SimulationOptions {
   authority?: boolean;

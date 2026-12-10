@@ -12,7 +12,7 @@ import {
   CONTENT_KINDS, type AttributeDef, type BiomeDef, type ContentKind, type ContentPack,
   type DamageTypeDef, type EffectDef, type ItemDef, type MaterialDef, type ModManifest, type ModPack,
   type RecipeDef, type SkillDef, type SpeciesArchetypeDef, type StatDef, type TechDef, type EquipmentSetDef, type BackgroundDef,
-  type TileDef, type WallDef, type ObjectDef, type ObjectFunction, type TreeDef, type LootTableDef,
+  type TileDef, type WallDef, type ObjectDef, type ObjectFunction, type TreeDef, type LootTableDef, type TraitDef, type CultureDef,
 } from './types';
 import { TileRegistry } from './tiles';
 
@@ -22,6 +22,7 @@ type KindMap = {
   attributes: AttributeDef; stats: StatDef; damageTypes: DamageTypeDef; materials: MaterialDef; items: ItemDef;
   recipes: RecipeDef; tiles: TileDef; walls: WallDef; objects: ObjectDef; trees: TreeDef; biomes: BiomeDef; skills: SkillDef; techs: TechDef;
   effects: EffectDef; species: SpeciesArchetypeDef; sets: EquipmentSetDef; backgrounds: BackgroundDef; loot: LootTableDef;
+  traits: TraitDef; cultures: CultureDef;
 };
 
 export interface LoadReport {
@@ -35,7 +36,7 @@ export class ContentDB {
   readonly maps: { [K in ContentKind]: Map<string, KindMap[K]> } = {
     attributes: new Map(), stats: new Map(), damageTypes: new Map(), materials: new Map(), items: new Map(), recipes: new Map(),
     tiles: new Map(), walls: new Map(), objects: new Map(), trees: new Map(), biomes: new Map(), skills: new Map(), techs: new Map(), effects: new Map(), species: new Map(),
-    sets: new Map(), backgrounds: new Map(), loot: new Map(),
+    sets: new Map(), backgrounds: new Map(), loot: new Map(), traits: new Map(), cultures: new Map(),
   };
   /** Recipes and objects gated by each tech (derived from their `requires.techs`). */
   readonly techUnlocks = new Map<string, { recipes: string[]; objects: string[] }>();
@@ -304,6 +305,9 @@ function crossValidate(db: ContentDB): string[] {
   for (const l of db.maps.loot.values()) {
     for (const en of l.entries) if (!hasItem(en.item)) e.push(`loot ${l.id}: unknown item ${en.item}`);
     for (const g of l.guaranteed ?? []) if (!hasItem(g.item)) e.push(`loot ${l.id}: unknown item ${g.item}`);
+  }
+  for (const tr of db.maps.traits.values()) {
+    for (const o of tr.opposes ?? []) if (!db.maps.traits.has(o)) e.push(`trait ${tr.id}: unknown opposed trait ${o}`);
   }
   const sc = findCycle(db.list('skills'));
   if (sc) e.push(`skill prerequisite cycle: ${sc.join(' -> ')}`);

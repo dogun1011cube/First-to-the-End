@@ -13,7 +13,7 @@ import type { ClientSettings } from '../settings';
 export type UiEvent =
   | { type: 'toast'; text: string; kind: 'info' | 'good' | 'warn' | 'bad' }
   | { type: 'saved'; ok: boolean; error?: string }
-  | { type: 'open'; panel: string; objectId?: string }
+  | { type: 'open'; panel: string; objectId?: string; npcId?: string; marketId?: string }
   | { type: 'quit' };
 
 export class Session {

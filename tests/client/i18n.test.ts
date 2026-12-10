@@ -73,3 +73,19 @@ describe('i18n', () => {
     expect(need.filter((k) => !ko.has(k))).toEqual([]);
   });
 });
+
+describe('Korean particles', () => {
+  it('follow the final consonant of the word before them', async () => {
+    const { josa } = await import('../../src/client/i18n');
+    expect(josa('태린', '이(가)')).toBe('이');
+    expect(josa('세라', '이(가)')).toBe('가');
+    expect(josa('곰', '을(를)')).toBe('을');
+    expect(josa('늑대', '을(를)')).toBe('를');
+    expect(josa('칼', '(으)로')).toBe('로');
+    expect(josa('곡괭이', '(으)로')).toBe('로');
+    expect(josa('집', '(으)로')).toBe('으로');
+    expect(josa('3', '은(는)')).toBe('은');
+    expect(josa('2', '은(는)')).toBe('는');
+    expect(josa('Wolf', '이(가)')).toBe('이(가)');
+  });
+});

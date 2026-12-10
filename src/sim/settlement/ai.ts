@@ -1,0 +1,871 @@
+/**
+ * SYSTEM: what settlers do, and how they move.
+ *
+ * Decisions (twice a second, staggered) pick one task by priority:
+ *   leave → threat (guards and the brave fight, others flee) → sleep at night (own bed, or rough)
+ *   → eat when hungry (carried food, then a player chest near home) → chat when lonely
+ *   → job (farmer: harvest ripe crops near home, replant, deliver; hauler: carry loose items to a
+ *     chest; guard: patrol and fight) → wander near home.
+ *
+ * Movement is the platformer body players use: walk, step up one tile, jump three, climb ladders,
+ * drop through platforms, open closed doors on the way and shut them behind. A bounded A* route
+ * (./path) is planned when the task's target moves and re-planned when stuck; with no route in
+ * range they steer straight at the target. A settler who stays stuck gives the task up (and, if
+ * nobody is watching, is moved to where they were going). Settlers in unloaded chunks do not move;
+ * they eat from chests near home and sleep at night in the abstract, and do no field work until a
+ * player is near.
+ */
+import { cache, notify, type SimContext } from '../context';
+import type { DropState, ObjectState } from '../state';
+import { DAY } from '../state';
+import { capacityFor, countItem, getInventory, Transaction } from '../actor/inventory';
+import { GRAVITY, moveBody, type Body } from '../actor/physics';
+import { damageCreature } from '../combat/combat';
+import { K_CROP } from '../content/tiles';
+import { CHUNK_SHIFT, META_VAR_MASK, WORLD_HEIGHT, wrapDx } from '../world/constants';
+import { dayFraction } from '../world/weather';
+import { findStandSpot } from '../world/spawn';
+import { rollStacks, spawnDrop } from '../world/drops';
+import { breakTile, placeTile, tileDropDefs } from '../world/terrain';
+import { settlement, type NpcState, type NpcTask } from './state';
+import { findRoute, SPAN, type Waypoint } from './path';
+import {
+  eatFromSlot, feed, foodValue, isBrave, killNpc, NPC_H, NPC_W, practise, remember, removeNpc, workSpeed,
+} from './npcs';
+
+export const WALK = 4.2;
+export const HURRY = 6;
+/** Work radius around home (crops, loose items) and how far they look for a chest. */
+export const WORK_R = 32;
+export const CHEST_R = 40;
+/** Hostile creatures this close make settlers react. */
+export const THREAT_R = 10;
+export const GUARD_R = 16;
+const DECIDE_EVERY = 30; // ticks (0.5 s)
+const DELIVER_AT = 8;
+const SEEDS_KEPT = 10;
+const STUCK_TELEPORT = 6;
+const STUCK_GIVE_UP = 12;
+const WATCH_R = 28;
+
+interface NpcMotion {
+  grounded: boolean;
+  stuck: number;
+  jumpCd: number;
+  hitCd: number;
+  /** Door this settler opened and should close behind them. */
+  door?: string;
+  /** Targets that failed recently (unreachable): id → time. */
+  failed: Record<string, number>;
+  /** Planned route to the task's position (`none`: no route found, steer straight). */
+  route?: { pts: Waypoint[]; i: number; tx: number; ty: number; at: number; none: boolean; sx: number };
+}
+
+/** Route searches allowed per frame across everyone (the rest steer straight until next frame). */
+const ROUTES_PER_TICK = 2;
+const REPLAN_EVERY = 10;
+
+function motions(ctx: SimContext): Map<string, NpcMotion> {
+  return cache(ctx, 'npc.motion', () => new Map<string, NpcMotion>());
+}
+
+export function motionOfNpc(ctx: SimContext, id: string): NpcMotion {
+  const all = motions(ctx);
+  let m = all.get(id);
+  if (!m) {
+    m = { grounded: false, stuck: 0, jumpCd: 0, hitCd: 0, failed: {} };
+    all.set(id, m);
+  }
+  return m;
+}
+
+export function isNight(time: number): boolean {
+  const f = dayFraction(time);
+  return f >= 0.85 || f < 0.25;
+}
+
+/** Is the ground around this person loaded? (Unloaded areas are not simulated tile by tile.) */
+export function npcLoaded(ctx: SimContext, x: number, y: number): boolean {
+  const t = ctx.world.tiles;
+  const xi = Math.floor(x), yi = Math.floor(y);
+  for (const dx of [-3, 3]) for (const dy of [-4, 2]) {
+    const cy = (yi + dy) >> CHUNK_SHIFT;
+    if (cy < 0 || cy >= WORLD_HEIGHT >> CHUNK_SHIFT) continue;
+    if (!t.hasChunk((xi + dx) >> CHUNK_SHIFT, cy)) return false;
+  }
+  return true;
+}
+
+/** Where a settler's life is centred: their bed, else where they stand. */
+export function anchorOf(ctx: SimContext, n: NpcState): { x: number; y: number } {
+  if (n.post) return n.post;
+  const bed = n.home ? ctx.state.objects[n.home] : undefined;
+  if (bed) return { x: bed.x + 1.5, y: bed.y + 1 };
+  return { x: n.x, y: n.y };
+}
+
+function bedSpot(ctx: SimContext, n: NpcState): { x: number; y: number } | null {
+  if (!n.home) return null;
+  const h = settlement(ctx).houses[n.home];
+  const bed = ctx.state.objects[n.home];
+  if (!h?.ok || !bed) return null;
+  return { x: bed.x + 1.5, y: bed.y + 1 };
+}
+
+function setTask(ctx: SimContext, n: NpcState, t: Omit<NpcTask, 'since'>): void {
+  n.task = { ...t, since: ctx.now };
+}
+
+function playerNear(ctx: SimContext, x: number, y: number, r: number): boolean {
+  for (const p of Object.values(ctx.state.players)) {
+    if (p.online === false || !p.status.alive) continue;
+    if (Math.hypot(wrapDx(x, p.location.x, ctx.world.width), p.location.y - y) < r) return true;
+  }
+  return false;
+}
+
+// ───────────── lookups ─────────────
+
+function hostileNear(ctx: SimContext, x: number, y: number, r: number): { id: string; d: number; dx: number } | null {
+  let best: { id: string; d: number; dx: number } | null = null;
+  for (const c of Object.values(ctx.state.creatures)) {
+    const sp = ctx.content.maps.species.get(c.species);
+    if (!sp?.hostile) continue;
+    const dx = wrapDx(x, c.x, ctx.world.width);
+    const d = Math.hypot(dx, c.y - y);
+    if (d <= r && (!best || d < best.d)) best = { id: c.id, d, dx };
+  }
+  return best;
+}
+
+/** Player-built chests (storage that is not a machine or a loot container), refreshed every 5 s. */
+function chests(ctx: SimContext): ObjectState[] {
+  const c = cache(ctx, 'npc.chests', () => ({ t: -1e9, ids: [] as string[] }));
+  if (ctx.now - c.t > 5) {
+    c.t = ctx.now;
+    c.ids = [];
+    for (const o of Object.values(ctx.state.objects)) {
+      if (!o.inventoryId || o.owner === 'world') continue;
+      const fns = ctx.content.maps.objects.get(o.def)?.functions ?? [];
+      if (!fns.some((f) => f.type === 'storage') || fns.some((f) => f.type === 'power' || f.type === 'crafter' || f.type === 'loot')) continue;
+      c.ids.push(o.id);
+    }
+    c.ids.sort();
+  }
+  return c.ids.map((id) => ctx.state.objects[id]).filter((o): o is ObjectState => !!o);
+}
+
+function distTo(ctx: SimContext, ax: number, ay: number, bx: number, by: number): number {
+  return Math.hypot(wrapDx(ax, bx, ctx.world.width), by - ay);
+}
+
+/** Best food in a chest near home: [chest, slot, food value]. */
+function chestFood(ctx: SimContext, n: NpcState): { chest: ObjectState; slot: number; food: number } | null {
+  const a = anchorOf(ctx, n);
+  let best: { chest: ObjectState; slot: number; food: number; d: number } | null = null;
+  for (const o of chests(ctx)) {
+    const d = distTo(ctx, a.x, a.y, o.x + 1, o.y);
+    if (d > CHEST_R) continue;
+    const inv = ctx.state.inventories[o.inventoryId!];
+    if (!inv) continue;
+    for (let i = 0; i < inv.slots.length; i++) {
+      const st = inv.slots[i];
+      if (!st) continue;
+      const food = foodValue(ctx.content.maps.items.get(st.item));
+      if (food <= 0) continue;
+      // Prefer cooked food, then the nearest chest.
+      const score = (st.item.startsWith('raw_') ? 0 : food) - d * 0.1;
+      if (!best || score > (best.food - best.d * 0.1)) best = { chest: o, slot: i, food: st.item.startsWith('raw_') ? 0 : food, d };
+    }
+  }
+  return best ? { chest: best.chest, slot: best.slot, food: best.food } : null;
+}
+
+function ownFoodSlot(ctx: SimContext, n: NpcState): number {
+  const inv = getInventory(ctx, n.inventoryId);
+  let best = -1, bestV = 0;
+  for (let i = 0; i < inv.slots.length; i++) {
+    const st = inv.slots[i];
+    if (!st) continue;
+    const v = foodValue(ctx.content.maps.items.get(st.item));
+    if (v > bestV) { best = i; bestV = v; }
+  }
+  return best;
+}
+
+function claimed(ctx: SimContext, n: NpcState, target: string): boolean {
+  for (const o of Object.values(settlement(ctx).npcs)) if (o.id !== n.id && o.task.target === target) return true;
+  return false;
+}
+
+function ripeCrop(ctx: SimContext, n: NpcState, m: NpcMotion): { x: number; y: number; key: string } | null {
+  const w = ctx.world;
+  const a = anchorOf(ctx, n);
+  let best: { x: number; y: number; key: string; d: number } | null = null;
+  for (const key of Object.keys(ctx.state.world.plants)) {
+    const comma = key.indexOf(',');
+    const x = Number(key.slice(0, comma)), y = Number(key.slice(comma + 1));
+    if (Math.abs(wrapDx(a.x, x + 0.5, w.width)) > WORK_R || Math.abs(y - a.y) > WORK_R) continue;
+    if (!w.tiles.hasChunk(x >> CHUNK_SHIFT, y >> CHUNK_SHIFT)) continue;
+    const t = w.tiles.fg(x, y);
+    const def = w.reg.tiles[t];
+    if (!def?.grow || w.reg.kind[t] !== K_CROP) continue;
+    if ((w.tiles.meta(x, y) & META_VAR_MASK) < def.grow.stages - 1) continue;
+    const id = `crop:${key}`;
+    if ((m.failed[id] ?? -1e9) > ctx.now - 60 || claimed(ctx, n, id)) continue;
+    const d = distTo(ctx, n.x, n.y, x + 0.5, y + 1);
+    if (!best || d < best.d) best = { x, y, key: id, d };
+  }
+  return best;
+}
+
+function looseDrop(ctx: SimContext, n: NpcState, m: NpcMotion): DropState | null {
+  const a = anchorOf(ctx, n);
+  const held = ctx.transient.caches.get('drops.held') as Set<string> | undefined;
+  const inv = getInventory(ctx, n.inventoryId);
+  let best: DropState | null = null, bestD = Infinity;
+  for (const d of Object.values(ctx.state.drops)) {
+    if (d.stack.item === 'death_pack' || held?.has(d.id) || ctx.now - d.t < 20) continue;
+    if (Math.abs(wrapDx(a.x, d.x, ctx.world.width)) > WORK_R || Math.abs(d.y - a.y) > WORK_R) continue;
+    if ((m.failed[d.id] ?? -1e9) > ctx.now - 60 || claimed(ctx, n, d.id)) continue;
+    if (capacityFor(ctx, inv, d.stack.item) <= 0) continue;
+    const dist = distTo(ctx, n.x, n.y, d.x, d.y);
+    if (dist < bestD) { best = d; bestD = dist; }
+  }
+  return best;
+}
+
+/** Items this settler should hand in (all but the seeds a farmer keeps). */
+function deliverable(ctx: SimContext, n: NpcState): number {
+  const inv = getInventory(ctx, n.inventoryId);
+  let count = 0;
+  const seedsSeen: Record<string, number> = {};
+  for (const st of inv.slots) {
+    if (!st) continue;
+    if (n.job === 'farmer' && ctx.content.maps.items.get(st.item)?.place?.tile) {
+      const kept = seedsSeen[st.item] ?? 0;
+      const keep = Math.max(0, Math.min(st.count, SEEDS_KEPT - kept));
+      seedsSeen[st.item] = kept + keep;
+      count += st.count - keep;
+    } else count += st.count;
+  }
+  return count;
+}
+
+function stacksUsed(ctx: SimContext, n: NpcState): number {
+  return getInventory(ctx, n.inventoryId).slots.filter((s) => s).length;
+}
+
+function nearestChest(ctx: SimContext, n: NpcState, m: NpcMotion): ObjectState | null {
+  const a = anchorOf(ctx, n);
+  let best: ObjectState | null = null, bestD = Infinity;
+  for (const o of chests(ctx)) {
+    if ((m.failed[o.id] ?? -1e9) > ctx.now - 60) continue;
+    const da = distTo(ctx, a.x, a.y, o.x + 1, o.y);
+    if (da > CHEST_R) continue;
+    if (!ctx.state.inventories[o.inventoryId!]) continue;
+    // A full chest may still top up stacks; a delivery that moves nothing marks it failed for a minute.
+    const d = distTo(ctx, n.x, n.y, o.x + 1, o.y);
+    if (d < bestD) { best = o; bestD = d; }
+  }
+  return best;
+}
+
+function onceADay(ctx: SimContext, n: NpcState, key: string): boolean {
+  const c = cache(ctx, 'npc.nag', () => new Map<string, number>());
+  const k = `${n.id}:${key}`;
+  if ((c.get(k) ?? -1e9) > ctx.now - DAY) return false;
+  c.set(k, ctx.now);
+  return true;
+}
+
+// ───────────── decisions ─────────────
+
+export function decide(ctx: SimContext, n: NpcState, m: NpcMotion, loaded: boolean): void {
+  const t = n.task;
+  if (n.leaving) return;
+  if (!loaded) return abstractLife(ctx, n);
+  if (n.role === 'merchant') return decideMerchant(ctx, n);
+  const night = isNight(ctx.now);
+  // ── threat ──
+  const threat = hostileNear(ctx, n.x, n.y - 1.3, t.kind === 'sleep' ? 6 : n.job === 'guard' ? GUARD_R : THREAT_R);
+  if (threat) {
+    // Caught (bitten just now, the monster at arm's length): running is hopeless, fight back.
+    const cornered = threat.d < 2.4 && ctx.now - (n.hurtAt ?? -1e9) < 4;
+    if (n.job === 'guard' || isBrave(ctx, n) || cornered) {
+      if (t.kind !== 'guard' || t.target !== threat.id) setTask(ctx, n, { kind: 'guard', x: n.x, y: n.y, target: threat.id });
+    } else {
+      if (t.kind !== 'flee') remember(ctx, n, 'saw_monster', undefined, traitsFear(ctx, n));
+      const bed = bedSpot(ctx, n);
+      // Run home if home lies away from the monster, else just away.
+      const away = bed && Math.sign(wrapDx(n.x, bed.x, ctx.world.width)) !== Math.sign(threat.dx) ? bed.x : n.x - Math.sign(threat.dx || 1) * 14;
+      setTask(ctx, n, { kind: 'flee', x: ctx.world.wrap(away), y: n.y, target: threat.id, until: ctx.now + 4 });
+    }
+    return;
+  }
+  if (t.kind === 'flee' && (t.until ?? 0) > ctx.now) return;
+  // ── sleep ──
+  if (t.kind === 'sleep') {
+    if (!night && n.needs.rest > 60) wake(ctx, n);
+    else return;
+  }
+  const tired = night || n.needs.rest < 12;
+  if (tired) {
+    const bed = bedSpot(ctx, n);
+    if (bed) {
+      if (Math.abs(wrapDx(n.x, bed.x, ctx.world.width)) < 0.9 && Math.abs(bed.y - n.y) < 1.5) setTask(ctx, n, { kind: 'sleep', x: bed.x, y: bed.y, target: n.home });
+      else if (routeFailed(ctx, n, m, bed.x, bed.y)) {
+        // No way in (a door only reachable over a wall, say): sleep rough and say so.
+        setTask(ctx, n, { kind: 'sleep', x: n.x, y: n.y });
+        if (n.role === 'settler' && onceADay(ctx, n, 'nopath')) notify(ctx, undefined, 'msg.settlerNoPath', { nameKo: n.name.ko, nameEn: n.name.en }, 'warn');
+      } else if (t.kind !== 'go_home') setTask(ctx, n, { kind: 'go_home', x: bed.x, y: bed.y, target: n.home });
+      return;
+    }
+    setTask(ctx, n, { kind: 'sleep', x: n.x, y: n.y });
+    return;
+  }
+  // Keep working on a started job.
+  if ((t.kind === 'eat' || t.kind === 'harvest' || t.kind === 'pick' || t.kind === 'deliver' || t.kind === 'chat' || t.kind === 'go_home') && stillValid(ctx, n, m)) return;
+  // ── eat ──
+  if (n.needs.hunger < 40) {
+    const slot = ownFoodSlot(ctx, n);
+    if (slot >= 0) {
+      setTask(ctx, n, { kind: 'eat', x: n.x, y: n.y, progress: 0 });
+      return;
+    }
+    const cf = chestFood(ctx, n);
+    if (cf) {
+      setTask(ctx, n, { kind: 'eat', x: cf.chest.x + 1, y: cf.chest.y + 1, target: cf.chest.id, progress: 0 });
+      return;
+    }
+    if (n.needs.hunger < 20) {
+      remember(ctx, n, 'hungry_no_food');
+      if (onceADay(ctx, n, 'hungry')) notify(ctx, undefined, 'msg.settlerHungry', { nameKo: n.name.ko, nameEn: n.name.en }, 'warn');
+    }
+  }
+  // ── chat ──
+  if (n.needs.social < 50 && ctx.now - (n.lastChat ?? -1e9) > 120) {
+    const friend = Object.values(settlement(ctx).npcs).find((o) => o.id !== n.id && o.role === 'settler' && !o.leaving && (o.task.kind === 'wander' || o.task.kind === 'guard' && !o.task.target)
+      && distTo(ctx, n.x, n.y, o.x, o.y) < 14 && ctx.now - (o.lastChat ?? -1e9) > 60);
+    if (friend) {
+      setTask(ctx, n, { kind: 'chat', x: friend.x, y: friend.y, target: friend.id, progress: 0 });
+      setTask(ctx, friend, { kind: 'chat', x: n.x, y: n.y, target: n.id, progress: 0 });
+      return;
+    }
+  }
+  // ── job ──
+  if (n.job === 'farmer' || n.job === 'hauler') {
+    const full = stacksUsed(ctx, n) >= getInventory(ctx, n.inventoryId).slots.length;
+    const toHand = deliverable(ctx, n);
+    if (toHand >= DELIVER_AT || full && toHand > 0) {
+      if (startDeliver(ctx, n, m)) return;
+    }
+    if (!full) {
+      if (n.job === 'farmer') {
+        const c = ripeCrop(ctx, n, m);
+        if (c) {
+          setTask(ctx, n, { kind: 'harvest', x: c.x + 0.5, y: c.y + 1, target: c.key, progress: 0 });
+          return;
+        }
+      } else {
+        const d = looseDrop(ctx, n, m);
+        if (d) {
+          setTask(ctx, n, { kind: 'pick', x: d.x, y: d.y, target: d.id, progress: 0 });
+          return;
+        }
+      }
+    }
+    if (toHand > 0 && startDeliver(ctx, n, m)) return;
+    if (full && toHand > 0 && onceADay(ctx, n, 'nochest')) notify(ctx, undefined, 'msg.settlerNoChest', { nameKo: n.name.ko, nameEn: n.name.en }, 'warn');
+  }
+  if (n.job === 'guard') {
+    patrol(ctx, n, 12);
+    return;
+  }
+  wander(ctx, n, 10, m);
+}
+
+function traitsFear(ctx: SimContext, n: NpcState): number {
+  let f = 1;
+  for (const id of n.traits) f *= ctx.content.maps.traits.get(id)?.fear ?? 1;
+  return f;
+}
+
+function startDeliver(ctx: SimContext, n: NpcState, m: NpcMotion): boolean {
+  const chest = nearestChest(ctx, n, m);
+  if (!chest) return false;
+  setTask(ctx, n, { kind: 'deliver', x: chest.x + 1, y: chest.y + 1, target: chest.id, progress: 0 });
+  return true;
+}
+
+/**
+ * The last route planned toward (x, y) found no way there (within route range, recently). Out of
+ * range is not a failure: they steer straight and try again when closer.
+ */
+function routeFailed(ctx: SimContext, n: NpcState, m: NpcMotion, x: number, y: number): boolean {
+  const r = m.route;
+  const W = ctx.world.width;
+  return !!r && r.none && ctx.now - r.at < 30 && Math.abs(wrapDx(r.tx, x, W)) < 2.5 && Math.abs(r.ty - y) < 3
+    && Math.abs(wrapDx(n.x, x, W)) < SPAN - 6;
+}
+
+function stillValid(ctx: SimContext, n: NpcState, m: NpcMotion): boolean {
+  const t = n.task;
+  if (ctx.now - t.since > 60) return false;
+  switch (t.kind) {
+    case 'eat': return !t.target || !!ctx.state.objects[t.target];
+    case 'deliver': return !!t.target && !!ctx.state.objects[t.target];
+    case 'pick': return !!t.target && !!ctx.state.drops[t.target];
+    case 'harvest': return true;
+    // A newcomer (or someone sent home) keeps walking until they are at the bed.
+    case 'go_home': return !!n.home && n.home === t.target && Math.abs(wrapDx(n.x, t.x, ctx.world.width)) > 1.5 && !routeFailed(ctx, n, m, t.x, t.y);
+    case 'chat': {
+      const o = t.target ? settlement(ctx).npcs[t.target] : undefined;
+      return !!o && o.task.kind === 'chat' && o.task.target === n.id;
+    }
+    default: return false;
+  }
+}
+
+function wake(ctx: SimContext, n: NpcState): void {
+  const slept = ctx.now - n.task.since;
+  if (slept > 90 && n.role === 'settler') remember(ctx, n, n.task.target && n.task.target === n.home && bedSpot(ctx, n) ? 'slept_in_bed' : 'slept_outside');
+  setTask(ctx, n, { kind: 'wander', x: n.x, y: n.y, until: ctx.now + 2 });
+}
+
+function wander(ctx: SimContext, n: NpcState, range: number, m?: NpcMotion): void {
+  const t = n.task;
+  const W = ctx.world.width;
+  const a = anchorOf(ctx, n);
+  // Far from home (after fleeing, a long haul, or a fresh arrival): walk straight back, no dawdling
+  // (unless the way back was just found blocked).
+  const far = Math.abs(wrapDx(n.x, a.x, W)) > range + 4 && !(m && routeFailed(ctx, n, m, a.x, a.y));
+  const headingHome = Math.abs(wrapDx(t.x, a.x, W)) <= range;
+  if (t.kind === 'wander' && (t.until ?? 0) > ctx.now && (!far || headingHome)) return;
+  const rng = ctx.rng(`npcwander:${n.id}`);
+  if (far) {
+    setTask(ctx, n, { kind: 'wander', x: ctx.world.wrap(a.x + rng.range(-2, 2)), y: a.y, until: ctx.now + 40 });
+    return;
+  }
+  const idle = rng.chance(0.4);
+  const x = idle ? n.x : ctx.world.wrap(a.x + rng.range(-range, range));
+  setTask(ctx, n, { kind: 'wander', x, y: n.y, until: ctx.now + rng.range(3, 8) });
+}
+
+function patrol(ctx: SimContext, n: NpcState, range: number): void {
+  const t = n.task;
+  if (t.kind === 'guard' && !t.target && (t.until ?? 0) > ctx.now) return;
+  const rng = ctx.rng(`npcpatrol:${n.id}`);
+  const a = anchorOf(ctx, n);
+  const side = t.x > a.x ? -1 : 1;
+  setTask(ctx, n, { kind: 'guard', x: ctx.world.wrap(a.x + side * rng.range(range * 0.5, range)), y: n.y, until: ctx.now + rng.range(5, 10) });
+}
+
+function decideMerchant(ctx: SimContext, n: NpcState): void {
+  const threat = hostileNear(ctx, n.x, n.y - 1.3, THREAT_R);
+  if (threat) {
+    setTask(ctx, n, { kind: 'flee', x: ctx.world.wrap(n.x - Math.sign(threat.dx || 1) * 12), y: n.y, target: threat.id, until: ctx.now + 4 });
+    return;
+  }
+  if (n.task.kind === 'flee' && (n.task.until ?? 0) > ctx.now) return;
+  const post = n.post ?? { x: n.x, y: n.y };
+  if (Math.abs(wrapDx(n.x, post.x, ctx.world.width)) > 5) {
+    if (n.task.kind !== 'visit') setTask(ctx, n, { kind: 'visit', x: post.x, y: post.y });
+    return;
+  }
+  // Face a nearby customer, else browse the spot.
+  const p = Object.values(ctx.state.players).find((pl) => pl.status.alive && Math.abs(wrapDx(n.x, pl.location.x, ctx.world.width)) < 6 && Math.abs(pl.location.y - n.y) < 4);
+  if (p) {
+    n.facing = wrapDx(n.x, p.location.x, ctx.world.width) >= 0 ? 1 : -1;
+    setTask(ctx, n, { kind: 'wander', x: n.x, y: n.y, until: ctx.now + 2 });
+    return;
+  }
+  wander(ctx, n, 3);
+}
+
+/** Life away from players: eat from chests near home, sleep at night (no walking, no field work). */
+function abstractLife(ctx: SimContext, n: NpcState): void {
+  if (n.role === 'merchant') return;
+  const night = isNight(ctx.now);
+  if (n.task.kind === 'sleep') {
+    if (!night && n.needs.rest > 60) wake(ctx, n);
+    return;
+  }
+  if (night || n.needs.rest < 12) {
+    setTask(ctx, n, { kind: 'sleep', x: n.x, y: n.y, ...(bedSpot(ctx, n) ? { target: n.home } : {}) });
+    return;
+  }
+  if (n.needs.hunger < 40) {
+    const slot = ownFoodSlot(ctx, n);
+    if (slot >= 0) { eatFromSlot(ctx, n, slot); return; }
+    const cf = chestFood(ctx, n);
+    if (cf) takeAndEat(ctx, n, cf.chest, cf.slot);
+  }
+  if (n.task.kind !== 'wander') setTask(ctx, n, { kind: 'wander', x: n.x, y: n.y });
+}
+
+function takeAndEat(ctx: SimContext, n: NpcState, chest: ObjectState, slot: number): boolean {
+  const inv = chest.inventoryId ? ctx.state.inventories[chest.inventoryId] : undefined;
+  const st = inv?.slots[slot];
+  if (!inv || !st) return false;
+  const food = foodValue(ctx.content.maps.items.get(st.item));
+  if (food <= 0) return false;
+  const item = st.item;
+  const r = new Transaction(ctx).removeSlot(inv.id, slot, 1).commit();
+  if (!r.ok) return false;
+  feed(ctx, n, item, food);
+  return true;
+}
+
+// ───────────── doing the task once there ─────────────
+
+function arrived(ctx: SimContext, n: NpcState, reach = 0.8): boolean {
+  const t = n.task;
+  return Math.abs(wrapDx(n.x, t.x, ctx.world.width)) < reach && Math.abs(t.y - n.y) < 2.6;
+}
+
+function work(ctx: SimContext, n: NpcState, m: NpcMotion, dt: number): void {
+  const t = n.task;
+  switch (t.kind) {
+    case 'eat': {
+      if (!arrived(ctx, n, t.target ? 2.2 : 0.8)) return;
+      t.progress = (t.progress ?? 0) + dt;
+      if (t.progress < 1.5) return;
+      if (t.target) {
+        const chest = ctx.state.objects[t.target];
+        const cf = chest ? chestFood(ctx, n) : null;
+        if (!cf || cf.chest.id !== t.target || !takeAndEat(ctx, n, cf.chest, cf.slot)) m.failed[t.target] = ctx.now;
+      } else {
+        const slot = ownFoodSlot(ctx, n);
+        if (slot >= 0) eatFromSlot(ctx, n, slot);
+      }
+      setTask(ctx, n, { kind: 'wander', x: n.x, y: n.y, until: ctx.now + 1 });
+      return;
+    }
+    case 'harvest': {
+      if (!arrived(ctx, n, 1.4)) return;
+      t.progress = (t.progress ?? 0) + dt * workSpeed(ctx, n, 'farming');
+      if (t.progress < 1.6) return;
+      harvest(ctx, n, t.target!);
+      setTask(ctx, n, { kind: 'wander', x: n.x, y: n.y, until: ctx.now + 0.5 });
+      return;
+    }
+    case 'pick': {
+      const d = t.target ? ctx.state.drops[t.target] : undefined;
+      if (!d) { setTask(ctx, n, { kind: 'wander', x: n.x, y: n.y, until: ctx.now + 0.5 }); return; }
+      t.x = d.x;
+      t.y = d.y;
+      if (!arrived(ctx, n, 1.2)) return;
+      pickDrop(ctx, n, d);
+      setTask(ctx, n, { kind: 'wander', x: n.x, y: n.y, until: ctx.now + 0.3 });
+      return;
+    }
+    case 'deliver': {
+      if (!arrived(ctx, n, 2.2)) return;
+      t.progress = (t.progress ?? 0) + dt * workSpeed(ctx, n, 'hauling');
+      if (t.progress < 1) return;
+      const moved = deliver(ctx, n, t.target!);
+      if (!moved) m.failed[t.target!] = ctx.now;
+      setTask(ctx, n, { kind: 'wander', x: n.x, y: n.y, until: ctx.now + 1 });
+      return;
+    }
+    case 'chat': {
+      const o = t.target ? settlement(ctx).npcs[t.target] : undefined;
+      if (!o) { setTask(ctx, n, { kind: 'wander', x: n.x, y: n.y }); return; }
+      t.x = o.x;
+      t.y = o.y;
+      if (!arrived(ctx, n, 2)) return;
+      t.progress = (t.progress ?? 0) + dt;
+      if (t.progress < 4) return;
+      for (const [a, b] of [[n, o], [o, n]] as const) {
+        a.needs.social = Math.min(100, a.needs.social + 20);
+        a.opinion[b.id] = Math.min(100, (a.opinion[b.id] ?? 0) + 2);
+        a.lastChat = ctx.now;
+        remember(ctx, a, 'chatted', b.id);
+        setTask(ctx, a, { kind: 'wander', x: a.x, y: a.y, until: ctx.now + 2 });
+      }
+      return;
+    }
+    case 'guard': {
+      const c = t.target ? ctx.state.creatures[t.target] : undefined;
+      if (!t.target) return;
+      if (!c) {
+        // Gone (killed or fled).
+        setTask(ctx, n, { kind: 'guard', x: n.x, y: n.y, until: ctx.now + 1 });
+        return;
+      }
+      t.x = c.x;
+      t.y = c.y;
+      m.hitCd = Math.max(0, m.hitCd - dt);
+      const sp = ctx.content.maps.species.get(c.species);
+      const dx = wrapDx(n.x, c.x, ctx.world.width);
+      const reach = 1.4 + (sp?.body.w ?? 1) / 2;
+      if (Math.abs(dx) < reach && Math.abs(c.y - (sp?.body.h ?? 1) / 2 - (n.y - 1.3)) < 2.4 && m.hitCd <= 0) {
+        m.hitCd = 0.9;
+        n.facing = dx >= 0 ? 1 : -1;
+        // Guards hit properly; anyone else defending themselves, bare-handed, less so.
+        const dmg = (6 + 1.5 * n.skills.combat) * (n.job === 'guard' ? 1 : 0.6);
+        damageCreature(ctx, c, { physical: dmg }, n.id, { dir: n.facing, power: 6 }, false);
+        practise(n, 'combat', 0.03);
+        if (!ctx.state.creatures[c.id]) {
+          n.stats.kills++;
+          practise(n, 'combat', 0.2);
+          remember(ctx, n, 'defended');
+        }
+      }
+      return;
+    }
+    default:
+      return;
+  }
+}
+
+function harvest(ctx: SimContext, n: NpcState, key: string): void {
+  const w = ctx.world;
+  const [xs, ys] = key.slice('crop:'.length).split(',');
+  const x = Number(xs), y = Number(ys);
+  const t = w.tiles.fg(x, y);
+  const def = w.reg.tiles[t];
+  if (!def?.grow || w.reg.kind[t] !== K_CROP || (w.tiles.meta(x, y) & META_VAR_MASK) < def.grow.stages - 1) return;
+  const stacks = rollStacks(ctx, tileDropDefs(ctx, t, w.tiles.meta(x, y)), `npcharv:${x},${y}`);
+  if (!breakTile(ctx, x, y, { by: n.id, drop: false })) return;
+  const inv = getInventory(ctx, n.inventoryId);
+  for (const st of stacks) {
+    const fit = Math.min(st.count, capacityFor(ctx, inv, st.item));
+    if (fit > 0 && new Transaction(ctx).add(inv.id, { ...st, count: fit }).commit().ok) st.count -= fit;
+    if (st.count > 0) spawnDrop(ctx, st, x + 0.5, y + 0.5);
+  }
+  // Replant with a seed from the harvest (or carried ones).
+  const seed = ctx.content.placedBy.get(`tile:${def.id}`);
+  if (seed && countItem(inv, seed) > 0 && placeTile(ctx, t, x, y) === null) new Transaction(ctx).remove(inv.id, seed, 1).commit();
+  n.stats.harvested++;
+  practise(n, 'farming', 0.05);
+  remember(ctx, n, 'good_work');
+}
+
+function pickDrop(ctx: SimContext, n: NpcState, d: DropState): void {
+  const inv = getInventory(ctx, n.inventoryId);
+  const cap = capacityFor(ctx, inv, d.stack.item);
+  const take = Math.min(cap, d.stack.count);
+  if (take <= 0) return;
+  if (!new Transaction(ctx).add(inv.id, { ...d.stack, count: take }).commit().ok) return;
+  d.stack.count -= take;
+  if (d.stack.count <= 0) delete ctx.state.drops[d.id];
+  n.stats.hauled += take;
+  practise(n, 'hauling', 0.03);
+}
+
+/** Hand everything deliverable to a chest. Returns whether anything moved. */
+function deliver(ctx: SimContext, n: NpcState, chestId: string): boolean {
+  const chest = ctx.state.objects[chestId];
+  if (!chest?.inventoryId) return false;
+  const inv = getInventory(ctx, n.inventoryId);
+  let moved = false;
+  const keptSeeds: Record<string, number> = {};
+  for (let i = 0; i < inv.slots.length; i++) {
+    const st = inv.slots[i];
+    if (!st) continue;
+    let count = st.count;
+    if (n.job === 'farmer' && ctx.content.maps.items.get(st.item)?.place?.tile) {
+      const kept = keptSeeds[st.item] ?? 0;
+      const keep = Math.max(0, Math.min(st.count, SEEDS_KEPT - kept));
+      keptSeeds[st.item] = kept + keep;
+      count -= keep;
+    }
+    if (count <= 0) continue;
+    const target = ctx.state.inventories[chest.inventoryId];
+    if (!target) return moved;
+    const fit = Math.min(count, capacityFor(ctx, target, st.item));
+    if (fit <= 0) continue;
+    if (new Transaction(ctx).transferSlot(inv.id, i, fit, chest.inventoryId).commit().ok) moved = true;
+  }
+  if (moved) {
+    ctx.events.emit('item.delivered', { objectId: chestId, item: 'npc', count: 0 });
+    remember(ctx, n, 'good_work');
+  }
+  return moved;
+}
+
+// ───────────── movement ─────────────
+
+function doorAhead(ctx: SimContext, n: NpcState, dir: number): ObjectState | null {
+  const w = ctx.world;
+  const tx = Math.floor(n.x + dir * (NPC_W / 2 + 0.3));
+  for (let ty = Math.floor(n.y - 0.5); ty >= Math.floor(n.y - NPC_H + 0.2); ty--) {
+    const o = w.objectAt(tx, ty);
+    if (!o || o.state.open) continue;
+    if (ctx.content.maps.objects.get(o.def)?.functions?.some((f) => f.type === 'door')) return o;
+  }
+  return null;
+}
+
+function closeDoorBehind(ctx: SimContext, n: NpcState, m: NpcMotion): void {
+  if (!m.door) return;
+  const o = ctx.state.objects[m.door];
+  if (!o || !o.state.open) { delete m.door; return; }
+  if (Math.abs(wrapDx(o.x + 0.5, n.x, ctx.world.width)) < 1.7) return;
+  // Never shut a door on anyone.
+  const def = ctx.content.maps.objects.get(o.def);
+  const h = def?.size[1] ?? 3;
+  for (const p of Object.values(ctx.state.players)) if (p.status.alive && Math.abs(wrapDx(o.x + 0.5, p.location.x, ctx.world.width)) < 1.2 && p.location.y > o.y - h && p.location.y - 2.75 < o.y + 1) return;
+  for (const other of Object.values(settlement(ctx).npcs)) if (Math.abs(wrapDx(o.x + 0.5, other.x, ctx.world.width)) < 1.2 && other.y > o.y - h && other.y - NPC_H < o.y + 1) return;
+  o.state.open = false;
+  ctx.events.emit('door.toggled', { objectId: o.id, open: false });
+  delete m.door;
+}
+
+/** Frame tier: decisions (throttled), task work and movement for every person. */
+export function updateNpcs(ctx: SimContext, dt: number): void {
+  const s = ctx.state.ext.settlement as ReturnType<typeof settlement> | undefined;
+  if (!s) return;
+  const w = ctx.world;
+  const G = GRAVITY * (ctx.state.world.planet.gravity ?? 1);
+  const tick = ctx.state.meta.tick;
+  const all = motions(ctx);
+  for (const id of all.keys()) if (!s.npcs[id]) all.delete(id);
+  const budget = { left: ROUTES_PER_TICK };
+  for (const n of Object.values(s.npcs)) {
+    const m = motionOfNpc(ctx, n.id);
+    const loaded = npcLoaded(ctx, n.x, n.y);
+    if ((tick + hash(n.id)) % DECIDE_EVERY === 0) decide(ctx, n, m, loaded);
+    if (!loaded) {
+      if (n.leaving) removeNpc(ctx, n);
+      continue;
+    }
+    const t = n.task;
+    // Leaving: gone once far enough (or after a while out of sight).
+    if (t.kind === 'leave') {
+      const far = Math.abs(wrapDx(n.x, t.x, w.width)) < 2 || ctx.now - t.since > 120;
+      if (far && !playerNear(ctx, n.x, n.y, 40)) { removeNpc(ctx, n); continue; }
+    }
+    if (t.kind === 'sleep') {
+      // Lie still in bed.
+      if (t.target) {
+        n.x = t.x;
+        n.y = t.y;
+      }
+      n.vx = 0;
+      n.vy = 0;
+      continue;
+    }
+    work(ctx, n, m, dt);
+    if (!s.npcs[n.id]) continue;
+    // ── steer: toward the next waypoint of the route (or straight at the task) ──
+    const goal = nextWaypoint(ctx, n, m, budget);
+    const dx = wrapDx(n.x, goal.x, w.width);
+    const stand = n.task.kind === 'eat' || n.task.kind === 'harvest' || n.task.kind === 'deliver' || n.task.kind === 'chat' ? arrived(ctx, n, n.task.kind === 'chat' ? 1.6 : n.task.kind === 'harvest' ? 1.2 : 0.8) : false;
+    let dir = stand || Math.abs(dx) < 0.35 ? 0 : Math.sign(dx);
+    if (n.task.kind === 'guard' && n.task.target) {
+      const c = ctx.state.creatures[n.task.target];
+      if (c && Math.abs(dx) < 1.1) dir = 0;
+    }
+    if (dir !== 0) n.facing = dir > 0 ? 1 : -1;
+    const fast = n.task.kind === 'flee' || n.task.kind === 'guard' && !!n.task.target;
+    const speed = (fast ? HURRY : WALK) * (n.task.kind === 'wander' ? 0.7 : 1);
+    const body: Body = { x: n.x, y: n.y, vx: n.vx, vy: n.vy, w: NPC_W, h: NPC_H, grounded: m.grounded };
+    m.jumpCd = Math.max(0, m.jumpCd - dt);
+    const inWater = w.tiles.liq(Math.floor(n.x), Math.floor(n.y - 1.3)) > 80;
+    const knocked = Math.abs(n.vx) > HURRY * 1.1;
+    const climbing = w.climbAt(Math.floor(n.x), Math.floor(n.y - 1)) && Math.abs(goal.y - n.y) > (goal.move === 'climb' ? 0.15 : 1);
+    if (!knocked) body.vx += (dir * speed * (inWater ? 0.5 : 1) - body.vx) * Math.min(1, (m.grounded ? 12 : 4) * dt);
+    else body.vx *= m.grounded ? 0.85 : 0.97;
+    if (climbing) body.vy = Math.sign(goal.y - n.y) * 5;
+    else {
+      body.vy = Math.min(inWater ? 4 : 44, body.vy + G * (inWater ? 0.3 : 1) * dt);
+      if (inWater && dir !== 0) body.vy = Math.min(body.vy, -2.5);
+    }
+    // Jump where the route says so (onto a ledge, through a platform, over a gap).
+    if (goal.move === 'jump' && m.grounded && m.jumpCd <= 0 && !climbing && (goal.y < n.y - 0.5 || Math.abs(dx) > 1.2)) {
+      const rise = Math.min(3.5, Math.max(1.4, n.y - goal.y + 0.6));
+      body.vy = -Math.sqrt(2 * G * rise);
+      m.jumpCd = 0.5;
+    }
+    // Drop through a platform toward a target below.
+    const dropThrough = goal.y - n.y > 0.5 && Math.abs(dx) < 0.8 || n.task.y - n.y > 1.5 && Math.abs(wrapDx(n.x, n.task.x, w.width)) < 3 && !m.route?.pts.length;
+    const prevX = body.x;
+    const r = moveBody(w, body, dt, { canStep: true, dropThrough });
+    if (r.hitWall && dir !== 0) {
+      const door = doorAhead(ctx, n, dir);
+      if (inWater && !door) {
+        // Swimming into a bank: kick up and climb out (floating, they are never "grounded").
+        body.vy = Math.min(body.vy, -6);
+      } else if (door) {
+        door.state.open = true;
+        ctx.events.emit('door.toggled', { objectId: door.id, open: true });
+        m.door = door.id;
+      } else if (m.grounded && m.jumpCd <= 0) {
+        body.vy = -Math.sqrt(2 * G * 3.3);
+        m.jumpCd = 0.5;
+      }
+    }
+    m.stuck = dir !== 0 && Math.abs(body.x - prevX) < 0.004 ? m.stuck + dt : Math.max(0, m.stuck - dt * 2);
+    n.x = w.wrap(body.x);
+    n.y = Math.max(NPC_H + 0.1, Math.min(WORLD_HEIGHT - 0.1, body.y));
+    n.vx = body.vx;
+    n.vy = body.vy;
+    m.grounded = body.grounded;
+    closeDoorBehind(ctx, n, m);
+    // Lava and deep falls into lava hurt like they hurt players.
+    if (w.tiles.liqType(Math.floor(n.x), Math.floor(n.y - 0.3)) === 2) {
+      n.hp -= 30 * dt;
+      n.hurtAt = ctx.now;
+      if (n.hp <= 0) {
+        killNpc(ctx, n);
+        continue;
+      }
+    }
+    if (m.stuck > STUCK_TELEPORT && !playerNear(ctx, n.x, n.y, WATCH_R) && !playerNear(ctx, n.task.x, n.task.y, WATCH_R) && npcLoaded(ctx, n.task.x, n.task.y)) {
+      const spot = findStandSpot(ctx, n.task.x, n.task.y - 0.5, NPC_W, NPC_H);
+      n.x = spot.x;
+      n.y = spot.y;
+      n.vx = n.vy = 0;
+      m.stuck = 0;
+    } else if (m.stuck > STUCK_GIVE_UP) {
+      if (n.task.target) m.failed[n.task.target] = ctx.now;
+      m.stuck = 0;
+      setTask(ctx, n, { kind: 'wander', x: n.x, y: n.y, until: ctx.now + 3 });
+    }
+  }
+}
+
+/**
+ * Where to steer now: the next unreached waypoint of the route to the task's position. Plans a
+ * route when the target moved, the route is old, or the person has been stuck for a moment.
+ */
+function nextWaypoint(ctx: SimContext, n: NpcState, m: NpcMotion, budget: { left: number }): { x: number; y: number; move: Waypoint['move'] } {
+  const t = n.task;
+  const W = ctx.world.width;
+  let r = m.route;
+  let moved = !r || Math.abs(wrapDx(r.tx, t.x, W)) > 1.5 || Math.abs(r.ty - t.y) > 2;
+  // A failed search costs the most (the whole bounded area): retry those less eagerly.
+  const stale = !!r && (ctx.now - r.at > REPLAN_EVERY || m.stuck > 1.2 && ctx.now - r.at > (r.none ? 5 : 1.5));
+  if ((moved || stale) && budget.left > 0) {
+    budget.left--;
+    const near = Math.abs(wrapDx(n.x, t.x, W)) < 1.5 && Math.abs(t.y - n.y) < 1.5;
+    const pts = near ? [] : findRoute(ctx, n.x, n.y, t.x, t.y, 1);
+    r = m.route = { pts: pts ?? [], i: 0, tx: t.x, ty: t.y, at: ctx.now, none: pts === null, sx: Math.floor(n.x) + 0.5 };
+    moved = false;
+  }
+  if (!r || r.none || moved) return { x: t.x, y: t.y, move: 'walk' };
+  const at = (p: Waypoint): boolean => (m.grounded || p.move === 'climb') && Math.abs(n.y - p.y) < 0.8
+    && Math.abs(wrapDx(n.x, p.x, W)) < (p.move === 'fall' ? 1 : 0.45);
+  while (r.i < r.pts.length) {
+    // Momentum (a fall, a jump) can carry them onto the next point already.
+    if (at(r.pts[r.i]!)) r.i++;
+    else if (r.i + 1 < r.pts.length && at(r.pts[r.i + 1]!)) r.i += 2;
+    else break;
+  }
+  if (r.i >= r.pts.length) return { x: t.x, y: t.y, move: 'walk' };
+  const p = r.pts[r.i]!;
+  if (p.move !== 'fall') return p;
+  // Walking off an edge: aim past the column centre, or the body (wider than the gap between the
+  // centre and the ledge) stays propped on the edge.
+  const side = Math.sign(wrapDx(r.i > 0 ? r.pts[r.i - 1]!.x : r.sx, p.x, W));
+  return side ? { x: p.x + side * 0.45, y: p.y, move: 'fall' } : p;
+}
+
+function hash(id: string): number {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
+  return Math.abs(h);
+}

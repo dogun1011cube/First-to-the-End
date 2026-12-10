@@ -1,6 +1,6 @@
 /**
- * Entity rendering: placed objects (animated / state frames), players (appearance sprite sheets
- * with walk/jump/climb/swing frames and the held item), creatures (species sprites, hurt flash,
+ * Entity rendering: placed objects (animated / state frames), players and settlers (appearance
+ * sprite sheets with walk/jump/climb/swing/sleep frames, the held item, names and mood emotes), creatures (species sprites, hurt flash,
  * boss scale, health bars), item drops, projectiles, power wires and "no power" warnings, the
  * mining crack overlay and the build cursor/placement ghost. Sprites are pooled by entity id and tinted by the light map. All x
  * coordinates are unwrapped to the copy of the world nearest the camera.
@@ -20,6 +20,8 @@ import { inReach, tillError } from '../../sim/actor/use';
 import { powerLinks } from '../../sim/industry/power';
 import { beltAt } from '../../sim/world/belts';
 import { wrapDx } from '../../sim/world/constants';
+import type { NpcState, SettlementState } from '../../sim/settlement/state';
+import { getLang } from '../i18n';
 
 const near = (x: number, ref: number, width: number) => x + width * Math.round((ref - x) / width);
 
@@ -27,6 +29,21 @@ function lightTint(l: [number, number, number], min = 0.12): number {
   const r = Math.max(min, l[0]), g = Math.max(min, l[1]), b = Math.max(min, l[2]);
   return Phaser.Display.Color.GetColor(Math.round(Math.min(1, r) * 255), Math.round(Math.min(1, g) * 255), Math.round(Math.min(1, b) * 255));
 }
+
+interface NpcView {
+  body: Phaser.GameObjects.Sprite;
+  held: Phaser.GameObjects.Image;
+  name: Phaser.GameObjects.Text;
+  emote: Phaser.GameObjects.Text;
+  bar: Phaser.GameObjects.Graphics;
+  texKey: string;
+  label: string;
+  walkPhase: number;
+  workPhase: number;
+}
+
+/** What a person holds: what they carry, else the tool of their job. */
+const JOB_TOOL: Record<string, string> = { farmer: 'sickle', guard: 'stone_spear' };
 
 interface PlayerView {
   body: Phaser.GameObjects.Sprite;
@@ -43,6 +60,7 @@ export class EntityRenderer {
   private drops = new Map<string, Phaser.GameObjects.Image>();
   private projectiles = new Map<number, Phaser.GameObjects.Image>();
   private players = new Map<string, PlayerView>();
+  private npcs = new Map<string, NpcView>();
   private crack: Phaser.GameObjects.Image;
   private cursor: Phaser.GameObjects.Graphics;
   private ghost: Phaser.GameObjects.Image;
@@ -249,6 +267,17 @@ export class EntityRenderer {
     }
     for (const [id, v] of this.players) if (!this.seen.has(id)) { v.body.destroy(); v.held.destroy(); v.name?.destroy(); this.players.delete(id); }
 
+    // ── settlers and merchants ──
+    this.seen.clear();
+    const village = ctx.state.ext.settlement as SettlementState | undefined;
+    for (const n of Object.values(village?.npcs ?? {})) {
+      const x = near(n.x, refX, W);
+      if (!inView(x, n.y, 6)) continue;
+      this.seen.add(n.id);
+      this.drawNpc(ctx, n, x, dt, light);
+    }
+    for (const [id, v] of this.npcs) if (!this.seen.has(id)) { this.destroyNpc(v); this.npcs.delete(id); }
+
     // ── mining crack & cursor ──
     const mine = ctx.transient.mining[localId];
     if (mine && mine.progress > 0) {
@@ -312,6 +341,80 @@ export class EntityRenderer {
     if (v.name) v.name.setPosition(x * TS, y * TS - PLAYER_FH - 2);
   }
 
+  private destroyNpc(v: NpcView): void {
+    v.body.destroy(); v.held.destroy(); v.name.destroy(); v.emote.destroy(); v.bar.destroy();
+  }
+
+  private drawNpc(ctx: SimContext, n: NpcState, x: number, dt: number, light: LightMap): void {
+    const key = this.art.playerTexture(n.appearance);
+    let v = this.npcs.get(n.id);
+    const label = (getLang() === 'ko' ? n.name.ko : n.name.en) + (n.role === 'merchant' ? ' ⚖' : '');
+    if (!v || v.texKey !== key) {
+      if (v) this.destroyNpc(v);
+      const body = this.scene.add.sprite(0, 0, key, 0).setOrigin(0.5, 1);
+      const held = this.scene.add.image(0, 0, 'px').setVisible(false);
+      const style = { fontFamily: 'sans-serif', fontSize: '8px', color: n.role === 'merchant' ? '#ffd36a' : '#e8f0ff', stroke: '#000000', strokeThickness: 2 };
+      const name = this.scene.add.text(0, 0, label, style).setOrigin(0.5, 1).setResolution(4);
+      const emote = this.scene.add.text(0, 0, '', { ...style, fontSize: '9px', color: '#ffffff' }).setOrigin(0.5, 1).setResolution(4);
+      const bar = this.scene.add.graphics();
+      this.layers.actors.add([body, held]);
+      this.layers.overlay.add([name, emote, bar]);
+      v = { body, held, name, emote, bar, texKey: key, label, walkPhase: 0, workPhase: 0 };
+      this.npcs.set(n.id, v);
+    }
+    if (v.label !== label) { v.name.setText(label); v.label = label; }
+    const t = n.task;
+    const sleeping = t.kind === 'sleep';
+    const working = (t.kind === 'harvest' || t.kind === 'deliver') && (t.progress ?? 0) > 0
+      || t.kind === 'guard' && !!t.target && Math.abs(wrapDx(n.x, t.x, ctx.world.width)) < 2.2;
+    let frame: number = PF.idle;
+    if (sleeping) frame = PF.dead;
+    else if (working) {
+      v.workPhase += dt * 9;
+      frame = PF.swing0 + (Math.floor(v.workPhase) % PF.swingN);
+    } else if (n.vy < -1.5) frame = PF.jump;
+    else if (n.vy > 3) frame = PF.fall;
+    else if (Math.abs(n.vx) > 0.3) {
+      v.walkPhase += Math.abs(n.vx) * dt * 1.6;
+      frame = PF.walk0 + (Math.floor(v.walkPhase) % 6);
+    }
+    const y = n.y;
+    // Lying in bed: the sprite rests lower so the body sits on the mattress.
+    v.body.setFrame(frame).setPosition(x * TS, y * TS + 1 + (sleeping ? 3 : 0)).setFlipX(n.facing < 0);
+    const hurt = n.hurtAt !== undefined && ctx.now - n.hurtAt < 0.15;
+    const tint = lightTint(light.sample(x, y - 1.4), 0.24);
+    v.body.setTint(hurt ? 0xff5050 : tint);
+    // Held item: the first thing carried, else the job's tool.
+    const inv = ctx.state.inventories[n.inventoryId];
+    const carried = inv?.slots.find((s) => s)?.item;
+    const item = sleeping ? undefined : carried ?? (n.role === 'settler' ? JOB_TOOL[n.job] : undefined);
+    if (item && ctx.content.maps.items.has(item)) {
+      v.held.setTexture(this.art.iconTexture(item)).setVisible(true);
+      const [hx, hy] = handOffset(frame);
+      const dir = n.facing;
+      let rot = item === carried ? 0 : -0.6 * dir;
+      if (frame >= PF.swing0 && frame < PF.swing0 + PF.swingN) rot = (-2.0 + (frame - PF.swing0) * 1.1) * dir;
+      v.held.setPosition(x * TS + (hx - 8) * dir, y * TS - PLAYER_FH + hy + 1).setScale(item === carried ? 0.5 : 0.7).setFlipX(dir < 0).setRotation(rot).setOrigin(dir > 0 ? 0.25 : 0.75, 0.75).setTint(tint);
+    } else v.held.setVisible(false);
+    // Name, mood/emote and health.
+    const top = y * TS - PLAYER_FH - 2 + (sleeping ? 10 : 0);
+    v.name.setPosition(x * TS, top);
+    let emote = '';
+    if (sleeping) emote = Math.floor(this.time * 1.5) % 2 ? 'z Z' : 'Z z';
+    else if (t.kind === 'flee') emote = '!';
+    else if (t.kind === 'chat') emote = Math.floor(this.time * 2) % 2 ? '…' : '♪';
+    else if (t.kind === 'eat' && (t.progress ?? 0) > 0) emote = '♨';
+    else if (n.leaving && n.role === 'settler') emote = '☁';
+    else if (n.role === 'settler' && n.mood < 25) emote = '☹';
+    v.emote.setText(emote).setPosition(x * TS, top - 9).setVisible(!!emote);
+    v.bar.clear();
+    if (n.hp < n.maxHp && n.hp > 0) {
+      const w = 14;
+      v.bar.fillStyle(0x000000, 0.6).fillRect(x * TS - w / 2 - 1, top + 1, w + 2, 4);
+      v.bar.fillStyle(0x50d050, 1).fillRect(x * TS - w / 2, top + 2, w * (n.hp / n.maxHp), 2);
+    }
+  }
+
   private drawCursor(ctx: SimContext, me: PlayerState | undefined, refX: number, cur: { x: number; y: number; show: boolean }): void {
     this.cursor.clear();
     this.ghost.setVisible(false);
@@ -360,7 +463,8 @@ export class EntityRenderer {
     for (const s of this.drops.values()) s.destroy();
     for (const s of this.projectiles.values()) s.destroy();
     for (const v of this.players.values()) { v.body.destroy(); v.held.destroy(); v.name?.destroy(); }
-    this.objects.clear(); this.creatures.clear(); this.drops.clear(); this.projectiles.clear(); this.players.clear();
+    for (const v of this.npcs.values()) this.destroyNpc(v);
+    this.objects.clear(); this.creatures.clear(); this.drops.clear(); this.projectiles.clear(); this.players.clear(); this.npcs.clear();
     this.crack.destroy(); this.cursor.destroy(); this.ghost.destroy();
   }
 

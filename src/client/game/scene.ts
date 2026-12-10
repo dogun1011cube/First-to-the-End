@@ -359,8 +359,8 @@ export class WorldScene extends Phaser.Scene {
       input.rightClicked = false;
       if (active && this.overCanvas && me.status.alive) {
         const r = s.command({ type: 'interact', x: aimX, y: this.aim.y });
-        const d = r.data as { open?: string; objectId?: string } | undefined;
-        if (r.ok && d?.open) s.emit({ type: 'open', panel: d.open, objectId: d.objectId });
+        const d = r.data as { open?: string; objectId?: string; npcId?: string; marketId?: string } | undefined;
+        if (r.ok && d?.open) s.emit({ type: 'open', panel: d.open, objectId: d.objectId, npcId: d.npcId, marketId: d.marketId });
       }
     }
   }

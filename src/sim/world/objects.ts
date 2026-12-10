@@ -77,7 +77,7 @@ export function canPlaceObject(ctx: SimContext, def: ObjectDef, x: number, y: nu
   return null;
 }
 
-/** Players and creatures overlapping a rectangle (for solid placements). */
+/** Players, creatures and settlers overlapping a rectangle (for solid placements). */
 export function bodiesOverlap(ctx: SimContext, x0: number, y0: number, x1: number, y1: number): boolean {
   const W = ctx.world.width;
   for (const p of Object.values(ctx.state.players)) {
@@ -90,6 +90,12 @@ export function bodiesOverlap(ctx: SimContext, x0: number, y0: number, x1: numbe
     if (!sp) continue;
     const dx = wrapDx(x0, c.x, W);
     if (dx + sp.body.w / 2 > 0 && dx - sp.body.w / 2 < x1 - x0 && c.y > y0 && c.y - sp.body.h < y1) return true;
+  }
+  // Settlers and merchants (settlement state; read loosely to keep this module dependency-free).
+  const npcs = (ctx.state.ext.settlement as { npcs?: Record<string, { x: number; y: number }> } | undefined)?.npcs;
+  for (const n of Object.values(npcs ?? {})) {
+    const dx = wrapDx(x0, n.x, W);
+    if (dx + 0.62 > 0 && dx - 0.62 < x1 - x0 && n.y > y0 && n.y - 2.75 < y1) return true;
   }
   return false;
 }

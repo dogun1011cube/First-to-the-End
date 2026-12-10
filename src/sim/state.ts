@@ -229,6 +229,8 @@ export interface MarketState {
   name: string;
   ownerFaction: string;
   objectId?: string;
+  /** Visiting merchant (settlement NPC) who carries this market; trade within reach of them. */
+  npcId?: string;
   x?: number;
   treasury: number;
   taxRate: number;

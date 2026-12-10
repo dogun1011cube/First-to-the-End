@@ -17,6 +17,8 @@ import { DAY } from '../state';
 import { stat } from '../actor/stats';
 import { Transaction, getInventory, countItem } from '../actor/inventory';
 import { distanceToObject } from '../world/objects';
+import { wrapDx } from '../world/constants';
+import { npcById } from '../settlement/state';
 
 export const SPREAD = 0.12;
 export const ELASTICITY = 0.65;
@@ -113,6 +115,11 @@ export function marketAccess(ctx: SimContext, p: PlayerState, m: MarketState): s
     const o = ctx.state.objects[m.objectId];
     if (!o) return 'market_closed';
     if (distanceToObject(ctx, o, p.location.x, p.location.y - 1) > MARKET_RANGE) return 'too_far';
+  }
+  if (m.npcId) {
+    const n = npcById(ctx, m.npcId);
+    if (!n || n.leaving) return 'market_closed';
+    if (Math.hypot(wrapDx(n.x, p.location.x, ctx.world.width), n.y - p.location.y) > MARKET_RANGE) return 'too_far';
   }
   return null;
 }

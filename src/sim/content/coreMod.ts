@@ -18,12 +18,14 @@ import species from '../../../content/core/species.json';
 import sets from '../../../content/core/sets.json';
 import backgrounds from '../../../content/core/backgrounds.json';
 import loot from '../../../content/core/loot.json';
+import traits from '../../../content/core/traits.json';
+import cultures from '../../../content/core/cultures.json';
 import type { ContentPack, ModManifest, ModPack } from './types';
 import { loadContent, type ContentDB, type LoadReport } from './loader';
 
 export function coreModPack(): ModPack {
   const content = {
-    attributes, stats, damageTypes, materials, items, recipes, tiles, walls, objects, trees, biomes, skills, techs, effects, species, sets, backgrounds, loot,
+    attributes, stats, damageTypes, materials, items, recipes, tiles, walls, objects, trees, biomes, skills, techs, effects, species, sets, backgrounds, loot, traits, cultures,
   } as unknown as ContentPack;
   // Deep copy so callers (tests, mod tools) can never mutate the shared JSON modules.
   return { manifest: manifest as ModManifest, content: JSON.parse(JSON.stringify(content)) as ContentPack };

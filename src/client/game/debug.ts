@@ -8,10 +8,14 @@ import { Transaction } from '../../sim/actor/inventory';
 import { regionIndex, spawnCreature } from '../../sim/ecology/creatures';
 import { DAY } from '../../sim/state';
 import { canStand } from '../../sim/world/spawn';
-import { META_PLACED, WORLD_HEIGHT } from '../../sim/world/constants';
+import { META_PLACED, WORLD_HEIGHT, wrapDx } from '../../sim/world/constants';
 import { placeObject } from '../../sim/world/objects';
 import { primaryFaction } from '../../sim/research/research';
 import { PLAYER_H, PLAYER_W, motionOf } from '../../sim/actor/physics';
+import { settlement } from '../../sim/settlement/state';
+import { updateVillage } from '../../sim/settlement/village';
+import { currentMerchant, updateMerchant } from '../../sim/settlement/merchant';
+import { dayFraction } from '../../sim/world/weather';
 
 export interface DebugTools {
   /** Add items to the local player's inventory. */
@@ -30,6 +34,18 @@ export interface DebugTools {
   fill(objectId: string, item: string, count: number): boolean;
   /** Grant a technology to the local player's faction. */
   tech(id: string): boolean;
+  /**
+   * Build a finished house `dx` tiles beside the player: a 10×6 room (natural stone shell, so no
+   * structural check applies), back walls, a door on the right, bed, torch, chair and a chest.
+   * Returns the bed id, or null if objects are in the way.
+   */
+  buildHouse(dx: number): { bed: string; door: string; chest: string } | null;
+  /** Bring the next settler now (a valid empty house must exist). Returns their id. */
+  settleNow(): string | null;
+  /** Bring the walking merchant now (needs a settler). Returns their id. */
+  merchantNow(): string | null;
+  /** Remove every creature within `r` tiles of the local player (bosses too). Returns how many went. */
+  clearCreatures(r: number): number;
 }
 
 export function debugTools(scene: WorldScene): DebugTools {
@@ -114,6 +130,61 @@ export function debugTools(scene: WorldScene): DebugTools {
       const o = c?.state.objects[objectId];
       if (!c || !o?.inventoryId) return false;
       return new Transaction(c).addItem(o.inventoryId, item, count).commit().ok;
+    },
+    buildHouse(dx) {
+      const c = ctx();
+      const p = scene.session?.player;
+      if (!c || !p) return null;
+      const x0 = Math.floor(p.location.x + dx), gy = Math.floor(p.location.y) - 1;
+      for (let x = x0 - 1; x <= x0 + 18; x++) for (let y = gy - 8; y <= gy; y++) if (c.world.objectAt(x, y)) return null;
+      const T = c.world.tiles, stone = c.world.reg.tid('stone'), wall = c.world.reg.wid('dirt_wall');
+      for (let x = x0 - 1; x <= x0 + 18; x++) {
+        for (let y = gy - 8; y <= gy; y++) { T.setFg(x, y, 0, 0); T.setBg(x, y, 0); T.setLiquid(x, y, 0, 0); }
+        T.setFg(x, gy + 1, stone, 0);
+        T.setFg(x, gy + 2, stone, 0);
+      }
+      for (let y = gy - 6; y <= gy; y++) { T.setFg(x0, y, stone, 0); T.setFg(x0 + 11, y, stone, 0); }
+      for (let x = x0; x <= x0 + 11; x++) T.setFg(x, gy - 6, stone, 0);
+      for (let x = x0 + 1; x <= x0 + 10; x++) for (let y = gy - 5; y <= gy; y++) T.setBg(x, y, wall);
+      const put = (id: string, x: number, y = gy) => placeObject(c, c.content.object(id), x, y, p.id);
+      const door = put('wood_door', x0 + 11);
+      const bed = put('bed', x0 + 2);
+      put('torch', x0 + 6, gy - 3);
+      put('chair', x0 + 9);
+      const chest = put('chest', x0 + 6);
+      return { bed: bed.id, door: door.id, chest: chest.id };
+    },
+    settleNow() {
+      const c = ctx();
+      if (!c) return null;
+      const s = settlement(c);
+      const before = new Set(Object.keys(s.npcs));
+      s.nextArrival = 0;
+      s.incoming = c.now - 1;
+      updateVillage(c);
+      return Object.keys(s.npcs).find((id) => !before.has(id)) ?? null;
+    },
+    merchantNow() {
+      const c = ctx();
+      if (!c) return null;
+      const s = settlement(c);
+      s.merchant.nextVisit = 0;
+      const f = dayFraction(c.now);
+      if (f < 0.3 || f > 0.6) c.state.meta.time = Math.floor(c.state.meta.time / DAY) * DAY + DAY * 0.35;
+      updateMerchant(c);
+      return currentMerchant(c)?.id ?? null;
+    },
+    clearCreatures(r) {
+      const c = ctx();
+      const p = scene.session?.player;
+      if (!c || !p) return 0;
+      let gone = 0;
+      for (const cr of Object.values(c.state.creatures)) {
+        if (Math.abs(wrapDx(p.location.x, cr.x, c.world.width)) > r || Math.abs(cr.y - p.location.y) > r) continue;
+        delete c.state.creatures[cr.id];
+        gone++;
+      }
+      return gone;
     },
     tech(id) {
       const c = ctx();

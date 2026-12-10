@@ -7,7 +7,7 @@ import { EventBus } from '../core/events';
 import { Rng, deriveSeed, hashString } from '../core/rng';
 import type { ContentDB } from './content/loader';
 import type { GameEvents, Notice } from './events';
-import type { GameState } from './state';
+import type { CreatureState, GameState } from './state';
 import type { WorldRuntime } from './world/runtime';
 
 /** Continuous player input (held keys + aim), sent every frame by the client. */
@@ -79,6 +79,18 @@ export interface Projectile {
   onHit?: Array<{ effect: string; chance: number; duration?: number }>;
 }
 
+/**
+ * Something hostile creatures can hunt besides players (settlers…), registered by a system module so
+ * the ecology code needs no import of it.
+ */
+export interface TargetProvider {
+  nearest(c: CreatureState, range: number): { id: string; x: number; y: number; d: number } | null;
+  /** Feet position of a target id this provider owns, or null. */
+  position(id: string): { x: number; y: number } | null;
+  /** A creature's attack lands on the target. */
+  hit(id: string, c: CreatureState, amount: number, type: string): void;
+}
+
 export interface Transient {
   inputs: Record<string, PlayerInput>;
   motion: Record<string, MotionState>;
@@ -97,6 +109,8 @@ export interface Transient {
   fx: Array<{ kind: string; x: number; y: number; a?: number; b?: string }>;
   /** Creature motion caches (grounded flags...). */
   creatureMotion: Record<string, { grounded: boolean; stuck: number; jumpCd: number }>;
+  /** Extra creature targets (see TargetProvider). */
+  targets: TargetProvider[];
 }
 
 export interface SimContext {
@@ -115,7 +129,7 @@ export interface SimContext {
 export function createTransient(): Transient {
   return {
     inputs: {}, motion: {}, mining: {}, caches: new Map(), notices: [], statVersion: 0, rngCounter: 0, rngTick: -1,
-    timers: {}, projectiles: [], nextProjectile: 1, fx: [], creatureMotion: {},
+    timers: {}, projectiles: [], nextProjectile: 1, fx: [], creatureMotion: {}, targets: [],
   };
 }
 

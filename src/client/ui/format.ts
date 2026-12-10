@@ -5,7 +5,7 @@
 import type { ContentDB } from '../../sim/content/loader';
 import type { Notice } from '../../sim/events';
 import { DAY } from '../../sim/state';
-import { hasKey, L, t } from '../i18n';
+import { getLang, hasKey, L, t } from '../i18n';
 
 export function itemName(content: ContentDB, id: string): string {
   const d = content.maps.items.get(id);
@@ -72,6 +72,13 @@ export function resolveParams(content: ContentDB, params: Record<string, string 
   if (typeof params.cause === 'string') out.cause = causeName(params.cause);
   if (typeof params.key === 'string') out.key = discoveryName(content, params.key);
   if (typeof params.mode === 'string') out.mode = hasKey(`mode.${params.mode}`) ? t(`mode.${params.mode}`) : params.mode;
+  // People are named per language; house verdicts and traits are translated.
+  if (typeof params.nameKo === 'string' || typeof params.nameEn === 'string') out.name = String(getLang() === 'ko' ? params.nameKo ?? params.nameEn : params.nameEn ?? params.nameKo);
+  if (typeof params.reason === 'string' && hasKey(`house.reason.${params.reason}`)) out.reason = t(`house.reason.${params.reason}`);
+  if (typeof params.trait === 'string') {
+    const tr = content.maps.traits.get(params.trait);
+    out.trait = tr ? L(tr.name, params.trait) : params.trait;
+  }
   return out;
 }
 

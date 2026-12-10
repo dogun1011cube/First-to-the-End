@@ -4,7 +4,8 @@
  * through its UI: title over the live demo world → new world → character creation → walk, mine,
  * craft a workbench and place it, open every panel, fight a creature, trade at the trader camp
  * (sell logs, buy a torch), smelt iron in a generator-powered electric furnace,
- * carry the ingots away with a filtered inserter and a belt, save and quit to the title,
+ * carry the ingots away with a filtered inserter and a belt, build a house that a settler moves
+ * into (talk to them, open the village panel, buy from the walking merchant), save and quit to the title,
  * continue, check the world came back, and look at the night. Also checks that terrain chunks come
  * from the worldgen Web Worker. Fails on any step error or uncaught
  * console error. Screenshots go to SMOKE_OUT (default smoke-output/); SMOKE_DPR sets their scale.
@@ -325,6 +326,80 @@ try {
     if (st.filter !== 'iron_ingot') throw new Error('the inserter filter was not set from its panel');
   });
 
+  await step('a settler moves into a house; talk, village panel and the walking merchant', async () => {
+    // Build away from the camp and the machines, at midday.
+    const stallX = await page.evaluate(() => Object.values(window.__ftte.scene.session.sim.state.objects).find((o) => o.def === 'trader_stall').x);
+    await page.evaluate((x) => { window.__ftte.debug.teleport(x + 60); window.__ftte.debug.timeOfDay(0.4); }, stallX);
+    await page.waitForTimeout(500);
+    // Nothing hungry nearby: a wolf that finds the newcomer first makes this step a coin toss.
+    await page.evaluate(() => window.__ftte.debug.clearCreatures(80));
+    const house = await page.evaluate(() => window.__ftte.debug.buildHouse(3));
+    if (!house) throw new Error('could not build the test house');
+    await page.waitForTimeout(300);
+    const verdict = await page.evaluate((bed) => window.__ftte.scene.session.sim.state.ext.settlement?.houses[bed], house.bed);
+    if (!verdict?.ok) throw new Error(`house not accepted: ${verdict?.reason}`);
+    await page.evaluate((chest) => window.__ftte.debug.fill(chest, 'bread', 6), house.chest);
+    const id = await page.evaluate(() => window.__ftte.debug.settleNow());
+    if (!id) throw new Error('no settler arrived for the empty house');
+    // Bring them to the door and stand inside: they walk in, opening the door.
+    const door = await page.evaluate((d) => { const o = window.__ftte.scene.session.sim.state.objects[d]; return { x: o.x, y: o.y }; }, house.door);
+    await page.evaluate(([id, door]) => {
+      const n = window.__ftte.scene.session.sim.state.ext.settlement.npcs[id];
+      n.x = door.x + 3.5; n.y = door.y + 1; n.task = { kind: 'wander', x: door.x - 4, y: door.y + 1, since: window.__ftte.scene.session.sim.state.meta.time, until: window.__ftte.scene.session.sim.state.meta.time + 20 };
+      window.__ftte.debug.teleport(door.x - 6, door.y + 1);
+    }, [id, door]);
+    const inside = () => page.evaluate(([id, door]) => {
+      const n = window.__ftte.scene.session.sim.state.ext.settlement.npcs[id];
+      if (!n) throw new Error('the settler vanished (killed or left)');
+      return n.x < door.x;
+    }, [id, door]);
+    const t0 = Date.now();
+    while (!(await inside()) && Date.now() - t0 < 15000) await page.waitForTimeout(300);
+    if (!(await inside())) throw new Error('the settler did not walk in through the door');
+    await page.waitForTimeout(600);
+    await shot('08f-settler-home');
+    // Right-click them: the settler panel; talk.
+    const n = await page.evaluate((id) => { const n = window.__ftte.scene.session.sim.state.ext.settlement.npcs[id]; n.task.until = window.__ftte.scene.session.sim.state.meta.time + 30; return { x: n.x, y: n.y }; }, id);
+    const pos = await tileScreen(Math.floor(n.x), Math.floor(n.y - 1.5));
+    await page.mouse.click(pos.x, pos.y, { button: 'right' });
+    await page.waitForSelector('.panel-settler.open', { timeout: 3000 });
+    await page.locator('.panel-settler').getByRole('button', { name: /대화하기|Talk/ }).click();
+    await page.waitForTimeout(300);
+    const talked = await page.evaluate((id) => Object.keys(window.__ftte.scene.session.sim.state.ext.settlement.npcs[id].talkedAt).length, id);
+    if (!talked) throw new Error('talking did nothing');
+    await shot('08g-settler-panel');
+    await page.keyboard.press('Escape');
+    // N: the village panel lists them and their house.
+    await page.keyboard.press('KeyN');
+    await page.waitForSelector('.panel-village.open', { timeout: 3000 });
+    const name = await page.evaluate((id) => { const n = window.__ftte.scene.session.sim.state.ext.settlement.npcs[id]; return [n.name.ko, n.name.en]; }, id);
+    const text = await page.textContent('.panel-village');
+    if (!name.some((x) => text.includes(x))) throw new Error('village panel does not list the settler');
+    await shot('08h-village');
+    await page.keyboard.press('Escape');
+    // The merchant: bring them over and trade through their market.
+    const mid = await page.evaluate(() => window.__ftte.debug.merchantNow());
+    if (!mid) throw new Error('the merchant did not come');
+    const me = await player();
+    await page.evaluate(([mid, me]) => {
+      const st = window.__ftte.scene.session.sim.state;
+      const m = st.ext.settlement.npcs[mid];
+      m.x = me.x - 3; m.y = me.y; m.vx = 0; m.post = { x: m.x, y: m.y };
+      m.task = { kind: 'wander', x: m.x, y: m.y, since: st.meta.time, until: st.meta.time + 30 };
+    }, [mid, me]);
+    await page.waitForTimeout(500);
+    const m = await page.evaluate((mid) => { const m = window.__ftte.scene.session.sim.state.ext.settlement.npcs[mid]; return { x: m.x, y: m.y }; }, mid);
+    const mp = await tileScreen(Math.floor(m.x), Math.floor(m.y - 1.5));
+    await page.mouse.click(mp.x, mp.y, { button: 'right' });
+    await page.waitForSelector('.panel-market.open', { timeout: 3000 });
+    const breads = (await items()).bread ?? 0;
+    await page.locator('.panel-market .trade-row', { hasText: /빵|Bread/ }).first().getByRole('button', { name: /^(1개 사기|Buy 1)$/ }).click();
+    await page.waitForTimeout(300);
+    if (((await items()).bread ?? 0) !== breads + 1) throw new Error('could not buy from the merchant');
+    await shot('08i-merchant');
+    await page.keyboard.press('Escape');
+  });
+
   await step('save, quit to title, continue', async () => {
     const before = await player();
     const inv = await items();
@@ -346,6 +421,8 @@ try {
     if (!bench) throw new Error('placed workbench did not survive the round trip');
     const after2 = await page.evaluate(() => { const s = window.__ftte.scene.session; return { wallet: s.player.wallet, markets: Object.keys(s.sim.state.markets).length }; });
     if (after2.wallet !== wallet || after2.markets < 1) throw new Error('wallet or markets did not survive the round trip');
+    const settlers = await page.evaluate(() => Object.values(window.__ftte.scene.session.sim.state.ext.settlement?.npcs ?? {}).filter((n) => n.role === 'settler').length);
+    if (settlers < 1) throw new Error('the settler did not survive the round trip');
   });
 
   await step('night and diagnostics overlay', async () => {

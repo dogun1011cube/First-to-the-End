@@ -29,6 +29,8 @@ src/sim/                 순수 게임 규칙(DOM·Phaser 의존 없음) — 브
   ecology/               생물 개체 수·스폰·AI·보스
   economy/, research/    시장(상인 노점·교역소 포함), 연구
   industry/              전력망(power.ts): 발전기·전봇대·축전지·소비 기계, 기계 제작 / 물류(logistics.ts): 벨트·투입기
+  settlement/            정착지: 상태(state), 집 판정(housing), 이주민(npcs: 욕구·특성·기억·기분), 행동(ai), 길 찾기(path),
+                         도착·입주(village), 떠돌이 상인(merchant), 명령(commands), 시스템 등록(index)
   commands.ts            모든 플레이어 행동의 단일 입구 processCommand
   sim.ts                 Simulation: 상태 + 컨텍스트 + 스케줄러 + 시스템 등록
   persistence.ts         세이브 봉투, 검증, 마이그레이션, 콘텐츠 복구
@@ -49,7 +51,8 @@ scripts/                 smoke.mjs(브라우저 스모크), bench.ts(시뮬레�
    타일 데이터만 예외적으로 청크별 TypedArray(`TileWorld`)에 있고, 저장할 때 청크 단위로 직렬화합니다.
 2. **저장하지 않는 값은 `ctx.transient`** — 이동 속도, 채굴 진행률, 투사체, 캐시, 알림·이펙트 큐.
 3. **모든 행동은 명령** — 클라이언트는 상태를 직접 바꾸지 않고 `processCommand`로 요청합니다
-   (input, select, craft, interact, container, equip, invMove, research, skill, buy/sell, setRecipe, rotate, setFilter, respawn, mode …).
+   (input, select, craft, interact, container, equip, invMove, research, skill, buy/sell, setRecipe, rotate, setFilter, respawn, mode,
+   npcTalk, npcGift, npcJob …).
    명령은 사거리·도구 등급·재료·쿨다운을 서버처럼 검증합니다. 멀티플레이 서버가 생기면 같은 함수를 서버에서 실행합니다.
 4. **결정성** — 무작위는 모두 시드 + 이름 붙은 스트림(`ctx.rng('spawn:p1')`)에서 나옵니다. 같은 시드 = 같은 세계.
 5. **이벤트로 느슨하게 연결** — 시스템은 `ctx.events`로 사실을 알리고(`tile.broken`, `combat.hit`, `tile.tilled` …),
@@ -60,10 +63,10 @@ scripts/                 smoke.mjs(브라우저 스모크), bench.ts(시뮬레�
 
 | 계층 | 주기 | 시스템 |
 |---|---|---|
-| frame | 매 틱 | physics, use, creatures, projectiles, belts → drops, dynamics(1/20초), liquids |
+| frame | 매 틱 | physics, use, creatures, npcs(이주민 이동·작업, 결정은 0.5초마다 엇갈려), projectiles, belts → drops, dynamics(1/20초), liquids |
 | fast | 0.25초 | survival, spawning, exploration, inserters |
-| medium | 1초 | calendar, weather, plants, randomTicks, research.passive, discovery, power |
-| slow | 10초 | spoilage, chunks.unload |
+| medium | 1초 | calendar, weather, plants, randomTicks, research.passive, discovery, power, npc.needs |
+| slow | 10초 | spoilage, chunks.unload, settlement(집 정리·이주민 도착·상인 방문) |
 
 느린 계층은 경과 시간 `dt`를 한 번에 받아 해석적으로 처리합니다(작물 성장·부패는 시간 기반이라 언로드 중에도 따라잡음).
 
@@ -105,6 +108,23 @@ scripts/                 smoke.mjs(브라우저 스모크), bench.ts(시뮬레�
 - 투입기는 전력망의 소비 기계입니다. 옮길 것이 있을 때만 수요에 잡히고, fast 계층에서 `rate × 만족도`로 하나씩 옮깁니다.
   원본이 기계면 재료가 아닌 것(결과물)만, 발전기에서는 아무것도 꺼내지 않습니다.
 
+### 정착지 (`src/sim/settlement`)
+
+- 상태는 `ext.settlement` 하나에 있습니다: 사람(`npcs`, 정착민과 상인 공용), 집 판정(`houses`, 침대 id → 결과·주인),
+  다음 도착 시각, 상인 방문 일정. 사람의 인벤토리는 일반 인벤토리(`state.inventories`)라 트랜잭션 규칙을 그대로 따릅니다.
+- **집 판정**은 침대에서 시작하는 범위 제한 채우기(flood fill)입니다. 침대·문·조명·가구의 놓기/치우기 이벤트마다
+  24칸 안의 집을 다시 판정하고, 좋던 집이 나빠지면 이유와 함께 알립니다.
+- **결정**은 우선순위 목록입니다(위협 → 잠 → 식사 → 대화 → 일거리 → 산책). 0.5초마다 사람별로 엇갈려 실행해 한 틱에 몰리지 않고,
+  진행 중인 작업(먹기·수확·배달·대화·귀가)은 유효한 동안 유지합니다.
+- **이동**은 플레이어와 같은 몸 물리(`moveBody`)입니다. 목표가 바뀌면 `path.ts`의 A*로 경로를 세우고(한 틱에 최대 2번,
+  실패한 탐색은 5초에 한 번만 다시) 웨이포인트를 따라 걷고·점프하고·떨어지고·사다리를 탑니다. 경로가 없으면 목표를 향해
+  곧장 가다가 막히면 포기합니다. 경로·막힘 시간·연 문은 `ctx.transient` 캐시에 두고 저장하지 않습니다(불러온 뒤 다시 계산).
+- **생물과의 관계**: 생물 AI는 `ctx.transient.targets`의 공급자 목록으로 사냥감을 찾습니다. 정착지 모듈이 이주민을 공급자로
+  등록하므로 포식자는 플레이어와 이주민 중 가까운 쪽을 노리고, 이주민을 물면 `damageNpc`가 불립니다.
+- **떠돌이 상인**은 일반 시장(`state.markets`)을 `npcId`와 함께 엽니다. 거래 거리는 상인의 실제 위치로 판정하고,
+  떠날 때 금고를 장부에 소각하고 시장을 닫습니다.
+- 언로드된 청크의 사람은 움직이지 않고 상자 음식 먹기와 잠만 요약해서 진행합니다(타일을 건드려 청크를 생성하지 않음).
+
 ## 4. 클라이언트
 
 - **카메라 3개**: 하늘·시차 배경(줌 없음) / 세계(줌) / 화면 고정 효과(비·눈 입자, 번개 섬광).
@@ -119,6 +139,8 @@ scripts/                 smoke.mjs(브라우저 스모크), bench.ts(시뮬레�
   지형 그리기와 조명을 멈췄다가 페이드 인합니다. 그동안 시뮬레이션과 입력은 계속 돕니다. `?worldgen=main`으로 끌 수 있습니다.
 - **UI**: DOM 오버레이. 패널은 열려 있을 때만 갱신하고, 상태 서명이 바뀔 때만 다시 그립니다(진행 바처럼 매 프레임 바뀌는 값은 `live()`로 제자리 갱신).
 - **전력 표시**: 전봇대 연결은 처지는 전선으로, 전력이 끊긴 소비 기계는 깜박이는 번개 표시로 그립니다. 기계는 작동 중일 때만 애니메이션합니다.
+- **이주민 그림**: 플레이어 몸 그림을 문화별 색으로 칠하고, 걷기·점프·작업 휘두르기·잠자기 프레임과 들고 있는 도구,
+  이름표(상인은 금색 ⚖), 감정 표시(잠·놀람·대화·배고픔·불행), 다쳤을 때 체력바를 그립니다.
 - **세션**: `Session`이 시뮬레이션을 실제 시간에 맞춰 진행하고, 자동 저장·탭 숨김 시 저장을 맡습니다.
 
 ## 5. 의존 방향

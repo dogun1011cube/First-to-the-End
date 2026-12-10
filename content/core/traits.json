@@ -1,0 +1,174 @@
+[
+ {
+  "id": "industrious",
+  "name": {
+   "en": "Industrious",
+   "ko": "근면함"
+  },
+  "desc": {
+   "en": "Works 30% faster.",
+   "ko": "일을 30% 빨리 합니다."
+  },
+  "work": 1.3,
+  "opposes": [
+   "lazy"
+  ]
+ },
+ {
+  "id": "lazy",
+  "name": {
+   "en": "Lazy",
+   "ko": "게으름"
+  },
+  "desc": {
+   "en": "Works slowly but frets less.",
+   "ko": "일은 느리지만 걱정이 적습니다."
+  },
+  "work": 0.75,
+  "mood": 4,
+  "opposes": [
+   "industrious"
+  ]
+ },
+ {
+  "id": "glutton",
+  "name": {
+   "en": "Glutton",
+   "ko": "대식가"
+  },
+  "desc": {
+   "en": "Gets hungry fast; loves a good meal.",
+   "ko": "금방 배고파지고, 좋은 식사를 무척 좋아합니다."
+  },
+  "hunger": 1.4,
+  "mealMood": 1.5
+ },
+ {
+  "id": "optimist",
+  "name": {
+   "en": "Optimist",
+   "ko": "낙천가"
+  },
+  "desc": {
+   "en": "Always a little happier.",
+   "ko": "늘 조금 더 행복합니다."
+  },
+  "mood": 8,
+  "opposes": [
+   "pessimist"
+  ]
+ },
+ {
+  "id": "pessimist",
+  "name": {
+   "en": "Pessimist",
+   "ko": "비관론자"
+  },
+  "desc": {
+   "en": "Always a little gloomier.",
+   "ko": "늘 조금 더 우울합니다."
+  },
+  "mood": -8,
+  "opposes": [
+   "optimist"
+  ]
+ },
+ {
+  "id": "sociable",
+  "name": {
+   "en": "Sociable",
+   "ko": "사교적"
+  },
+  "desc": {
+   "en": "Needs company; enjoys every chat more.",
+   "ko": "사람을 자주 만나야 하고, 대화를 더 즐깁니다."
+  },
+  "social": 1.6,
+  "opposes": [
+   "loner"
+  ]
+ },
+ {
+  "id": "loner",
+  "name": {
+   "en": "Loner",
+   "ko": "외톨이"
+  },
+  "desc": {
+   "en": "Barely needs company.",
+   "ko": "사람을 만날 필요가 거의 없습니다."
+  },
+  "social": 0.3,
+  "opposes": [
+   "sociable"
+  ]
+ },
+ {
+  "id": "brave",
+  "name": {
+   "en": "Brave",
+   "ko": "용감함"
+  },
+  "desc": {
+   "en": "Fights monsters instead of running; not shaken by them.",
+   "ko": "괴물을 보면 도망치지 않고 싸우며, 겁먹지 않습니다."
+  },
+  "brave": true,
+  "opposes": [
+   "coward"
+  ]
+ },
+ {
+  "id": "coward",
+  "name": {
+   "en": "Coward",
+   "ko": "겁쟁이"
+  },
+  "desc": {
+   "en": "Monsters upset them twice as much.",
+   "ko": "괴물을 보면 두 배로 동요합니다."
+  },
+  "fear": 2,
+  "opposes": [
+   "brave"
+  ]
+ },
+ {
+  "id": "green_thumb",
+  "name": {
+   "en": "Green Thumb",
+   "ko": "농사꾼 손"
+  },
+  "desc": {
+   "en": "A natural farmer.",
+   "ko": "타고난 농부입니다."
+  },
+  "skills": {
+   "farming": 4
+  }
+ },
+ {
+  "id": "tough",
+  "name": {
+   "en": "Tough",
+   "ko": "강인함"
+  },
+  "desc": {
+   "en": "40% more health.",
+   "ko": "체력이 40% 많습니다."
+  },
+  "health": 1.4
+ },
+ {
+  "id": "night_owl",
+  "name": {
+   "en": "Night Owl",
+   "ko": "올빼미"
+  },
+  "desc": {
+   "en": "Needs less sleep.",
+   "ko": "잠이 적게 필요합니다."
+  },
+  "rest": 0.7
+ }
+]

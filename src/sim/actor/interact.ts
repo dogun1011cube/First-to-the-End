@@ -8,7 +8,9 @@
 import { notify, type SimContext } from '../context';
 import type { ObjectState, PlayerState } from '../state';
 import { K_CROP } from '../content/tiles';
-import { META_VAR_MASK } from '../world/constants';
+import { META_VAR_MASK, wrapDx } from '../world/constants';
+import { npcAt } from '../settlement/state';
+import { checkHouse } from '../settlement/housing';
 import { bodiesOverlap, canUseObject, rollLoot } from '../world/objects';
 import { breakTile } from '../world/terrain';
 import { getInventory, Transaction } from './inventory';
@@ -22,14 +24,32 @@ import { rotateObject } from '../industry/logistics';
 
 export interface InteractResult {
   /** UI the client should open (container, crafting...). */
-  open?: 'container' | 'crafting' | 'research' | 'market' | 'machine';
+  open?: 'container' | 'crafting' | 'research' | 'market' | 'machine' | 'settler';
   objectId?: string;
+  /** Settler panel subject. */
+  npcId?: string;
+  /** Market not tied to an object (a visiting merchant). */
+  marketId?: string;
 }
+
+/** Reach for talking to or trading with a person. */
+const PERSON_REACH = 6;
 
 export function interact(ctx: SimContext, p: PlayerState, x: number, y: number): string | InteractResult {
   const w = ctx.world;
   const tx = Math.floor(x), ty = Math.floor(y);
   if (!inReach(ctx, p, tx, ty, 0.5)) return 'too_far';
+  const n = npcAt(ctx, x, y);
+  if (n && !n.leaving && Math.hypot(wrapDx(p.location.x, n.x, w.width), p.location.y - n.y) <= PERSON_REACH) {
+    // Someone idling or strolling stops and turns to the player while they talk or trade.
+    if (n.task.kind === 'wander' || n.task.kind === 'visit' || n.task.kind === 'guard' && !n.task.target) {
+      n.task = { kind: 'wander', x: n.x, y: n.y, since: ctx.now, until: ctx.now + 10 };
+      n.vx = 0;
+      n.facing = wrapDx(n.x, p.location.x, w.width) >= 0 ? 1 : -1;
+    }
+    if (n.role === 'merchant') return n.marketId && ctx.state.markets[n.marketId] ? { open: 'market', marketId: n.marketId } : 'market_closed';
+    return { open: 'settler', npcId: n.id };
+  }
   const o = w.objectAt(tx, ty);
   if (o) return interactObject(ctx, p, o);
   const t = w.tiles.fg(tx, ty);
@@ -67,6 +87,11 @@ function interactObject(ctx: SimContext, p: PlayerState, o: ObjectState): string
   if (fns.some((f) => f.type === 'bed')) {
     p.status.respawn = { x: o.x + def.size[0] / 2, y: o.y };
     notify(ctx, p.id, 'msg.spawnSet', {}, 'good');
+    if (o.owner !== 'world') {
+      const house = checkHouse(ctx, o);
+      if (house.ok) notify(ctx, p.id, 'msg.houseOk', { comfort: house.comfort }, 'good');
+      else notify(ctx, p.id, 'msg.houseBad', { reason: house.reason ?? 'not_enclosed' }, 'info');
+    }
     const err = sleepUntilMorning(ctx, p);
     if (err && err !== 'not_tired') return err;
     return {};

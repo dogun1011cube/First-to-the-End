@@ -54,8 +54,8 @@ const ko: Dict = {
   'settings.language': '언어', 'settings.zoom': '화면 확대', 'settings.volume': '효과음 음량', 'settings.autosave': '자동 저장 간격', 'settings.autosaveOff': '끔', 'settings.minutes': '{n}분',
   'settings.particles': '파티클', 'settings.weatherFx': '날씨 효과', 'settings.screenShake': '화면 흔들림', 'settings.lighting': '조명', 'settings.showFps': 'FPS 표시', 'settings.uiScale': 'UI 크기',
   'settings.smoothLight': '부드러운 조명',
-  'help.move': 'A/D 또는 ←/→: 이동 · Shift: 달리기 · Space: 점프 · W/S: 사다리 오르내리기 · S: 발판 아래로', 'help.use': '마우스 왼쪽: 채굴 / 설치 / 공격 · 마우스 오른쪽: 상호작용(문, 상자, 침대, 수확, 물 마시기)',
-  'help.items': '1–0 / 휠: 단축칸 선택 · Q: 들고 있는 아이템 떨어뜨리기 · E 또는 I: 소지품 · C: 제작 · K: 캐릭터 · T: 연구 · M: 지도',
+  'help.move': 'A/D 또는 ←/→: 이동 · Shift: 달리기 · Space: 점프 · W/S: 사다리 오르내리기 · S: 발판 아래로', 'help.use': '마우스 왼쪽: 채굴 / 설치 / 공격 · 마우스 오른쪽: 상호작용(문, 상자, 침대, 수확, 물 마시기, 정착민과 대화, 상인과 거래)',
+  'help.items': '1–0 / 휠: 단축칸 선택 · Q: 들고 있는 아이템 떨어뜨리기 · E 또는 I: 소지품 · C: 제작 · K: 캐릭터 · T: 연구 · M: 지도 · N: 정착지',
   'help.system': 'Esc: 메뉴/닫기 · F5: 빠른 저장 · +/−: 확대/축소 · F3: 진단 정보 · R: 부활(사망 시)',
   'help.tips': '시작 팁: 나무를 도끼로 베어 통나무를 얻고(맨손 제작: 통나무 작업대), 작업대 근처에서 판자·도구·가구를 만드세요. 밤에는 위험한 생물이 나옵니다 — 횃불과 집을 준비하세요. 침대를 쓰면 부활 지점이 됩니다. 괭이로 흙을 갈아 경작지를 만들고 씨앗을 심으면 작물이 더 빨리 자랍니다(비가 오거나 물가면 더 빨리). 지도(M)에 표시된 상인 야영지에서 남는 물건을 팔고 생필품을 살 수 있습니다. 깊이 내려갈수록 좋은 광석과 위험이 기다립니다.',
   'diag.fps': 'FPS {n}', 'diag.sim': '시뮬레이션 {ms}ms', 'diag.chunks': '청크 {n} (생성 {g})', 'diag.worldgen.ready': '월드 생성: 워커 {w} · 메인 {m} · 요청 {q} · 대기 {p} · {ms}ms/청크', 'diag.worldgen.starting': '월드 생성: 워커 준비 중 · 메인 {m}', 'diag.worldgen.off': '월드 생성: 메인 스레드 {m}', 'diag.worldgen.failed': '월드 생성: 워커 꺼짐 · 메인 {m}', 'diag.light': '조명 {ms}ms', 'diag.entities': '생물 {c} · 드롭 {d} · 오브젝트 {o}', 'diag.pos': '위치 {x}, {y} · {biome}',
@@ -70,7 +70,7 @@ const ko: Dict = {
   'err.need_tier': '더 좋은 도구가 필요합니다.', 'err.need_tool': '알맞은 도구가 필요합니다.', 'err.unbreakable': '부술 수 없습니다.', 'err.need_station': '작업대가 필요합니다.', 'err.need_tech': '연구가 필요합니다.', 'err.need_skill': '기술이 필요합니다.', 'err.need_level': '레벨이 부족합니다.',
   'err.undiscovered': '아직 발견하지 못한 레시피입니다.', 'err.industrial_only': '기계에서만 만들 수 있습니다.', 'err.unknown_recipe': '알 수 없는 레시피입니다.', 'err.dead': '사망 상태입니다.', 'err.not_dead': '살아 있습니다.',
   'err.not_owner': '다른 사람의 소유입니다.', 'err.not_ripe': '아직 다 자라지 않았습니다.', 'err.no_water': '물이 없습니다.', 'err.salt_water': '바닷물은 마실 수 없습니다.', 'err.not_thirsty': '목마르지 않습니다.', 'err.not_tired': '피곤하지 않습니다.',
-  'err.not_consumable': '사용할 수 없습니다.', 'err.not_equippable': '장착할 수 없습니다.', 'err.requirement_not_met': '착용 조건을 충족하지 못했습니다.', 'err.no_ammo': '탄약이 없습니다: {item}', 'err.empty_slot': '빈 칸입니다.', 'err.no_container': '보관함이 없습니다.',
+  'err.not_consumable': '사용할 수 없습니다.', 'err.not_equippable': '장착할 수 없습니다.', 'err.requirement_not_met': '착용 조건을 충족하지 못했습니다.', 'err.no_ammo': '탄약이 없습니다: {item}', 'err.no_container': '보관함이 없습니다.',
   'err.insufficient_funds': '돈이 부족합니다.', 'err.wrong_depth': '여기서는 쓸 수 없습니다 — 더 깊이 내려가세요.', 'err.boss_present': '이미 수호자가 깨어 있습니다.', 'err.no_room': '깨어날 공간이 없습니다.', 'err.no_object': '대상이 없습니다.', 'err.wrong_machine': '이 기계로는 만들 수 없습니다.', 'err.not_a_machine': '기계가 아닙니다.', 'err.cannot_rotate': '방향을 바꿀 수 없습니다.', 'err.unknown_item': '알 수 없는 물건입니다.', 'err.out_of_stock': '재고가 부족합니다.', 'err.market_cannot_afford': '상인에게 돈이 부족합니다.', 'err.not_traded': '이 물건은 거래하지 않습니다.', 'err.market_closed': '교역소가 사라졌습니다.', 'err.no_market': '시장이 없습니다.', 'err.bad_count': '수량이 올바르지 않습니다.', 'err.no_points': '포인트가 없습니다.', 'err.not_enough_points': '포인트가 부족합니다.', 'err.missing_prerequisite': '선행 조건이 필요합니다.', 'err.already_active': '이미 진행 중입니다.', 'err.already_unlocked': '이미 해금했습니다.',
   'err.not_permitted': '권한이 없습니다.', 'err.nothing': '아무것도 없습니다.', 'err.level_too_low': '레벨이 부족합니다.', 'err.attribute_max': '능력치가 최대입니다.', 'err.incompatible_slot': '그 칸에 넣을 수 없습니다.', 'err.not_accepted': '받지 않는 물건입니다.',
   'err.generic': '할 수 없습니다 ({code}).',
@@ -96,6 +96,38 @@ const ko: Dict = {
   'field.physics': '물리학', 'field.chemistry': '화학', 'field.biology': '생물학', 'field.materials': '재료공학', 'field.computing': '컴퓨팅', 'field.robotics': '로봇공학', 'field.energy': '에너지', 'field.construction': '건설', 'field.transportation': '운송', 'field.medicine': '의학', 'field.agriculture': '농업', 'field.astronomy': '천문학', 'field.space': '우주', 'field.civilization': '문명', 'field.speculative': '미래 기술',
   'ach.first_harvest': '첫 수확', 'ach.lumberjack': '나무꾼', 'ach.miner': '광부', 'ach.craftsman': '장인', 'ach.builder': '건축가', 'ach.merchant_prince': '상인 왕자', 'ach.explorer': '탐험가', 'ach.hunter': '사냥꾼', 'ach.scientist': '과학자', 'ach.veteran': '베테랑',
   'cap.advanced_logic': '고급 논리 회로', 'cap.automation_networks': '자동화 네트워크', 'cap.contracts': '계약', 'cap.ecosystem_survey': '생태계 조사', 'cap.enterprises': '기업 설립', 'cap.farming': '농사', 'cap.found_settlement': '정착지 건설', 'cap.hostile_habitats': '극한 환경 거주', 'cap.interplanetary_trade': '행성 간 무역', 'cap.interstellar_travel': '항성 간 여행', 'cap.megastructures': '거대 구조물', 'cap.multiverse_access': '다중 우주 접근', 'cap.multiverse_detection': '다중 우주 탐지', 'cap.orbital_construction': '궤도 건설', 'cap.policies': '정책', 'cap.power_grid': '전력망', 'cap.ranching': '목축', 'cap.reality_fields': '현실장', 'cap.recycling': '재활용', 'cap.restoration': '환경 복원', 'cap.robot_workers': '로봇 일꾼', 'cap.signal_detection': '신호 탐지', 'cap.space_launch': '우주 발사', 'cap.space_stations': '우주 정거장', 'cap.stargazing': '천체 관측', 'cap.survey': '지질 탐사', 'cap.terraforming': '테라포밍', 'cap.treaties': '조약', 'cap.universe_creation': '우주 창조',
+  // ── settlement ──
+  'panel.settler': '정착민', 'panel.village': '정착지',
+  'msg.settlerArrived': '{name}이(가) 정착하러 왔습니다!', 'msg.settlerMovedIn': '{name}이(가) 빈 집으로 이사했습니다.', 'msg.settlerLeft': '{name}이(가) 너무 불행해서 마을을 떠났습니다.', 'msg.settlerDied': '{name}이(가) 죽었습니다.',
+  'msg.settlerHungry': '{name}이(가) 굶주리고 있습니다 — 집 근처 상자에 음식을 넣어 주세요.', 'msg.settlerNoChest': '{name}의 짐이 가득 찼습니다 — 집 근처에 상자를 놓아 주세요.',
+  'msg.settlerAttacked': '{name}이(가) 공격받고 있습니다!', 'msg.settlerNoPath': '{name}이(가) 집으로 들어갈 길을 찾지 못해 밖에서 잡니다 — 문까지 이어지는 길(계단·발판·사다리)을 만들어 주세요.', 'msg.houseBroken': '{name}의 집이 망가졌습니다: {reason}', 'msg.houseLost': '{name}이(가) 집을 잃었습니다.',
+  'msg.houseOk': '살 수 있는 집입니다 (안락함 {comfort}). 비어 있으면 정착민이 찾아옵니다.', 'msg.houseBad': '아직 집이 아닙니다: {reason}',
+  'msg.merchantArrived': '떠돌이 상인 {name}이(가) 마을에 왔습니다. 오른쪽 클릭으로 거래하세요.', 'msg.merchantLeft': '상인 {name}이(가) 짐을 싸서 떠났습니다.', 'msg.giftThanks': '{name}: "{item}, 고마워요!"',
+  'talk.hurt': '{name}: "아까 괴물한테 물렸어요… 아직도 욱신거려요."', 'talk.hungry': '{name}: "배가 너무 고파요. 상자에 먹을 것 좀 넣어 주실래요?"', 'talk.homeless': '{name}: "제대로 된 집이 있으면 좋겠어요. 문, 불빛, 가구가 있는 방이요."',
+  'talk.tired': '{name}: "하암… 오늘은 일찍 자야겠어요."', 'talk.unhappy': '{name}: "솔직히 요즘 많이 힘들어요. 이대로면 떠날지도 몰라요."', 'talk.happy': '{name}: "여기 오길 정말 잘했어요!"', 'talk.content': '{name}: "그럭저럭 지낼 만해요. 고마워요."',
+  'talk.job.farmer': '{name}: "밀이 잘 익어 가요. 다 익으면 거둬서 상자에 넣어 둘게요."', 'talk.job.hauler': '{name}: "땅에 굴러다니는 건 제가 다 주워서 상자에 넣을게요."', 'talk.job.guard': '{name}: "밤에도 제가 지킬게요. 괴물은 얼씬도 못 해요."',
+  'hist.settlerArrived': '{name}이(가) 마을에 정착했다', 'hist.settlerLeft': '{name}이(가) 마을을 떠났다', 'hist.settlerDied': '{name}이(가) 죽었다', 'hist.merchantVisit': '떠돌이 상인 {name}이(가) 다녀갔다',
+  'err.no_npc': '그 사람이 없습니다.', 'err.not_settler': '정착민이 아닙니다.', 'err.npc_leaving': '떠나는 중입니다.', 'err.npc_full': '더 들 수 없습니다.', 'err.bad_job': '그런 일은 없습니다.', 'err.bad_slot': '잘못된 칸입니다.', 'err.empty_slot': '빈 칸입니다.', 'err.bad_item': '알 수 없는 물건입니다.',
+  'house.reason.not_enclosed': '방이 닫혀 있지 않습니다 (벽·지붕·바닥의 틈)', 'house.reason.too_small': '방이 너무 작습니다 (최소 20칸)', 'house.reason.missing_wall': '뒷벽이 빠진 칸이 있습니다', 'house.reason.two_beds': '한 방에 침대가 둘 이상입니다',
+  'house.reason.no_door': '문이 없습니다', 'house.reason.no_light': '조명이 없습니다', 'house.reason.no_furniture': '의자나 탁자 같은 가구가 없습니다', 'house.reason.no_bed': '침대가 아닙니다',
+  'mood.happy': '행복', 'mood.content': '만족', 'mood.okay': '보통', 'mood.unhappy': '불만', 'mood.miserable': '비참',
+  'mood.trait': '성격: {trait}', 'mood.starving': '굶주림', 'mood.hungry': '배고픔', 'mood.tired': '피곤함', 'mood.lonely': '외로움', 'mood.homeless': '집이 없음', 'mood.comfort': '집의 안락함',
+  'thought.ate_meal': '식사를 했다', 'thought.fine_meal': '든든한 식사를 했다', 'thought.ate_raw': '날것을 먹었다', 'thought.slept_in_bed': '내 침대에서 푹 잤다', 'thought.slept_outside': '밖에서 잤다', 'thought.new_home': '새 집이 생겼다',
+  'thought.house_lost': '집을 잃었다', 'thought.talked': '대화를 나눴다', 'thought.chatted': '이웃과 수다를 떨었다', 'thought.gift': '선물을 받았다', 'thought.attacked': '공격을 당했다', 'thought.saw_monster': '괴물을 봤다',
+  'thought.defended': '마을을 지켜 냈다', 'thought.friend_died': '친구가 죽었다', 'thought.friend_left': '친구가 떠났다', 'thought.good_work': '일을 잘 해냈다', 'thought.hungry_no_food': '먹을 것이 없다',
+  'need.hunger': '배부름', 'need.rest': '휴식', 'need.social': '사교',
+  'job.idle': '자유', 'job.farmer': '농부', 'job.hauler': '운반꾼', 'job.guard': '경비',
+  'job.idle.d': '마을을 돌아다니며 쉽니다.', 'job.farmer.d': '집 근처의 익은 작물을 거두고 다시 심은 뒤, 수확물을 상자에 넣습니다.', 'job.hauler.d': '집 근처에 떨어진 물건을 주워 상자에 넣습니다.', 'job.guard.d': '집 주변을 순찰하고 괴물과 싸웁니다.',
+  'npcskill.farming': '농사', 'npcskill.hauling': '운반', 'npcskill.combat': '전투',
+  'task.wander': '돌아다니는 중', 'task.go_home': '집으로 가는 중', 'task.sleep': '자는 중', 'task.eat': '밥 먹으러 가는 중', 'task.harvest': '수확하는 중', 'task.pick': '물건 줍는 중', 'task.deliver': '상자에 넣는 중',
+  'task.guard': '경비 중', 'task.flee': '도망치는 중', 'task.leave': '떠나는 중', 'task.visit': '마을로 오는 중', 'task.chat': '이야기하는 중',
+  'settler.traits': '성격', 'settler.mood': '기분 {n} · {label}', 'settler.thoughts': '기분에 영향을 주는 것', 'settler.needs': '필요', 'settler.job': '일거리', 'settler.skills': '기술', 'settler.home': '집',
+  'settler.homeOk': '안락함 {n}', 'settler.homeless': '집이 없습니다 — 빈 집을 지어 주세요.', 'settler.homeBad': '집에 문제가 있습니다: {reason}', 'settler.opinion': '나에 대한 호감 {n}', 'settler.hp': '체력 {n}/{m}',
+  'settler.doing': '지금: {task}', 'settler.carrying': '들고 있는 것', 'settler.nothing': '없음', 'settler.stats': '수확 {h} · 운반 {c} · 처치 {k} · 식사 {m}', 'settler.talk': '대화하기', 'settler.gift': '선택한 물건 주기',
+  'settler.giftHint': '단축칸에서 고른 물건 1개를 줍니다. 배고프면 음식은 바로 먹습니다.', 'settler.leaving': '이 마을을 떠날 생각을 하고 있습니다…', 'settler.arrived': '{d}일째에 왔습니다',
+  'village.settlers': '정착민 {n}명', 'village.houses': '집', 'village.house': '침대 ({x}, {y})', 'village.vacant': '빈 집', 'village.owner': '{name}의 집', 'village.none': '아직 정착민이 없습니다.',
+  'village.noHouses': '아직 집이 없습니다. 닫힌 방(20칸 이상, 뒷벽 포함)에 침대·문·조명·가구를 두면 집이 되고, 비어 있으면 정착민이 찾아옵니다. 침대를 오른쪽 클릭하면 판정을 볼 수 있습니다.',
+  'village.incoming': '누군가 마을로 오고 있습니다…', 'village.merchant': '떠돌이 상인', 'village.merchantHere': '상인 {name}이(가) 와 있습니다', 'village.merchantNext': '다음 상인 방문: {d}일째', 'village.news': '마을 소식', 'village.noNews': '아직 소식이 없습니다.', 'village.day': '{d}일째',
 };
 
 const en: Dict = {
@@ -149,8 +181,8 @@ const en: Dict = {
   'settings.language': 'Language', 'settings.zoom': 'Zoom', 'settings.volume': 'Sound volume', 'settings.autosave': 'Autosave interval', 'settings.autosaveOff': 'Off', 'settings.minutes': '{n} min',
   'settings.particles': 'Particles', 'settings.weatherFx': 'Weather effects', 'settings.screenShake': 'Screen shake', 'settings.lighting': 'Lighting', 'settings.showFps': 'Show FPS', 'settings.uiScale': 'UI scale',
   'settings.smoothLight': 'Smooth lighting',
-  'help.move': 'A/D or ←/→: move · Shift: run · Space: jump · W/S: climb ladders · S: drop through platforms', 'help.use': 'Left mouse: mine / place / attack · Right mouse: interact (doors, chests, beds, harvest, drink)',
-  'help.items': '1–0 / wheel: select hotbar · Q: drop held item · E or I: inventory · C: crafting · K: character · T: research · M: map',
+  'help.move': 'A/D or ←/→: move · Shift: run · Space: jump · W/S: climb ladders · S: drop through platforms', 'help.use': 'Left mouse: mine / place / attack · Right mouse: interact (doors, chests, beds, harvest, drink, talk to settlers, trade with merchants)',
+  'help.items': '1–0 / wheel: select hotbar · Q: drop held item · E or I: inventory · C: crafting · K: character · T: research · M: map · N: settlement',
   'help.system': 'Esc: menu/close · F5: quick save · +/−: zoom · F3: diagnostics · R: respawn (when dead)',
   'help.tips': 'Tips: chop trees with your axe for logs (hand recipe: log workbench), then craft planks, tools and furniture near the workbench. Dangerous creatures roam at night — prepare torches and a shelter. A bed sets your respawn point. Till soil into farmland with a hoe before planting seeds and crops grow faster (faster still with rain or water nearby). Sell spare goods and buy supplies at the trader camp marked on the map (M). Better ores and greater danger lie deeper.',
   'diag.fps': 'FPS {n}', 'diag.sim': 'Sim {ms}ms', 'diag.chunks': 'Chunks {n} (generated {g})', 'diag.worldgen.ready': 'Worldgen: worker {w} · main {m} · requested {q} · waiting {p} · {ms}ms/chunk', 'diag.worldgen.starting': 'Worldgen: worker starting · main {m}', 'diag.worldgen.off': 'Worldgen: main thread {m}', 'diag.worldgen.failed': 'Worldgen: worker off · main {m}', 'diag.light': 'Light {ms}ms', 'diag.entities': 'Creatures {c} · drops {d} · objects {o}', 'diag.pos': 'Pos {x}, {y} · {biome}',
@@ -191,6 +223,38 @@ const en: Dict = {
   'field.physics': 'Physics', 'field.chemistry': 'Chemistry', 'field.biology': 'Biology', 'field.materials': 'Materials', 'field.computing': 'Computing', 'field.robotics': 'Robotics', 'field.energy': 'Energy', 'field.construction': 'Construction', 'field.transportation': 'Transportation', 'field.medicine': 'Medicine', 'field.agriculture': 'Agriculture', 'field.astronomy': 'Astronomy', 'field.space': 'Space', 'field.civilization': 'Civilization', 'field.speculative': 'Speculative',
   'ach.first_harvest': 'First Harvest', 'ach.lumberjack': 'Lumberjack', 'ach.miner': 'Miner', 'ach.craftsman': 'Craftsman', 'ach.builder': 'Builder', 'ach.merchant_prince': 'Merchant Prince', 'ach.explorer': 'Explorer', 'ach.hunter': 'Hunter', 'ach.scientist': 'Scientist', 'ach.veteran': 'Veteran',
   'cap.advanced_logic': 'Advanced logic', 'cap.automation_networks': 'Automation networks', 'cap.contracts': 'Contracts', 'cap.ecosystem_survey': 'Ecosystem survey', 'cap.enterprises': 'Enterprises', 'cap.farming': 'Farming', 'cap.found_settlement': 'Found settlements', 'cap.hostile_habitats': 'Hostile habitats', 'cap.interplanetary_trade': 'Interplanetary trade', 'cap.interstellar_travel': 'Interstellar travel', 'cap.megastructures': 'Megastructures', 'cap.multiverse_access': 'Multiverse access', 'cap.multiverse_detection': 'Multiverse detection', 'cap.orbital_construction': 'Orbital construction', 'cap.policies': 'Policies', 'cap.power_grid': 'Power grid', 'cap.ranching': 'Ranching', 'cap.reality_fields': 'Reality fields', 'cap.recycling': 'Recycling', 'cap.restoration': 'Restoration', 'cap.robot_workers': 'Robot workers', 'cap.signal_detection': 'Signal detection', 'cap.space_launch': 'Space launch', 'cap.space_stations': 'Space stations', 'cap.stargazing': 'Stargazing', 'cap.survey': 'Geological survey', 'cap.terraforming': 'Terraforming', 'cap.treaties': 'Treaties', 'cap.universe_creation': 'Universe creation',
+  // ── settlement ──
+  'panel.settler': 'Settler', 'panel.village': 'Settlement',
+  'msg.settlerArrived': '{name} has come to settle!', 'msg.settlerMovedIn': '{name} moved into a free house.', 'msg.settlerLeft': '{name} was too unhappy and left the village.', 'msg.settlerDied': '{name} has died.',
+  'msg.settlerHungry': '{name} is starving — put food in a chest near their home.', 'msg.settlerNoChest': '{name} cannot carry more — place a chest near their home.',
+  'msg.settlerAttacked': '{name} is under attack!', 'msg.settlerNoPath': '{name} cannot find a way into their house and sleeps outside — build a way to the door (steps, platforms or a ladder).', 'msg.houseBroken': "{name}'s house broke: {reason}", 'msg.houseLost': '{name} lost their home.',
+  'msg.houseOk': 'This is a livable house (comfort {comfort}). If it stays empty, a settler will come.', 'msg.houseBad': 'Not a house yet: {reason}',
+  'msg.merchantArrived': 'The wandering merchant {name} has come to the village. Right-click them to trade.', 'msg.merchantLeft': 'The merchant {name} packed up and left.', 'msg.giftThanks': '{name}: "{item}? Thank you!"',
+  'talk.hurt': '{name}: "A monster bit me earlier… it still stings."', 'talk.hungry': '{name}: "I\'m so hungry. Could you put some food in a chest?"', 'talk.homeless': '{name}: "I wish I had a proper home. A room with a door, a light and some furniture."',
+  'talk.tired': '{name}: "*yawn*… I need an early night."', 'talk.unhappy': '{name}: "Honestly, things are hard lately. I might leave if this goes on."', 'talk.happy': '{name}: "I\'m so glad I came here!"', 'talk.content': '{name}: "I\'m getting by. Thanks for asking."',
+  'talk.job.farmer': '{name}: "The wheat is coming along. I\'ll bring it in and fill the chest when it\'s ripe."', 'talk.job.hauler': '{name}: "Anything lying around, I\'ll carry to the chest."', 'talk.job.guard': '{name}: "I\'ll keep watch, night and day. No monster gets past me."',
+  'hist.settlerArrived': '{name} settled in the village', 'hist.settlerLeft': '{name} left the village', 'hist.settlerDied': '{name} died', 'hist.merchantVisit': 'The wandering merchant {name} visited',
+  'err.no_npc': 'They are not here.', 'err.not_settler': 'Not a settler.', 'err.npc_leaving': 'They are leaving.', 'err.npc_full': 'They cannot carry more.', 'err.bad_job': 'No such job.', 'err.bad_slot': 'Invalid slot.', 'err.bad_item': 'Unknown item.',
+  'house.reason.not_enclosed': 'The room is not closed (a gap in the walls, roof or floor)', 'house.reason.too_small': 'The room is too small (at least 20 tiles)', 'house.reason.missing_wall': 'A tile is missing its back wall', 'house.reason.two_beds': 'More than one bed in the room',
+  'house.reason.no_door': 'No door', 'house.reason.no_light': 'No light', 'house.reason.no_furniture': 'No furniture such as a chair or table', 'house.reason.no_bed': 'Not a bed',
+  'mood.happy': 'Happy', 'mood.content': 'Content', 'mood.okay': 'Okay', 'mood.unhappy': 'Unhappy', 'mood.miserable': 'Miserable',
+  'mood.trait': 'Trait: {trait}', 'mood.starving': 'Starving', 'mood.hungry': 'Hungry', 'mood.tired': 'Tired', 'mood.lonely': 'Lonely', 'mood.homeless': 'Homeless', 'mood.comfort': 'Home comfort',
+  'thought.ate_meal': 'Had a meal', 'thought.fine_meal': 'Had a hearty meal', 'thought.ate_raw': 'Ate raw food', 'thought.slept_in_bed': 'Slept well in my own bed', 'thought.slept_outside': 'Slept outside', 'thought.new_home': 'Got a new home',
+  'thought.house_lost': 'Lost my home', 'thought.talked': 'Had a talk', 'thought.chatted': 'Chatted with a neighbour', 'thought.gift': 'Received a gift', 'thought.attacked': 'Was attacked', 'thought.saw_monster': 'Saw a monster',
+  'thought.defended': 'Defended the village', 'thought.friend_died': 'A friend died', 'thought.friend_left': 'A friend left', 'thought.good_work': 'Did good work', 'thought.hungry_no_food': 'There is nothing to eat',
+  'need.hunger': 'Fed', 'need.rest': 'Rest', 'need.social': 'Social',
+  'job.idle': 'Free', 'job.farmer': 'Farmer', 'job.hauler': 'Hauler', 'job.guard': 'Guard',
+  'job.idle.d': 'Wanders the village and rests.', 'job.farmer.d': 'Harvests ripe crops near home, replants them and stores the harvest in a chest.', 'job.hauler.d': 'Picks up loose items near home and stores them in a chest.', 'job.guard.d': 'Patrols around home and fights monsters.',
+  'npcskill.farming': 'Farming', 'npcskill.hauling': 'Hauling', 'npcskill.combat': 'Combat',
+  'task.wander': 'Wandering', 'task.go_home': 'Going home', 'task.sleep': 'Sleeping', 'task.eat': 'Going to eat', 'task.harvest': 'Harvesting', 'task.pick': 'Picking up items', 'task.deliver': 'Storing items',
+  'task.guard': 'On guard', 'task.flee': 'Fleeing', 'task.leave': 'Leaving', 'task.visit': 'Coming to the village', 'task.chat': 'Chatting',
+  'settler.traits': 'Traits', 'settler.mood': 'Mood {n} · {label}', 'settler.thoughts': 'What affects their mood', 'settler.needs': 'Needs', 'settler.job': 'Job', 'settler.skills': 'Skills', 'settler.home': 'Home',
+  'settler.homeOk': 'Comfort {n}', 'settler.homeless': 'Homeless — build them a free house.', 'settler.homeBad': 'Their house has a problem: {reason}', 'settler.opinion': 'Opinion of you {n}', 'settler.hp': 'Health {n}/{m}',
+  'settler.doing': 'Now: {task}', 'settler.carrying': 'Carrying', 'settler.nothing': 'Nothing', 'settler.stats': 'Harvested {h} · Hauled {c} · Kills {k} · Meals {m}', 'settler.talk': 'Talk', 'settler.gift': 'Give selected item',
+  'settler.giftHint': 'Gives one of the item selected in your hotbar. Hungry settlers eat food right away.', 'settler.leaving': 'Thinking about leaving this village…', 'settler.arrived': 'Arrived on day {d}',
+  'village.settlers': '{n} settlers', 'village.houses': 'Houses', 'village.house': 'Bed ({x}, {y})', 'village.vacant': 'Vacant', 'village.owner': "{name}'s house", 'village.none': 'No settlers yet.',
+  'village.noHouses': 'No houses yet. A closed room (20+ tiles, back walls everywhere) with a bed, a door, a light and furniture is a house; if it is empty, a settler will come. Right-click the bed to see the verdict.',
+  'village.incoming': 'Someone is on the way to the village…', 'village.merchant': 'Wandering merchant', 'village.merchantHere': 'The merchant {name} is here', 'village.merchantNext': 'Next merchant visit: day {d}', 'village.news': 'Village news', 'village.noNews': 'No news yet.', 'village.day': 'Day {d}',
 };
 
 const DICTS: Record<Lang, Dict> = { ko, en };
@@ -210,7 +274,40 @@ export function hasKey(key: string): boolean {
 
 export function t(key: string, params: Record<string, string | number> = {}): string {
   const s = DICTS[lang][key] ?? en[key] ?? key;
-  return s.replace(/\{(\w+)\}/g, (_, k: string) => (params[k] !== undefined ? String(params[k]) : `{${k}}`));
+  return s.replace(/\{(\w+)\}(이\(가\)|을\(를\)|은\(는\)|과\(와\)|와\(과\)|\(으\)로)?/g, (_, k: string, particle?: string) => {
+    if (params[k] === undefined) return `{${k}}${particle ?? ''}`;
+    const v = String(params[k]);
+    return particle ? v + josa(v, particle) : v;
+  });
+}
+
+/** Final consonant of the last readable character: 0 none, 8 ㄹ, other > 0; null if unknown (Latin letters). */
+function finalConsonant(word: string): number | null {
+  const ch = word.trim().slice(-1);
+  const c = ch.charCodeAt(0);
+  if (c >= 0xac00 && c <= 0xd7a3) return (c - 0xac00) % 28;
+  // Digits are read in Sino-Korean: 영 일 이 삼 사 오 육 칠 팔 구.
+  const DIGITS = [21, 8, 0, 16, 0, 0, 1, 8, 8, 0];
+  if (ch >= '0' && ch <= '9') return DIGITS[c - 48]!;
+  return null;
+}
+
+/**
+ * Pick the Korean particle that fits the word before it: "태린이", "세라가", "칼로", "돌로".
+ * Strings carry both forms ("{name}이(가)") so they still read right when the word is unknown.
+ */
+export function josa(word: string, both: string): string {
+  const f = finalConsonant(word);
+  if (f === null) return both;
+  const has = f !== 0;
+  switch (both) {
+    case '이(가)': return has ? '이' : '가';
+    case '을(를)': return has ? '을' : '를';
+    case '은(는)': return has ? '은' : '는';
+    case '과(와)': case '와(과)': return has ? '과' : '와';
+    case '(으)로': return has && f !== 8 ? '으로' : '로';
+    default: return both;
+  }
 }
 
 /** Localize content text. */

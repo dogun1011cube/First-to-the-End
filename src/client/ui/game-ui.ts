@@ -17,6 +17,7 @@ import { ResearchPanel } from './panels/research';
 import { MapPanel } from './panels/map';
 import { TradePanel } from './panels/trade';
 import { MachinePanel } from './panels/machine';
+import { SettlerPanel, VillagePanel } from './panels/settlement';
 import { settingsView, helpView, confirmDialog } from './menus';
 import { h, clear } from './dom';
 import { button } from './widgets';
@@ -28,8 +29,8 @@ import { audio } from '../audio';
 
 const LEFT = ['inventory', 'container', 'machine'];
 const RIGHT = ['crafting'];
-const CENTER = ['character', 'research', 'map', 'market'];
-const PANEL_KEYS: Partial<Record<Action, string>> = { inventory: 'inventory', crafting: 'crafting', character: 'character', research: 'research', map: 'map' };
+const CENTER = ['character', 'research', 'map', 'market', 'settler', 'village'];
+const PANEL_KEYS: Partial<Record<Action, string>> = { inventory: 'inventory', crafting: 'crafting', character: 'character', research: 'research', map: 'map', village: 'village' };
 
 export interface GameUiCallbacks {
   quit(): Promise<void>;
@@ -54,10 +55,12 @@ export class GameUi implements UiHost {
       map: new MapPanel(this),
       market: new TradePanel(this),
       machine: new MachinePanel(this),
+      settler: new SettlerPanel(this),
+      village: new VillagePanel(this),
     };
     const dock = h('div.panel-dock', null,
       h('div.dock-left', null, this.panels.inventory!.root, this.panels.container!.root, this.panels.machine!.root),
-      h('div.dock-center', null, this.panels.character!.root, this.panels.research!.root, this.panels.map!.root, this.panels.market!.root),
+      h('div.dock-center', null, this.panels.character!.root, this.panels.research!.root, this.panels.map!.root, this.panels.market!.root, this.panels.settler!.root, this.panels.village!.root),
       h('div.dock-right', null, this.panels.crafting!.root),
     );
     this.root = h('div.game-ui', null, this.hud.root, dock);
@@ -67,7 +70,7 @@ export class GameUi implements UiHost {
         this.hud.setSaving(false);
         if (e.ok) this.hud.toast(t('hud.saved'), 'good');
         else this.hud.toast(t('hud.saveFailed', { err: e.error ?? '' }), 'bad');
-      } else if (e.type === 'open') this.open(e.panel, { objectId: e.objectId });
+      } else if (e.type === 'open') this.open(e.panel, { objectId: e.objectId, npcId: e.npcId, marketId: e.marketId });
     });
     scene.uiBlocking = () => this.blocking();
     scene.onAction = (a) => this.action(a);
@@ -98,14 +101,18 @@ export class GameUi implements UiHost {
     return Object.values(this.panels).some((p) => p.isOpen);
   }
 
-  open(id: string, opts: { objectId?: string } = {}): void {
+  open(id: string, opts: { objectId?: string; npcId?: string; marketId?: string } = {}): void {
     const p = this.panels[id];
     if (!p) return;
     if (id === 'container') {
       (p as ContainerPanel).objectId = opts.objectId ?? '';
       this.panels.inventory!.close();
     }
-    if (id === 'market') (p as TradePanel).objectId = opts.objectId ?? '';
+    if (id === 'market') {
+      (p as TradePanel).objectId = opts.objectId ?? '';
+      (p as TradePanel).marketId = opts.marketId ?? '';
+    }
+    if (id === 'settler') (p as SettlerPanel).npcId = opts.npcId ?? '';
     if (id === 'machine') (p as MachinePanel).objectId = opts.objectId ?? '';
     if (id === 'inventory' && this.panels.container!.isOpen) this.panels.container!.close();
     const group = LEFT.includes(id) ? LEFT : RIGHT.includes(id) ? RIGHT : CENTER;
