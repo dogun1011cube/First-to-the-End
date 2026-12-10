@@ -5,13 +5,17 @@
  * within CHEST_R. Settlers fetch the best tool for their work from the stores (a hoe or sickle for
  * farming, a melee weapon for guarding, a hammer for building), carry it, wear it out with use and
  * go back for another when it breaks; a tool their work no longer needs goes back with the next
- * delivery. `villageStock` sums what the village has for the village panel and the low-food warning.
+ * delivery. A tool worn below REPAIR_AT is mended the way a player mends one (`repairCost`: its
+ * material, more the more worn, and a little quality lost each time), with the material from the
+ * stores, at the station the tool is made at (a workbench for hand-made ones) near home.
+ * `villageStock` sums what the village has for the village panel and the low-food warning.
  */
 import { cache, newId, notify, type SimContext } from '../context';
 import type { ItemStack, ObjectState } from '../state';
 import { DAY } from '../state';
 import type { DamageMap, ItemDef } from '../content/types';
-import { getInventory, Transaction } from '../actor/inventory';
+import { countItem, getInventory, Transaction } from '../actor/inventory';
+import { repairCost } from '../actor/equipment';
 import { wrapDx } from '../world/constants';
 import { anchorOf, does, settlement, type NpcState, type WorkType } from './state';
 import { foodValue, NEED_SPAN, settlers } from './npcs';
@@ -129,6 +133,85 @@ export function storedTool(ctx: SimContext, n: NpcState, use: ToolUse, skip?: (i
     }
   }
   return best;
+}
+
+// ───────────── mending ─────────────
+
+/** A carried tool is mended once worn below this share of its durability. */
+export const REPAIR_AT = 0.4;
+/** Seconds of work at the station to mend one (before skill). */
+export const REPAIR_TIME = 4;
+/** How far from home a settler goes to a station to mend a tool. */
+export const STATION_R = 40;
+
+export interface RepairJob {
+  use: ToolUse;
+  slot: number;
+  def: ItemDef;
+  cost: { item: string; count: number };
+  /** Workstation tag it is mended at. */
+  station: string;
+}
+
+/** Where an item is mended: the station its recipe uses (a workbench for hand-made things). */
+export function repairStationTag(ctx: SimContext, item: string): string {
+  const c = cache(ctx, 'npc.madeAt', () => new Map<string, string>());
+  let tag = c.get(item);
+  if (tag === undefined) {
+    const r = ctx.content.list('recipes').filter((x) => x.outputs.some((o) => o.item === item)).sort((a, b) => (a.id < b.id ? -1 : 1))[0];
+    tag = r?.station ?? 'workbench';
+    c.set(item, tag);
+  }
+  return tag;
+}
+
+/** The worn tool a settler should mend next (one they carry for their work, below REPAIR_AT), or null. */
+export function repairNeed(ctx: SimContext, n: NpcState, only?: ToolUse): RepairJob | null {
+  const inv = ctx.state.inventories[n.inventoryId];
+  if (!inv) return null;
+  for (const use of toolUsesOf(n)) {
+    if (only && use !== only) continue;
+    const t = heldTool(ctx, n, use);
+    const st = t ? inv.slots[t.slot] : null;
+    if (!t || !st?.inst || !t.def.durability || st.count > 1) continue;
+    if ((st.inst.durability ?? t.def.durability) >= t.def.durability * REPAIR_AT) continue;
+    const cost = repairCost(ctx, t.def, st);
+    if (cost) return { use, slot: t.slot, def: t.def, cost, station: repairStationTag(ctx, t.def.id) };
+  }
+  return null;
+}
+
+/** The nearest station with this tag near a settler's home. */
+export function repairStation(ctx: SimContext, n: NpcState, tag: string): ObjectState | null {
+  const a = anchorOf(ctx, n);
+  let best: ObjectState | null = null, bestD = Infinity;
+  for (const o of Object.values(ctx.state.objects)) {
+    const fns = ctx.content.maps.objects.get(o.def)?.functions ?? [];
+    if (!fns.some((f) => f.type === 'workstation' && f.tags.includes(tag))) continue;
+    const d = distTo(ctx, a.x, a.y, o.x + 1, o.y);
+    if (d <= STATION_R && (d < bestD || d === bestD && best && o.id < best.id)) { best = o; bestD = d; }
+  }
+  return best;
+}
+
+/** A chest in the settler's stores that holds a repair's material. */
+export function repairSource(ctx: SimContext, n: NpcState, job: RepairJob, skip?: (id: string) => boolean): ObjectState | null {
+  return storesOf(ctx, n).find((o) => !skip?.(o.id) && countItem(getInventory(ctx, o.inventoryId!), job.cost.item) >= job.cost.count) ?? null;
+}
+
+/** Mend the worn tool for a use with the material carried: full durability, a little quality lost. */
+export function mendTool(ctx: SimContext, n: NpcState, use: ToolUse): boolean {
+  const job = repairNeed(ctx, n, use);
+  if (!job) return false;
+  const inv = getInventory(ctx, n.inventoryId);
+  if (countItem(inv, job.cost.item) < job.cost.count) return false;
+  if (!new Transaction(ctx).remove(n.inventoryId, job.cost.item, job.cost.count).commit().ok) return false;
+  const st = inv.slots[job.slot]!;
+  st.inst!.durability = job.def.durability;
+  st.inst!.quality = Math.max(0.5, (st.inst!.quality ?? 1) - 0.02);
+  ctx.events.emit('inventory.changed', { inventoryId: inv.id });
+  notify(ctx, undefined, 'msg.settlerRepaired', { nameKo: n.name.ko, nameEn: n.name.en, item: st.item }, 'info');
+  return true;
 }
 
 /** Take one tool from a chest slot into the settler's pack. */

@@ -28,7 +28,7 @@ export interface Memory {
 }
 
 export interface NpcTask {
-  kind: 'wander' | 'go_home' | 'sleep' | 'eat' | 'harvest' | 'pick' | 'deliver' | 'guard' | 'flee' | 'leave' | 'visit' | 'chat' | 'brawl' | 'party' | 'shelter' | 'fetch' | 'build';
+  kind: 'wander' | 'go_home' | 'sleep' | 'eat' | 'harvest' | 'pick' | 'deliver' | 'guard' | 'flee' | 'leave' | 'visit' | 'chat' | 'brawl' | 'party' | 'shelter' | 'fetch' | 'build' | 'repair';
   x: number;
   y: number;
   /** Object, drop, creature or npc id the task is about. */

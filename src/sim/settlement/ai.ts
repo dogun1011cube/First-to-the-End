@@ -29,7 +29,7 @@ import { rollStacks, spawnDrop } from '../world/drops';
 import { breakTile, placeTile, tileDropDefs } from '../world/terrain';
 import { anchorOf, does, settlement, workOrder, type NpcState, type NpcTask, type PlanState } from './state';
 import { buildPlan, inBuildReach, materialsNeeded, planDone, planError, planObject, plans, plansNear, planWork, standsInPlan } from './construction';
-import { chests, distTo, heldTool, isStorehouse, keptToolSlots, servesNpc, storedTool, storesOf, takeTool, toolUsesOf, wearTool, type ToolUse } from './stores';
+import { chests, distTo, heldTool, isStorehouse, keptToolSlots, mendTool, repairNeed, repairSource, repairStation, REPAIR_TIME, servesNpc, storedTool, storesOf, takeTool, toolUsesOf, wearTool, type ToolUse } from './stores';
 export { anchorOf } from './state';
 export { CHEST_R } from './stores';
 import { findRoute, SPAN, type Waypoint } from './path';
@@ -66,6 +66,8 @@ interface NpcMotion {
   failed: Record<string, number>;
   /** When the stores were last searched for a better tool. */
   toolAt?: number;
+  /** Last look for a worn tool to mend. */
+  repairAt?: number;
   /** Planned route to the task's position (`none`: no route found, steer straight). */
   route?: { pts: Waypoint[]; i: number; tx: number; ty: number; at: number; none: boolean; sx: number };
 }
@@ -232,6 +234,9 @@ function keepAllowance(ctx: SimContext, n: NpcState): Map<string, number> {
     const a = anchorOf(ctx, n);
     for (const [item, k] of materialsNeeded(ctx, a.x, a.y, WORK_R)) keep.set(item, (keep.get(item) ?? 0) + Math.min(k, MATERIAL_CARRY));
   }
+  // The material for mending a worn tool.
+  const job = repairNeed(ctx, n);
+  if (job) keep.set(job.cost.item, (keep.get(job.cost.item) ?? 0) + job.cost.count);
   return keep;
 }
 
@@ -346,7 +351,7 @@ export function decide(ctx: SimContext, n: NpcState, m: NpcMotion, loaded: boole
   // ── festival: everyone who can, comes ──
   if (joinFestival(ctx, n)) return;
   // Keep working on a started job (or fight).
-  if ((t.kind === 'eat' || t.kind === 'harvest' || t.kind === 'pick' || t.kind === 'deliver' || t.kind === 'fetch' || t.kind === 'build' || t.kind === 'chat' || t.kind === 'go_home' || t.kind === 'brawl') && stillValid(ctx, n, m)) return;
+  if ((t.kind === 'eat' || t.kind === 'harvest' || t.kind === 'pick' || t.kind === 'deliver' || t.kind === 'fetch' || t.kind === 'build' || t.kind === 'repair' || t.kind === 'chat' || t.kind === 'go_home' || t.kind === 'brawl') && stillValid(ctx, n, m)) return;
   // ── grudges: two rivals in a foul mood can come to blows ──
   const foe = brawlFoe(ctx, n);
   if (foe && ctx.rng(`brawl:${n.id}`).chance(0.03)) {
@@ -387,6 +392,7 @@ export function decide(ctx: SimContext, n: NpcState, m: NpcMotion, loaded: boole
   const toHand = deliverable(ctx, n);
   if (carries && (toHand >= DELIVER_AT || full && toHand > 0) && startDeliver(ctx, n, m)) return;
   if (!full && fetchTool(ctx, n, m)) return;
+  if (startRepair(ctx, n, m)) return;
   for (const w of order) {
     if (w === 'farm' && !full) {
       const c = ripeCrop(ctx, n, m);
@@ -495,6 +501,29 @@ function fetchTool(ctx: SimContext, n: NpcState, m: NpcMotion): boolean {
   return false;
 }
 
+/**
+ * Mend a worn tool: with its material carried, go to the station it is made at near home; without,
+ * fetch the material from the stores first. Nothing happens without both a station and material.
+ */
+function startRepair(ctx: SimContext, n: NpcState, m: NpcMotion): boolean {
+  if (ctx.now - (m.repairAt ?? -1e9) < 20) return false;
+  m.repairAt = ctx.now;
+  const job = repairNeed(ctx, n);
+  if (!job) return false;
+  const station = repairStation(ctx, n, job.station);
+  if (!station) return false;
+  if (countItem(getInventory(ctx, n.inventoryId), job.cost.item) >= job.cost.count) {
+    const w = ctx.content.maps.objects.get(station.def)?.size[0] ?? 1;
+    const spot = nearestStandSpot(ctx, station.x + w / 2, station.y + 1);
+    setTask(ctx, n, { kind: 'repair', x: spot.x, y: spot.y, target: station.id, item: job.use, progress: 0 });
+    return true;
+  }
+  const src = repairSource(ctx, n, job, (id) => (m.failed[id] ?? -1e9) > ctx.now - 60);
+  if (!src) return false;
+  setTask(ctx, n, { kind: 'fetch', x: src.x + 1, y: src.y + 1, target: src.id, item: `repair:${job.cost.item}:${job.cost.count}`, progress: 0 });
+  return true;
+}
+
 function traitsFear(ctx: SimContext, n: NpcState): number {
   let f = 1;
   for (const id of n.traits) f *= ctx.content.maps.traits.get(id)?.fear ?? 1;
@@ -531,6 +560,7 @@ function stillValid(ctx: SimContext, n: NpcState, m: NpcMotion): boolean {
       return !!plan && (!!plan.remove || countItem(getInventory(ctx, n.inventoryId), plan.item) > 0);
     }
     case 'pick': return !!t.target && !!ctx.state.drops[t.target];
+    case 'repair': return !!t.target && !!ctx.state.objects[t.target] && !!repairNeed(ctx, n, t.item as ToolUse);
     case 'harvest': return true;
     // A newcomer (or someone sent home) keeps walking until they are at the bed.
     case 'go_home': return !!n.home && n.home === t.target && Math.abs(wrapDx(n.x, t.x, ctx.world.width)) > 1.5 && !routeFailed(ctx, n, m, t.x, t.y);
@@ -745,6 +775,13 @@ function work(ctx: SimContext, n: NpcState, m: NpcMotion, dt: number): void {
       if (t.item?.startsWith('plan:')) {
         const plan = plans(ctx)[t.item.slice(5)];
         if (!plan || !takeMaterial(ctx, n, t.target!, plan.item)) m.failed[t.target!] = ctx.now;
+      } else if (t.item?.startsWith('repair:')) {
+        const [, item, count] = t.item.split(':');
+        const chest = ctx.state.objects[t.target!];
+        const k = Number(count);
+        const ok = !!chest?.inventoryId && !!item && k > 0 && new Transaction(ctx).remove(chest.inventoryId, item, k).addItem(n.inventoryId, item, k).commit().ok;
+        if (ok) m.repairAt = -1e9; // off to the station next
+        else m.failed[t.target!] = ctx.now;
       } else {
         const use = t.item as ToolUse;
         const best = storedTool(ctx, n, use, (id) => id !== t.target);
@@ -780,6 +817,16 @@ function work(ctx: SimContext, n: NpcState, m: NpcMotion, dt: number): void {
         remember(ctx, n, 'good_work');
       }
       setTask(ctx, n, { kind: 'wander', x: n.x, y: n.y, until: ctx.now + 0.3 });
+      return;
+    }
+    case 'repair': {
+      if (!arrived(ctx, n, 1.6)) return;
+      const st = t.target ? ctx.state.objects[t.target] : undefined;
+      if (st) n.facing = wrapDx(n.x, st.x + 1, ctx.world.width) >= 0 ? 1 : -1;
+      t.progress = (t.progress ?? 0) + dt * workSpeed(ctx, n, 'building');
+      if (t.progress < REPAIR_TIME) return;
+      if (mendTool(ctx, n, t.item as ToolUse)) practise(n, 'building', 0.02);
+      setTask(ctx, n, { kind: 'wander', x: n.x, y: n.y, until: ctx.now + 0.5 });
       return;
     }
     case 'chat': {
@@ -981,7 +1028,7 @@ export function updateNpcs(ctx: SimContext, dt: number): void {
     const k = n.task.kind;
     const plan = k === 'build' && n.task.target ? plans(ctx)[n.task.target] : undefined;
     const stand = plan ? inBuildReach(ctx, n, plan) && !standsInPlan(ctx, n, plan)
-      : k === 'eat' || k === 'harvest' || k === 'deliver' || k === 'fetch' || k === 'chat' || k === 'brawl' || k === 'party' || k === 'shelter' ? arrived(ctx, n, k === 'chat' ? 1.6 : k === 'harvest' || k === 'brawl' || k === 'party' ? 1.2 : 0.8) : false;
+      : k === 'eat' || k === 'harvest' || k === 'deliver' || k === 'fetch' || k === 'chat' || k === 'brawl' || k === 'party' || k === 'shelter' || k === 'repair' ? arrived(ctx, n, k === 'chat' ? 1.6 : k === 'harvest' || k === 'brawl' || k === 'party' || k === 'repair' ? 1.2 : 0.8) : false;
     let dir = stand || Math.abs(dx) < 0.35 ? 0 : Math.sign(dx);
     if (n.task.kind === 'guard' && n.task.target) {
       const c = ctx.state.creatures[n.task.target];

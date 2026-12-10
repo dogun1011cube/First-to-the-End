@@ -86,9 +86,20 @@ export function wear(ctx: SimContext, p: PlayerState, slot: EquipSlot, amount: n
   return false;
 }
 
-/** The raw material item used to repair an item (same material, category "material"). */
+/**
+ * The raw material item used to repair an item (same material, category "material"): the one its
+ * recipe uses when there is one (stone for a stone hoe, iron ingots for an iron sword), else the
+ * most refined form of that material.
+ */
 export function repairMaterial(ctx: SimContext, def: ItemDef): string | null {
   if (!def.material) return null;
+  const isMat = (id: string) => {
+    const i = ctx.content.maps.items.get(id);
+    return !!i && i.material === def.material && i.category === 'material';
+  };
+  const recipe = ctx.content.list('recipes').filter((r) => r.outputs.some((o) => o.item === def.id)).sort((a, b) => (a.id < b.id ? -1 : 1))[0];
+  const fromRecipe = recipe?.inputs.filter((s) => isMat(s.item)).sort((a, b) => b.count - a.count || (a.item < b.item ? -1 : 1))[0];
+  if (fromRecipe) return fromRecipe.item;
   const candidates = ctx.content.list('items').filter((i) => i.material === def.material && i.category === 'material');
   // Prefer refined forms (ingots/planks/leather) — highest value per weight.
   candidates.sort((a, b) => b.value / Math.max(0.1, b.weight) - a.value / Math.max(0.1, a.weight));

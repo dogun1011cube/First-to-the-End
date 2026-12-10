@@ -15,7 +15,8 @@ import { Simulation } from '../../src/sim/sim';
 import type { ObjectState, PlayerState } from '../../src/sim/state';
 import { DAY } from '../../src/sim/state';
 import { Transaction, countItem, getInventory, makeStack } from '../../src/sim/actor/inventory';
-import { checkFood, FOOD_PER_DAY, heldTool, isStorehouse, villageStock, wearTool } from '../../src/sim/settlement/stores';
+import { checkFood, FOOD_PER_DAY, heldTool, isStorehouse, repairNeed, repairStationTag, villageStock, wearTool } from '../../src/sim/settlement/stores';
+import { repairCost } from '../../src/sim/actor/equipment';
 import { toolFactor } from '../../src/sim/settlement/ai';
 import { planList } from '../../src/sim/settlement/construction';
 import { placeObject, removeObject } from '../../src/sim/world/objects';
@@ -1045,6 +1046,38 @@ describe('village stores', () => {
     expect(heldTool(ctx, n, 'guard')?.def.id).toBe('iron_sword');
     expect(countItem(storeInv(), 'stone_hoe')).toBe(1);
     expect(countItem(getInventory(ctx, n.inventoryId), 'stone_hoe')).toBe(0);
+  });
+
+  it('a worn tool is mended at the station it is made at, with material from the stores', () => {
+    const v = village({ settler: true });
+    const { sim, x } = v;
+    const { ctx } = sim;
+    const n = v.n!;
+    n.job = 'farmer';
+    n.traits = [];
+    const store = v.put('storehouse', x + 20);
+    expect(new Transaction(ctx).add(n.inventoryId, makeStack(ctx, 'stone_hoe', 1)).commit().ok).toBe(true);
+    const hoe = () => getInventory(ctx, n.inventoryId).slots.find((s) => s?.item === 'stone_hoe')!;
+    hoe().inst!.durability = 30; // 20 % of 150
+    // The repair rule is the player's: its material (stone), more the more worn.
+    const job = repairNeed(ctx, n)!;
+    expect(job.cost.item).toBe('stone'); // what the hoe is made of, not the rarest stone-like material
+    expect(job).toMatchObject({ use: 'farm', station: repairStationTag(ctx, 'stone_hoe'), cost: repairCost(ctx, ctx.content.maps.items.get('stone_hoe')!, hoe())! });
+    // No station near home and no material: nothing happens.
+    sim.advance(25);
+    expect(hoe().inst!.durability).toBe(30);
+    expect(new Transaction(ctx).addItem(store.inventoryId!, job.cost.item, 10).commit().ok).toBe(true);
+    sim.advance(25);
+    expect(hoe().inst!.durability).toBe(30); // still no station
+    const stationDef = [...ctx.content.maps.objects.values()].find((o) => (o.functions ?? []).some((f) => f.type === 'workstation' && f.tags.includes(job.station)))!;
+    v.put(stationDef.id, x + 24);
+    for (let i = 0; i < 200 && hoe().inst!.durability! < 150; i++) sim.advance(0.5);
+    expect(hoe().inst!.durability).toBe(150);
+    expect(hoe().inst!.quality).toBeCloseTo(0.98, 5);
+    // The material came from the stores and was spent: none of it lost or duplicated.
+    expect(countItem(getInventory(ctx, store.inventoryId!), job.cost.item) + countItem(getInventory(ctx, n.inventoryId), job.cost.item)).toBe(10 - job.cost.count);
+    expect(ctx.transient.notices.some((no) => no.key === 'msg.settlerRepaired' && no.params?.item === 'stone_hoe')).toBe(true);
+    expect(repairNeed(ctx, n)).toBeNull();
   });
 
   it('a guard with a weapon hits harder and the weapon wears', () => {
