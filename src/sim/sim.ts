@@ -30,6 +30,7 @@ import { randomTicks, updatePlants } from './world/growth';
 import { applyEffect } from './actor/effects';
 import { disturbHabitat, ecologyDay, updateCreatures, updateSpawning } from './ecology/creatures';
 import { marketsDay, registerMarketListeners } from './economy/market';
+import { registerPowerListeners, updatePower } from './industry/power';
 
 export const FRAME_DT = 1 / 60;
 const MAX_STEPS_PER_CALL = 12;
@@ -77,6 +78,7 @@ export class Simulation {
     registerProgressionListeners(ctx);
     registerResearchListeners(ctx);
     registerMarketListeners(ctx);
+    registerPowerListeners(ctx);
     registerPlayerListeners(ctx);
     this.registerCore();
     for (const m of MODULES) m(this);
@@ -118,6 +120,7 @@ export class Simulation {
     this.system({ id: 'randomTicks', tier: 'medium', update: (c, dt) => randomTicks(c, dt) });
     this.system({ id: 'research.passive', tier: 'medium', update: (c, dt) => updatePassiveResearch(c, dt) });
     this.system({ id: 'discovery', tier: 'medium', update: (c) => updateDiscoveries(c) });
+    this.system({ id: 'power', tier: 'medium', update: (c, dt) => updatePower(c, dt) });
     this.system({ id: 'spoilage', tier: 'slow', update: (c, dt) => updateSpoilage(c, dt) });
     this.system({ id: 'chunks.unload', tier: 'slow', update: () => this.unloadChunks() });
     ctx.events.on('day.started', () => {

@@ -206,6 +206,65 @@ const OBJ: Record<string, ObjPainter> = {
     b.rect(11, top - 1, 3, 1, hex('#e0b040')); b.set(12, top - 2, hex('#f0d070'));
     b.rect(16, top - 2, 3, 2, hex('#7ac850')); b.set(17, top - 2, hex('#b0f080'));
   },
+  pole(b, p, _f, W, H) {
+    // Wooden pole with a crossarm and two insulators.
+    const x = Math.floor(W / 2) - 1;
+    b.rect(x, 3, 2, H - 3, p[1]!); b.vline(x, 3, H - 1, p[0]!);
+    b.hline(0, W - 1, 4, p[1]!); b.hline(0, W - 1, 5, p[0]!);
+    b.rect(0, 2, 1, 2, p[2]!); b.rect(W - 1, 2, 1, 2, p[2]!);
+    b.set(0, 1, p[3]!); b.set(W - 1, 1, p[3]!);
+    b.hline(x - 1, x + 2, H - 1, p[0]!);
+  },
+  generator(b, p, f, W, H) {
+    // Boiler drum on a base, firebox window, chimney and a flywheel.
+    b.rect(0, H - 3, W, 3, p[0]!);
+    b.rect(1, 5, W - 6, H - 8, p[1]!); b.hline(1, W - 6, 5, p[2]!); b.vline(1, 5, H - 4, p[2]!);
+    b.rect(3, H - 8, 5, 3, f > 0 ? p[3]! : shade(p[3]!, 0.25)); b.hline(3, 7, H - 8, p[0]!);
+    if (f > 0) b.set(4 + (f % 3), H - 7, hex('#fff0a0'));
+    b.rect(W - 5, 1, 2, 5, p[1]!); b.set(W - 5, 0, p[2]!);
+    if (f > 0) b.set(W - 4 - (f % 2), 0, withAlpha(hex('#c0c0c0'), 140));
+    const cx = W - 3, cy = H - 7;
+    for (let a = 0; a < 8; a++) { const t = (a / 8) * Math.PI * 2 + f * 0.8; b.set(Math.round(cx + Math.cos(t) * 2), Math.round(cy + Math.sin(t) * 2), a % 2 ? p[2]! : p[0]!); }
+    b.set(cx, cy, p[3]!);
+  },
+  solar(b, p, _f, W, H) {
+    // Tilted panel of cells on two short legs.
+    b.rect(0, 0, W, H - 3, p[1]!);
+    for (let x = 0; x < W; x += 4) b.vline(x, 0, H - 4, p[0]!);
+    b.hline(0, W - 1, 2, p[0]!);
+    for (let x = 1; x < W; x += 4) { b.set(x, 0, p[3]!); b.set(x + 1, 3, p[2]!); }
+    b.hline(0, W - 1, H - 3, p[0]!);
+    b.rect(2, H - 2, 1, 2, p[0]!); b.rect(W - 3, H - 2, 1, 2, p[0]!);
+  },
+  elamp(b, p, f, W, H) {
+    // Caged bulb: frame 0 dark (unpowered), frame 1 glowing.
+    b.rect(2, 0, W - 4, 2, p[1]!);
+    b.rect(1, 2, W - 2, H - 3, f > 0 ? p[2]! : shade(p[2]!, 0.45)); b.rect(2, 3, W - 4, H - 5, f > 0 ? p[3]! : shade(p[3]!, 0.3));
+    b.vline(1, 2, H - 2, p[0]!); b.vline(W - 2, 2, H - 2, p[0]!); b.vline(Math.floor(W / 2), 2, H - 2, withAlpha(p[0]!, 160));
+    b.hline(1, W - 2, H - 1, p[0]!);
+  },
+  efurnace(b, p, f, W, H) {
+    // Brick-lined furnace with a steel jacket, glowing mouth and a cable gland.
+    b.rect(0, 1, W, H - 1, p[1]!);
+    b.hline(0, W - 1, 1, p[2]!); b.vline(0, 1, H - 1, p[2]!);
+    b.hline(0, W - 1, H - 1, p[0]!); b.vline(W - 1, 1, H - 1, p[0]!);
+    for (let y = 3; y < H - 2; y += 3) b.hline(1, W - 2, y, shade(p[1]!, 0.8));
+    b.rect(4, H - 8, W - 8, 5, p[0]!);
+    b.rect(5, H - 7, W - 10, 3, f > 0 ? p[3]! : shade(p[3]!, 0.2));
+    if (f > 0) b.hline(5 + (f % 3), 7 + (f % 3), H - 6, hex('#ffe080'));
+    b.rect(W - 4, 3, 2, 2, hex('#30343a')); b.set(W - 3, 4, f > 0 ? hex('#5aff8a') : hex('#4a2a2a'));
+  },
+  autocrafter(b, p, f, W, H) {
+    // Frame with a robotic arm over a work plate and a status light.
+    b.rect(0, H - 3, W, 3, p[0]!);
+    b.rect(0, 0, 2, H - 3, p[1]!); b.rect(W - 2, 0, 2, H - 3, p[1]!); b.hline(0, W - 1, 0, p[2]!);
+    b.rect(2, H - 5, W - 4, 2, p[2]!);
+    const ax = 4 + [0, 3, 6, 3][f % 4]!;
+    b.vline(ax, 1, 6, p[2]!); b.hline(ax - 1, ax + 1, 7, p[3]!); b.set(ax, 8, p[3]!);
+    b.hline(2, W - 3, 1, p[1]!);
+    b.rect(W - 5, H - 9, 2, 2, f > 0 ? p[3]! : shade(p[3]!, 0.3));
+    b.rect(5, H - 7, 3, 2, hex('#8a6038'));
+  },
   terminal(b, p, f, W, H) {
     b.rect(2, 4, W - 4, H - 4, p[1]!);
     b.rect(0, H - 3, W, 3, p[0]!);
@@ -220,6 +279,8 @@ const OBJ_FRAMES: Record<string, { n: number; fps: number }> = {
   campfire: { n: 3, fps: 0.12 }, torch: { n: 3, fps: 0.12 }, furnace: { n: 2, fps: 0.25 }, pot: { n: 3, fps: 0.18 },
   machine: { n: 3, fps: 0.35 }, terminal: { n: 2, fps: 0.5 }, lamp: { n: 1, fps: 0 }, bench_tech: { n: 2, fps: 0.5 }, lab: { n: 2, fps: 0.6 },
   chest: { n: 2, fps: 0 }, door: { n: 2, fps: 0 },
+  // Machines animate only while running (see the object renderer); frame 0 is "off".
+  generator: { n: 4, fps: 0.15 }, elamp: { n: 2, fps: 0 }, efurnace: { n: 4, fps: 0.2 }, autocrafter: { n: 4, fps: 0.25 },
 };
 
 export function paintObject(def: ObjectDef): SpriteFrames {

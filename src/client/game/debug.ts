@@ -8,7 +8,9 @@ import { Transaction } from '../../sim/actor/inventory';
 import { regionIndex, spawnCreature } from '../../sim/ecology/creatures';
 import { DAY } from '../../sim/state';
 import { canStand } from '../../sim/world/spawn';
-import { WORLD_HEIGHT } from '../../sim/world/constants';
+import { META_PLACED, WORLD_HEIGHT } from '../../sim/world/constants';
+import { placeObject } from '../../sim/world/objects';
+import { primaryFaction } from '../../sim/research/research';
 import { PLAYER_H, PLAYER_W, motionOf } from '../../sim/actor/physics';
 
 export interface DebugTools {
@@ -22,6 +24,12 @@ export interface DebugTools {
   teleport(x: number, y?: number): boolean;
   /** Teleport beside the first structure of a kind (e.g. 'trader_camp'). Returns its id. */
   gotoStructure(kind: string): string | null;
+  /** Place an object `dx` tiles beside the player on the ground below (levelling it). Returns its id, or null if another object is in the way. */
+  place(def: string, dx: number): string | null;
+  /** Put items into an object's inventory. */
+  fill(objectId: string, item: string, count: number): boolean;
+  /** Grant a technology to the local player's faction. */
+  tech(id: string): boolean;
 }
 
 export function debugTools(scene: WorldScene): DebugTools {
@@ -80,6 +88,36 @@ export function debugTools(scene: WorldScene): DebugTools {
       // Generate the area first so the ground is real, then stand at its left edge.
       for (let x = st.x - 4; x < st.x + st.w + 4; x += 8) for (let y = st.y; y < st.y + st.h; y += 8) c.world.tiles.fg(x, y);
       return this.teleport(st.x + 2) ? st.id : null;
+    },
+    place(defId, dx) {
+      const c = ctx();
+      const p = scene.session?.player;
+      const def = c?.content.maps.objects.get(defId);
+      if (!c || !p || !def) return null;
+      const x = Math.floor(p.location.x + dx);
+      // Level a floor under the footprint at the player's feet row and clear the space above.
+      const gy = Math.floor(p.location.y) - 1;
+      for (let i = 0; i < def.size[0]; i++) for (let j = 0; j < def.size[1]; j++) if (c.world.objectAt(x + i, gy - j)) return null;
+      const T = c.world.tiles, stone = c.world.reg.tid('stone');
+      for (let i = 0; i < def.size[0]; i++) {
+        for (let y = gy - def.size[1] + 1; y <= gy; y++) T.setFg(x + i, y, 0, 0);
+        if (!c.world.solidAt(x + i, gy + 1)) T.setFg(x + i, gy + 1, stone, META_PLACED);
+      }
+      return placeObject(c, def, x, gy, p.id).id;
+    },
+    fill(objectId, item, count) {
+      const c = ctx();
+      const o = c?.state.objects[objectId];
+      if (!c || !o?.inventoryId) return false;
+      return new Transaction(c).addItem(o.inventoryId, item, count).commit().ok;
+    },
+    tech(id) {
+      const c = ctx();
+      const p = scene.session?.player;
+      const f = c && p ? c.state.factions[primaryFaction(p)] : undefined;
+      if (!f || !c!.content.maps.techs.has(id)) return false;
+      if (!f.techs.includes(id)) f.techs.push(id);
+      return true;
     },
   };
 }

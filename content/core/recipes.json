@@ -2744,6 +2744,213 @@
   }
  },
  {
+  "id": "power_pole",
+  "category": "power",
+  "inputs": [
+   {
+    "item": "plank",
+    "count": 4
+   },
+   {
+    "item": "wire",
+    "count": 2
+   }
+  ],
+  "outputs": [
+   {
+    "item": "power_pole",
+    "count": 2
+   }
+  ],
+  "time": 3,
+  "xp": 3,
+  "station": "workbench",
+  "requires": {
+   "techs": [
+    "electricity"
+   ]
+  }
+ },
+ {
+  "id": "burner_generator",
+  "category": "power",
+  "inputs": [
+   {
+    "item": "iron_ingot",
+    "count": 8
+   },
+   {
+    "item": "copper_ingot",
+    "count": 4
+   },
+   {
+    "item": "gear",
+    "count": 2
+   },
+   {
+    "item": "wire",
+    "count": 6
+   }
+  ],
+  "outputs": [
+   {
+    "item": "burner_generator",
+    "count": 1
+   }
+  ],
+  "time": 12,
+  "xp": 12,
+  "station": "anvil",
+  "requires": {
+   "techs": [
+    "electricity",
+    "mechanics"
+   ]
+  }
+ },
+ {
+  "id": "electric_lamp",
+  "category": "power",
+  "inputs": [
+   {
+    "item": "glass",
+    "count": 1
+   },
+   {
+    "item": "wire",
+    "count": 2
+   },
+   {
+    "item": "iron_ingot",
+    "count": 1
+   }
+  ],
+  "outputs": [
+   {
+    "item": "electric_lamp",
+    "count": 1
+   }
+  ],
+  "time": 3,
+  "xp": 3,
+  "station": "anvil",
+  "requires": {
+   "techs": [
+    "electricity"
+   ]
+  }
+ },
+ {
+  "id": "electric_furnace",
+  "category": "power",
+  "inputs": [
+   {
+    "item": "stone_brick",
+    "count": 10
+   },
+   {
+    "item": "iron_ingot",
+    "count": 6
+   },
+   {
+    "item": "wire",
+    "count": 8
+   },
+   {
+    "item": "gear",
+    "count": 1
+   }
+  ],
+  "outputs": [
+   {
+    "item": "electric_furnace",
+    "count": 1
+   }
+  ],
+  "time": 12,
+  "xp": 12,
+  "station": "anvil",
+  "requires": {
+   "techs": [
+    "electricity",
+    "mechanics"
+   ]
+  }
+ },
+ {
+  "id": "auto_crafter",
+  "category": "power",
+  "inputs": [
+   {
+    "item": "iron_ingot",
+    "count": 10
+   },
+   {
+    "item": "gear",
+    "count": 4
+   },
+   {
+    "item": "wire",
+    "count": 10
+   },
+   {
+    "item": "plank",
+    "count": 8
+   }
+  ],
+  "outputs": [
+   {
+    "item": "auto_crafter",
+    "count": 1
+   }
+  ],
+  "time": 14,
+  "xp": 14,
+  "station": "anvil",
+  "requires": {
+   "techs": [
+    "electricity",
+    "mechanics"
+   ]
+  }
+ },
+ {
+  "id": "solar_panel",
+  "category": "power",
+  "inputs": [
+   {
+    "item": "solar_cell",
+    "count": 3
+   },
+   {
+    "item": "iron_ingot",
+    "count": 2
+   },
+   {
+    "item": "glass",
+    "count": 2
+   },
+   {
+    "item": "wire",
+    "count": 4
+   }
+  ],
+  "outputs": [
+   {
+    "item": "solar_panel",
+    "count": 1
+   }
+  ],
+  "time": 12,
+  "xp": 12,
+  "station": "electronics",
+  "requires": {
+   "techs": [
+    "photovoltaics"
+   ]
+  }
+ },
+ {
   "id": "chest",
   "category": "furniture",
   "inputs": [

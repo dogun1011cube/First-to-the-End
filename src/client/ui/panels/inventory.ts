@@ -16,6 +16,7 @@ import { HOTBAR, type InventoryState } from '../../../sim/state';
 import { inventoryWeight } from '../../../sim/actor/inventory';
 import { stat } from '../../../sim/actor/stats';
 import { audio } from '../../audio';
+import { isMachine, machineSection, machineSignature, type MachineSection } from './machine';
 
 const SLOT_ICONS: Record<string, string> = { head: '⛑', body: '👕', hands: '🧤', legs: '👖', feet: '👢', accessory: '💍', accessory2: '💍', mainhand: '🗡', offhand: '🛡', back: '🎒' };
 
@@ -204,6 +205,8 @@ export class InventoryPanel extends SlotPanel {
 
 export class ContainerPanel extends SlotPanel {
   objectId = '';
+  private machine: MachineSection | null = null;
+  private lastSig = '';
 
   constructor(host: UiHost) {
     super('container', t('panel.container'), host, 'wide');
@@ -226,7 +229,16 @@ export class ContainerPanel extends SlotPanel {
       queueMicrotask(() => this.host.close(this.id));
       return 'closed';
     }
-    return `${invSig(this.box()?.slots)}|${invSig(this.inv()?.slots)}|${JSON.stringify(this.picked)}`;
+    // Don't rebuild under an open recipe dropdown (it would close it).
+    if (document.activeElement?.classList.contains('machine-recipe')) return this.lastSig;
+    const o = this.session.sim.state.objects[this.objectId];
+    const m = isMachine(this.session, o) ? machineSignature(this.session, o!) : '';
+    this.lastSig = `${invSig(this.box()?.slots)}|${invSig(this.inv()?.slots)}|${JSON.stringify(this.picked)}|${m}`;
+    return this.lastSig;
+  }
+
+  protected override live(): void {
+    this.machine?.refresh();
   }
 
   protected override quickMove(i: number): void {
@@ -240,6 +252,10 @@ export class ContainerPanel extends SlotPanel {
     if (!box || !inv) return;
     const o = this.session.sim.state.objects[this.objectId];
     this.titleEl.textContent = o ? objectName(this.content, o.def) : t('panel.container');
+    this.machine = o && isMachine(this.session, o)
+      ? machineSection(this.session, o, (recipe) => { this.cmd({ type: 'setRecipe', objectId: o.id, ...(recipe ? { recipe } : {}) }, false); this.invalidate(); })
+      : null;
+    if (this.machine) this.body.appendChild(this.machine.el);
     const g = h('div.grid', { style: 'grid-template-columns:repeat(10, var(--slot))' });
     box.slots.forEach((s, i) => {
       const el = slotEl();

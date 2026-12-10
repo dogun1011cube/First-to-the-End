@@ -64,6 +64,7 @@ export function discoveryName(content: ContentDB, key: string): string {
 export function resolveParams(content: ContentDB, params: Record<string, string | number> = {}): Record<string, string | number> {
   const out: Record<string, string | number> = { ...params };
   if (typeof params.item === 'string') out.item = itemName(content, params.item);
+  if (typeof params.recipe === 'string' && content.maps.items.has(params.recipe)) out.recipe = itemName(content, params.recipe);
   if (typeof params.boss === 'string') out.boss = speciesName(content, params.boss);
   if (typeof params.species === 'string') out.species = speciesName(content, params.species);
   if (typeof params.tech === 'string') out.tech = techName(content, params.tech);

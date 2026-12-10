@@ -1,8 +1,8 @@
 /**
  * Entity rendering: placed objects (animated / state frames), players (appearance sprite sheets
  * with walk/jump/climb/swing frames and the held item), creatures (species sprites, hurt flash,
- * boss scale, health bars), item drops, projectiles, the mining crack overlay and the build
- * cursor/placement ghost. Sprites are pooled by entity id and tinted by the light map. All x
+ * boss scale, health bars), item drops, projectiles, power wires and "no power" warnings, the
+ * mining crack overlay and the build cursor/placement ghost. Sprites are pooled by entity id and tinted by the light map. All x
  * coordinates are unwrapped to the copy of the world nearest the camera.
  */
 import Phaser from 'phaser';
@@ -17,6 +17,7 @@ import { bufToCanvas } from './art';
 import { canPlaceObject, placementOrigin } from '../../sim/world/objects';
 import { canPlaceTileAt } from '../../sim/world/terrain';
 import { inReach, tillError } from '../../sim/actor/use';
+import { powerLinks } from '../../sim/industry/power';
 
 const near = (x: number, ref: number, width: number) => x + width * Math.round((ref - x) / width);
 
@@ -43,6 +44,8 @@ export class EntityRenderer {
   private crack: Phaser.GameObjects.Image;
   private cursor: Phaser.GameObjects.Graphics;
   private ghost: Phaser.GameObjects.Image;
+  private wires: Phaser.GameObjects.Graphics;
+  private warnings: Phaser.GameObjects.Graphics;
   private seen = new Set<string>();
   time = 0;
 
@@ -66,6 +69,56 @@ export class EntityRenderer {
     this.cursor = scene.add.graphics();
     this.ghost = scene.add.image(0, 0, 'px').setOrigin(0, 1).setAlpha(0.55).setVisible(false);
     layers.overlay.add([this.crack, this.ghost, this.cursor]);
+    this.wires = scene.add.graphics();
+    layers.objects.add(this.wires);
+    this.warnings = scene.add.graphics();
+    layers.overlay.add(this.warnings);
+  }
+
+  /** Sagging wires from poles to what they connect, and a blinking bolt over unpowered machines. */
+  private drawPower(ctx: SimContext, refX: number, inView: (x: number, y: number, m?: number) => boolean): void {
+    const W = ctx.world.width;
+    this.wires.clear();
+    this.warnings.clear();
+    const anchor = (id: string) => {
+      const o = ctx.state.objects[id];
+      const d = o && ctx.content.maps.objects.get(o.def);
+      if (!o || !d) return null;
+      const pole = ctx.content.fn(d.id, 'power')?.role === 'node';
+      // Poles: the insulator at the top; machines: the middle of their top edge.
+      return { x: near(o.x + d.size[0] / 2, refX, W), y: o.y - d.size[1] + 1 + (pole ? 0.2 : 0.4) };
+    };
+    for (const [a, b] of powerLinks(ctx)) {
+      const p = anchor(a), q = anchor(b);
+      if (!p || !q) continue;
+      const qx = near(q.x, p.x, W);
+      if (!inView(p.x, p.y, 16) && !inView(qx, q.y, 16)) continue;
+      const len = Math.hypot(qx - p.x, q.y - p.y);
+      const sag = Math.min(2.5, len * 0.12);
+      this.wires.lineStyle(1, 0x15171c, 0.9);
+      this.wires.beginPath();
+      for (let i = 0; i <= 12; i++) {
+        const t = i / 12;
+        const x = p.x + (qx - p.x) * t, y = p.y + (q.y - p.y) * t + sag * 4 * t * (1 - t);
+        if (i === 0) this.wires.moveTo(x * TS, y * TS);
+        else this.wires.lineTo(x * TS, y * TS);
+      }
+      this.wires.strokePath();
+    }
+    if (Math.floor(this.time * 2.5) % 2 === 0) return;
+    for (const o of Object.values(ctx.state.objects)) {
+      if (o.state.powered !== false) continue;
+      const d = ctx.content.maps.objects.get(o.def);
+      if (!d || ctx.content.fn(d.id, 'power')?.role !== 'sink') continue;
+      // Idle machines with no recipe are not "missing" power.
+      if (ctx.content.fn(d.id, 'crafter') && !o.state.recipe) continue;
+      const x = near(o.x + d.size[0] / 2, refX, W), y = o.y - d.size[1] + 1 - 0.9;
+      if (!inView(x, y)) continue;
+      const px = x * TS, py = y * TS;
+      this.warnings.fillStyle(0x000000, 0.6).fillCircle(px, py, 4);
+      this.warnings.fillStyle(0xffd040, 1).fillTriangle(px + 1, py - 3.5, px - 2, py + 0.5, px + 0.5, py + 0.5);
+      this.warnings.fillTriangle(px - 0.5, py - 0.5, px + 2, py - 0.5, px - 1, py + 3.5);
+    }
   }
 
   update(ctx: SimContext, dt: number, refX: number, view: { x0: number; y0: number; x1: number; y1: number }, light: LightMap, localId: string, cursor: { x: number; y: number; show: boolean }): void {
@@ -91,12 +144,19 @@ export class EntityRenderer {
         this.objects.set(o.id, s);
       }
       let frame = 0;
-      if (spr.fps > 0) frame = Math.floor(this.time / spr.fps + (o.x * 7 + o.y) * 0.37) % spr.frames.length;
-      else if (spr.frames.length > 1) frame = (o.state as { open?: boolean }).open || (me?.openObject === o.id) ? 1 : 0;
+      const st = o.state as { open?: boolean; running?: boolean; status?: string; lit?: boolean };
+      if (spr.frames.length > 1 && ctx.content.fn(o.def, 'power')) {
+        // Machines and lamps: frame 0 is "off"; the rest loop while running, working or lit.
+        if (st.running || st.status === 'working' || st.lit === true) {
+          frame = spr.fps > 0 ? 1 + (Math.floor(this.time / spr.fps + o.x * 0.37) % (spr.frames.length - 1)) : 1;
+        }
+      } else if (spr.fps > 0) frame = Math.floor(this.time / spr.fps + (o.x * 7 + o.y) * 0.37) % spr.frames.length;
+      else if (spr.frames.length > 1) frame = st.open || (me?.openObject === o.id) ? 1 : 0;
       s.setFrame(frame);
       s.setPosition(x * TS, (o.y + 1) * TS);
     }
     for (const [id, s] of this.objects) if (!this.seen.has(id)) { s.destroy(); this.objects.delete(id); }
+    this.drawPower(ctx, refX, inView);
 
     // ── drops ──
     this.seen.clear();

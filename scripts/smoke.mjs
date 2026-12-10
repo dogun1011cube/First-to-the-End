@@ -3,7 +3,7 @@
  * build); starts `vite preview` unless SMOKE_URL points at a running server. Plays the real game
  * through its UI: title over the live demo world → new world → character creation → walk, mine,
  * craft a workbench and place it, open every panel, fight a creature, trade at the trader camp
- * (sell logs, buy a torch), save and quit to the title,
+ * (sell logs, buy a torch), smelt iron in a generator-powered electric furnace, save and quit to the title,
  * continue, check the world came back, and look at the night. Fails on any step error or uncaught
  * console error. Screenshots go to SMOKE_OUT (default smoke-output/); SMOKE_DPR sets their scale.
  */
@@ -236,6 +236,42 @@ try {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(200);
     if (await page.$('.panel-market.open')) throw new Error('trade panel did not close');
+  });
+
+  await step('power a furnace from a generator', async () => {
+    // Build past the camp's east end (the camp spans the stall's x - 8 … + 14).
+    const stallX = await page.evaluate(() => Object.values(window.__ftte.scene.session.sim.state.objects).find((o) => o.def === 'trader_stall').x);
+    await page.evaluate((x) => window.__ftte.debug.teleport(x + 20), stallX);
+    await page.waitForTimeout(500);
+    const ids = await page.evaluate(() => {
+      const d = window.__ftte.debug;
+      d.tech('iron_working');
+      const gen = d.place('burner_generator', 2), fur = d.place('electric_furnace', 4), chest = d.place('chest', 6);
+      if (!gen || !fur || !chest) return null;
+      d.fill(gen, 'coal', 4); d.fill(chest, 'iron_ore', 6); d.fill(chest, 'coal', 3);
+      return { gen, fur, chest };
+    });
+    if (!ids) throw new Error('could not place the power test machines');
+    await page.waitForTimeout(400);
+    const fo = await page.evaluate((id) => { const o = window.__ftte.scene.session.sim.state.objects[id]; return { x: o.x, y: o.y }; }, ids.fur);
+    const pos = await tileScreen(fo.x + 1, fo.y - 1);
+    await page.mouse.click(pos.x, pos.y, { button: 'right' });
+    await page.waitForSelector('.panel-container.open .machine-recipe', { timeout: 3000 });
+    const value = await page.$$eval('select.machine-recipe option', (os) => os.find((o) => /(철광석|Iron Ore) 2/.test(o.textContent))?.value);
+    if (!value) throw new Error('electric furnace does not offer iron smelting');
+    await page.selectOption('select.machine-recipe', value);
+    const ingots = () => page.evaluate((id) => {
+      const s = window.__ftte.scene.session.sim.state;
+      return s.inventories[s.objects[id].inventoryId].slots.reduce((n, x) => n + (x?.item === 'iron_ingot' ? x.count : 0), 0);
+    }, ids.chest);
+    const t0 = Date.now();
+    while ((await ingots()) < 1 && Date.now() - t0 < 20000) await page.waitForTimeout(500);
+    await shot('08d-power');
+    const st = await page.evaluate((ids) => { const s = window.__ftte.scene.session.sim.state; return { gen: s.objects[ids.gen].state, fur: s.objects[ids.fur].state }; }, ids);
+    console.log(`   furnace ${st.fur.status}, generator ${st.gen.output} W, ingots ${await ingots()}`);
+    if ((await ingots()) < 1) throw new Error(`no ingot smelted (furnace ${st.fur.status}, powered ${st.fur.powered})`);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
   });
 
   await step('save, quit to title, continue', async () => {

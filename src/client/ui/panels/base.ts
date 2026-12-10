@@ -91,7 +91,11 @@ export abstract class Panel {
       this.sig = s;
       this.render();
     }
+    this.live();
   }
+
+  /** Cheap in-place updates (progress bars, counters) between structural re-renders. */
+  protected live(): void {}
 }
 
 /** Signature of an inventory's contents. */

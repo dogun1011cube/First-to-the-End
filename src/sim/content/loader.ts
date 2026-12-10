@@ -243,6 +243,11 @@ function crossValidate(db: ContentDB): string[] {
     for (const f of b.functions ?? []) {
       if (f.type === 'heat' && f.fuel && !hasItem(f.fuel)) e.push(`object ${b.id}: unknown fuel ${f.fuel}`);
       if (f.type === 'loot' && !db.maps.loot.has(f.table)) e.push(`object ${b.id}: unknown loot table ${f.table}`);
+      if (f.type === 'power') {
+        if (!['source', 'sink', 'node'].includes(f.role)) e.push(`object ${b.id}: bad power role`);
+        if (f.role !== 'node' && !(Number(f.watts) > 0)) e.push(`object ${b.id}: power needs watts`);
+      }
+      if (f.type === 'crafter' && !(b.functions ?? []).some((g) => g.type === 'storage')) e.push(`object ${b.id}: a crafter needs storage`);
       if (f.type === 'market') {
         if (!(f.treasury >= 0) || !Array.isArray(f.stock)) e.push(`object ${b.id}: bad market`);
         for (const g of f.stock ?? []) if (!hasItem(g.item) || !(g.target > 0)) e.push(`object ${b.id}: bad market good ${g.item}`);

@@ -253,7 +253,11 @@ export type ObjectFunction =
   | { type: 'comfort'; value: number }
   | { type: 'loot'; table: string }
   /** Trading post: a market whose stock is restocked daily by caravans (an external boundary). */
-  | { type: 'market'; treasury: number; tax?: number; stock: Array<{ item: string; target: number }> };
+  | { type: 'market'; treasury: number; tax?: number; stock: Array<{ item: string; target: number }> }
+  /** Electric network member: generator ('source', fuel or solar), consumer ('sink') or pole ('node'). */
+  | { type: 'power'; role: 'source' | 'sink' | 'node'; watts?: number; range?: number; source?: 'fuel' | 'solar' }
+  /** Automatic crafting machine: runs a chosen recipe of these station tags while powered. */
+  | { type: 'crafter'; tags: string[]; speed?: number };
 
 export interface ObjectDef {
   id: string;

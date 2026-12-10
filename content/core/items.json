@@ -3603,6 +3603,150 @@
   }
  },
  {
+  "id": "power_pole",
+  "name": {
+   "en": "Power Pole",
+   "ko": "전신주"
+  },
+  "desc": {
+   "en": "Place to link machines into a power network.",
+   "ko": "설치하면 기계들을 전력망으로 잇습니다."
+  },
+  "category": "placeable",
+  "material": "wood",
+  "stackSize": 99,
+  "weight": 3,
+  "volume": 4,
+  "value": 6,
+  "color": "#8a8a92",
+  "place": {
+   "object": "power_pole"
+  },
+  "art": {
+   "shape": "object"
+  }
+ },
+ {
+  "id": "burner_generator",
+  "name": {
+   "en": "Burner Generator",
+   "ko": "화력 발전기"
+  },
+  "desc": {
+   "en": "A fuel-burning generator (120 W).",
+   "ko": "연료를 태우는 발전기 (120W)."
+  },
+  "category": "placeable",
+  "material": "iron",
+  "stackSize": 99,
+  "weight": 3,
+  "volume": 4,
+  "value": 80,
+  "color": "#7a8490",
+  "place": {
+   "object": "burner_generator"
+  },
+  "art": {
+   "shape": "object"
+  }
+ },
+ {
+  "id": "solar_panel",
+  "name": {
+   "en": "Solar Panel",
+   "ko": "태양광 판"
+  },
+  "desc": {
+   "en": "Free power from the sun (45 W at noon).",
+   "ko": "햇빛으로 얻는 공짜 전력 (한낮 45W)."
+  },
+  "category": "placeable",
+  "material": "iron",
+  "stackSize": 99,
+  "weight": 3,
+  "volume": 4,
+  "value": 160,
+  "color": "#4a6ab0",
+  "place": {
+   "object": "solar_panel"
+  },
+  "art": {
+   "shape": "object"
+  }
+ },
+ {
+  "id": "electric_lamp",
+  "name": {
+   "en": "Electric Lamp",
+   "ko": "전등"
+  },
+  "desc": {
+   "en": "Steady electric light (8 W).",
+   "ko": "고른 전기 조명 (8W)."
+  },
+  "category": "placeable",
+  "material": "iron",
+  "stackSize": 99,
+  "weight": 3,
+  "volume": 4,
+  "value": 10,
+  "color": "#e8e4d0",
+  "place": {
+   "object": "electric_lamp"
+  },
+  "art": {
+   "shape": "object"
+  }
+ },
+ {
+  "id": "electric_furnace",
+  "name": {
+   "en": "Electric Furnace",
+   "ko": "전기로"
+  },
+  "desc": {
+   "en": "Automatic smelting while powered (90 W).",
+   "ko": "전력으로 자동 제련 (90W)."
+  },
+  "category": "placeable",
+  "material": "iron",
+  "stackSize": 99,
+  "weight": 3,
+  "volume": 4,
+  "value": 120,
+  "color": "#8a6a5a",
+  "place": {
+   "object": "electric_furnace"
+  },
+  "art": {
+   "shape": "object"
+  }
+ },
+ {
+  "id": "auto_crafter",
+  "name": {
+   "en": "Auto Crafter",
+   "ko": "자동 조립대"
+  },
+  "desc": {
+   "en": "Automatic crafting while powered (60 W).",
+   "ko": "전력으로 자동 제작 (60W)."
+  },
+  "category": "placeable",
+  "material": "iron",
+  "stackSize": 99,
+  "weight": 3,
+  "volume": 4,
+  "value": 140,
+  "color": "#4ae0a0",
+  "place": {
+   "object": "auto_crafter"
+  },
+  "art": {
+   "shape": "object"
+  }
+ },
+ {
   "id": "electronics_bench",
   "name": {
    "en": "Electronics Bench",

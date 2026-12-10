@@ -19,6 +19,7 @@ import { craft } from './actor/crafting';
 import { interact, containerTransfer, containerTransferAll } from './actor/interact';
 import { spawnDrop } from './world/drops';
 import { useConsumable } from './actor/consume';
+import { setMachineRecipe } from './industry/power';
 
 export type Command = { type: string; [k: string]: unknown };
 
@@ -175,6 +176,7 @@ registerCommand('invSplit', {
 });
 registerCommand('invSort', { schema: S.obj({ type: str }), run: (ctx, p) => (sortInventory(ctx, p.inventoryId), null) });
 
+registerCommand('setRecipe', { schema: S.obj({ type: str, objectId: str, recipe: S.opt(S.str()) }), run: (ctx, p, c) => setMachineRecipe(ctx, p, c.objectId, c.recipe ?? null) });
 registerCommand('buy', { schema: S.obj({ type: str, market: str, item: str, count: int }), run: (ctx, p, c) => buyFromMarket(ctx, p, c.market, c.item, c.count) });
 registerCommand('sell', { schema: S.obj({ type: str, market: str, item: str, count: int }), run: (ctx, p, c) => sellToMarket(ctx, p, c.market, c.item, c.count) });
 registerCommand('research', { schema: S.obj({ type: str, tech: str }), run: (ctx, p, c) => startResearch(ctx, p, c.tech) });

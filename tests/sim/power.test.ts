@@ -1,0 +1,194 @@
+/**
+ * Power and machines: generators, poles and consumers form networks; a burner generator burns fuel
+ * only under load and powers an electric furnace that smelts from a touching chest into it; supply
+ * below demand slows machines proportionally; poles link distant machines; solar panels follow the
+ * sun and need open sky; an auto crafter keeps working across a save/load round trip.
+ */
+import { describe, expect, it } from 'vitest';
+import { makeSim, makePlayer } from '../helpers';
+import type { Simulation } from '../../src/sim/sim';
+import type { ObjectState, PlayerState } from '../../src/sim/state';
+import { DAY } from '../../src/sim/state';
+import { Transaction, countItem, getInventory } from '../../src/sim/actor/inventory';
+import { placeObject, removeObject } from '../../src/sim/world/objects';
+import { networkOf, powerLinks } from '../../src/sim/industry/power';
+import { primaryFaction } from '../../src/sim/research/research';
+import { META_PLACED } from '../../src/sim/world/constants';
+import { Simulation as Sim } from '../../src/sim/sim';
+
+/** Flat stone floor with open sky over [x0, x0 + w); returns the row objects stand on. */
+function flatGround(sim: Simulation, x0: number, w: number): number {
+  const wd = sim.world;
+  let gy = 150;
+  while (!wd.solidAt(x0, gy + 1)) gy++;
+  for (let x = x0 - 1; x <= x0 + w; x++) {
+    for (let y = gy - 40; y <= gy; y++) { wd.tiles.setFg(x, y, 0, 0); wd.tiles.setLiquid(x, y, 0, 0); }
+    wd.tiles.setFg(x, gy + 1, wd.reg.tid('stone'), META_PLACED);
+  }
+  return gy;
+}
+
+function setup(): { sim: Simulation; p: PlayerState; x: number; gy: number; put: (def: string, dx: number) => ObjectState; fill: (o: ObjectState, items: Record<string, number>) => void; has: (o: ObjectState, item: string) => number } {
+  const sim = makeSim();
+  const p = makePlayer(sim);
+  sim.advance(0.5);
+  const x = Math.floor(p.location.x) + 3;
+  const gy = flatGround(sim, x - 2, 30);
+  p.location.y = gy + 1;
+  const put = (def: string, dx: number) => placeObject(sim.ctx, sim.ctx.content.object(def), x + dx, gy, p.id);
+  const fill = (o: ObjectState, items: Record<string, number>) => {
+    const tx = new Transaction(sim.ctx);
+    for (const [k, n] of Object.entries(items)) tx.addItem(o.inventoryId!, k, n);
+    expect(tx.commit().ok).toBe(true);
+  };
+  const has = (o: ObjectState, item: string) => countItem(getInventory(sim.ctx, o.inventoryId!), item);
+  return { sim, p, x, gy, put, fill, has };
+}
+
+const grant = (sim: Simulation, p: PlayerState, ...techs: string[]) => sim.state.factions[primaryFaction(p)]!.techs.push(...techs);
+
+describe('power and machines', () => {
+  it('a burner generator powers an electric furnace that smelts from a touching chest', () => {
+    const { sim, p, put, fill, has } = setup();
+    const gen = put('burner_generator', 0);
+    const furnace = put('electric_furnace', 2);
+    const chest = put('chest', 4);
+    expect(networkOf(sim.ctx, gen.id)).toBe(networkOf(sim.ctx, furnace.id));
+    fill(gen, { coal: 2 });
+    fill(chest, { iron_ore: 6, coal: 3 });
+
+    // Recipe choice is validated: the machine's station, then the player's research.
+    expect(sim.command(p.id, { type: 'setRecipe', objectId: furnace.id, recipe: 'nails' }).error).toBe('wrong_machine');
+    expect(sim.command(p.id, { type: 'setRecipe', objectId: furnace.id, recipe: 'iron_ingot' }).error).toBe('need_tech:iron_working');
+    grant(sim, p, 'iron_working');
+    expect(sim.command(p.id, { type: 'setRecipe', objectId: furnace.id, recipe: 'iron_ingot' }).ok).toBe(true);
+
+    // Idle (no recipe yet) the generator did not burn anything.
+    expect(has(gen, 'coal')).toBe(2);
+    sim.advance(7);
+    expect(has(chest, 'iron_ingot')).toBe(1);
+    expect(has(chest, 'iron_ore')).toBe(4);
+    expect(gen.state.running).toBe(true);
+    expect(furnace.state.status).toBe('working');
+    expect(networkOf(sim.ctx, furnace.id)!.satisfaction).toBe(1);
+    expect(has(gen, 'coal')).toBe(1); // one coal in the burner, one left
+
+    // Out of ore: the furnace stops and so does the generator's fuel use.
+    sim.advance(20);
+    expect(has(chest, 'iron_ingot')).toBe(3);
+    expect(furnace.state.status).toBe('no_inputs');
+    const burn = Number(gen.state.burn);
+    sim.advance(5);
+    expect(Number(gen.state.burn)).toBe(burn);
+    expect(gen.state.running).toBe(false);
+  });
+
+  it('shares short supply proportionally and stops when the fuel runs out', () => {
+    const { sim, p, put, fill, has } = setup();
+    grant(sim, p, 'iron_working');
+    // [generator][furnace a][chest][furnace b] [pole]: the pole joins b to the others.
+    const gen = put('burner_generator', 0);
+    const a = put('electric_furnace', 2);
+    const chest = put('chest', 4);
+    const b = put('electric_furnace', 6);
+    expect(networkOf(sim.ctx, b.id)).not.toBe(networkOf(sim.ctx, a.id));
+    put('power_pole', 8);
+    expect(networkOf(sim.ctx, b.id)).toBe(networkOf(sim.ctx, a.id));
+    fill(gen, { log: 1 }); // 12 kJ: 100 s at 120 W
+    fill(chest, { iron_ore: 80, coal: 40 });
+    for (const f of [a, b]) {
+      p.location.x = f.x; // within reach of each machine
+      expect(sim.command(p.id, { type: 'setRecipe', objectId: f.id, recipe: 'iron_ingot' }).ok).toBe(true);
+    }
+    sim.advance(2);
+    const net = networkOf(sim.ctx, a.id)!;
+    expect(net.demand).toBe(180);
+    expect(net.satisfaction).toBeCloseTo(120 / 180, 5);
+    // At 2/3 speed a batch (8 s at speed 1.5) takes 8 s per furnace: two ingots in a little over 8 s.
+    const before = has(chest, 'iron_ingot');
+    sim.advance(8.5);
+    expect(has(chest, 'iron_ingot') - before).toBe(2);
+
+    // The single log burns out after ~100 s at full load: then everything stops.
+    sim.advance(100);
+    const made = has(chest, 'iron_ingot');
+    sim.advance(20);
+    expect(has(chest, 'iron_ingot')).toBe(made);
+    expect(networkOf(sim.ctx, a.id)!.capacity).toBe(0);
+    expect(a.state.status).toBe('no_power');
+    expect(gen.state.running).toBe(false);
+    expect(made).toBeGreaterThan(18);
+  });
+
+  it('poles link distant machines; lamps light only while powered', () => {
+    const { sim, put, fill } = setup();
+    const gen = put('burner_generator', 0);
+    const lamp = put('electric_lamp', 14);
+    expect(networkOf(sim.ctx, lamp.id)).not.toBe(networkOf(sim.ctx, gen.id));
+    expect(lamp.state.lit).toBe(false);
+    const pole = put('power_pole', 7);
+    expect(networkOf(sim.ctx, lamp.id)).toBe(networkOf(sim.ctx, gen.id));
+    expect(powerLinks(sim.ctx).some(([a, b]) => [a, b].includes(pole.id) && [a, b].includes(lamp.id))).toBe(true);
+    sim.advance(2);
+    expect(lamp.state.lit).toBe(false); // no fuel yet
+    fill(gen, { log: 1 });
+    sim.advance(2);
+    expect(lamp.state.lit).toBe(true);
+    expect(gen.state.output).toBe(8); // the generator only makes what the lamp draws
+    // Breaking the pole splits the network again.
+    removeObject(sim.ctx, pole, 'test', { drop: false });
+    sim.advance(2);
+    expect(lamp.state.lit).toBe(false);
+  });
+
+  it('solar panels follow the sun and need open sky', () => {
+    const { sim, x, gy, put } = setup();
+    const panel = put('solar_panel', 0);
+    const lamp = put('electric_lamp', 2);
+    const setTime = (f: number) => { sim.state.meta.time = Math.floor(sim.state.meta.time / DAY) * DAY + DAY * f + DAY; };
+    setTime(0.5);
+    sim.advance(2);
+    const net = networkOf(sim.ctx, panel.id)!;
+    expect(net.capacity).toBeGreaterThan(0);
+    expect(lamp.state.lit).toBe(true);
+    setTime(0.0);
+    sim.advance(2);
+    expect(networkOf(sim.ctx, panel.id)!.capacity).toBe(0);
+    expect(lamp.state.lit).toBe(false);
+    // Noon again but roofed over.
+    setTime(0.5);
+    for (let dx = -1; dx <= 3; dx++) sim.world.tiles.setFg(x + dx, gy - 6, sim.world.reg.tid('stone'), META_PLACED);
+    sim.advance(2);
+    expect(networkOf(sim.ctx, panel.id)!.capacity).toBe(0);
+  });
+
+  it('an auto crafter turns logs into planks and resumes after a save/load round trip', async () => {
+    const { sim, p, put, fill, has } = setup();
+    const gen = put('burner_generator', 0);
+    const crafter = put('auto_crafter', 2);
+    const chest = put('chest', 4);
+    fill(gen, { coal: 5 });
+    fill(chest, { log: 6 });
+    const recipe = sim.ctx.content.list('recipes').find((r) => r.outputs[0]?.item === 'plank' && r.inputs.length === 1 && r.inputs[0]!.item === 'log')!;
+    expect(recipe).toBeTruthy();
+    expect(sim.command(p.id, { type: 'setRecipe', objectId: crafter.id, recipe: recipe.id }).ok).toBe(true);
+    sim.advance(recipe.time + 1.2);
+    const planks = has(chest, 'plank');
+    expect(planks).toBeGreaterThan(0);
+
+    // Save mid-run, load into a fresh simulation, keep going.
+    const { makeBundle, loadGame, validateChunks } = await import('../../src/sim/persistence');
+    const exported = sim.world.tiles.exportChunks();
+    const bundle = JSON.parse(JSON.stringify(makeBundle(sim.state, { palette: exported.palette, chunks: exported.chunks }, 'test')));
+    const r = loadGame(bundle.envelope, sim.ctx.content);
+    const chunks = validateChunks(bundle.chunks);
+    expect(r.ok && chunks).toBeTruthy();
+    if (!r.ok || !r.state || !chunks) return;
+    const sim2 = new Sim(r.state, sim.ctx.content, { chunks });
+    const c2 = sim2.state.objects[crafter.id]!;
+    expect(c2.state.recipe).toBe(recipe.id);
+    sim2.advance(recipe.time * 2 + 2);
+    const chest2 = sim2.state.objects[chest.id]!;
+    expect(countItem(getInventory(sim2.ctx, chest2.inventoryId!), 'plank')).toBeGreaterThan(planks);
+  });
+});

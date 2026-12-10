@@ -27,7 +27,8 @@ src/sim/                 순수 게임 규칙(DOM·Phaser 의존 없음) — 브
   actor/                 플레이어: 물리, 사용(채굴·설치·괭이), 인벤토리, 제작, 장비, 생존, 효과, 능력치, 진행, 상호작용
   combat/                근접·원거리·투사체·피해 계산
   ecology/               생물 개체 수·스폰·AI·보스
-  economy/, research/    시장, 연구
+  economy/, research/    시장(상인 노점·교역소 포함), 연구
+  industry/              전력망(power.ts): 발전기·전봇대·소비 기계, 기계 제작
   commands.ts            모든 플레이어 행동의 단일 입구 processCommand
   sim.ts                 Simulation: 상태 + 컨텍스트 + 스케줄러 + 시스템 등록
   persistence.ts         세이브 봉투, 검증, 마이그레이션, 콘텐츠 복구
@@ -48,7 +49,7 @@ scripts/                 smoke.mjs(브라우저 스모크), bench.ts(시뮬레�
    타일 데이터만 예외적으로 청크별 TypedArray(`TileWorld`)에 있고, 저장할 때 청크 단위로 직렬화합니다.
 2. **저장하지 않는 값은 `ctx.transient`** — 이동 속도, 채굴 진행률, 투사체, 캐시, 알림·이펙트 큐.
 3. **모든 행동은 명령** — 클라이언트는 상태를 직접 바꾸지 않고 `processCommand`로 요청합니다
-   (input, select, craft, interact, container, equip, invMove, research, skill, buy/sell, respawn, mode …).
+   (input, select, craft, interact, container, equip, invMove, research, skill, buy/sell, setRecipe, respawn, mode …).
    명령은 사거리·도구 등급·재료·쿨다운을 서버처럼 검증합니다. 멀티플레이 서버가 생기면 같은 함수를 서버에서 실행합니다.
 4. **결정성** — 무작위는 모두 시드 + 이름 붙은 스트림(`ctx.rng('spawn:p1')`)에서 나옵니다. 같은 시드 = 같은 세계.
 5. **이벤트로 느슨하게 연결** — 시스템은 `ctx.events`로 사실을 알리고(`tile.broken`, `combat.hit`, `tile.tilled` …),
@@ -61,7 +62,7 @@ scripts/                 smoke.mjs(브라우저 스모크), bench.ts(시뮬레�
 |---|---|---|
 | frame | 매 틱 | physics, use, creatures, projectiles, drops, dynamics(1/20초), liquids |
 | fast | 0.25초 | survival, spawning, exploration |
-| medium | 1초 | calendar, weather, plants, randomTicks, research.passive, discovery |
+| medium | 1초 | calendar, weather, plants, randomTicks, research.passive, discovery, power |
 | slow | 10초 | spoilage, chunks.unload |
 
 느린 계층은 경과 시간 `dt`를 한 번에 받아 해석적으로 처리합니다(작물 성장·부패는 시간 기반이라 언로드 중에도 따라잡음).
@@ -73,6 +74,23 @@ scripts/                 smoke.mjs(브라우저 스모크), bench.ts(시뮬레�
 - 구역: 하늘 / 지표 / 지하 / 동굴 / 심연 (`zoneAt`). 바이옴은 지리 노이즈(기온·습도·대륙)로 결정.
 - 구조 지지: 플레이어가 놓은 블록은 지지 거리(span) 안에서 받쳐져야 하며, 지지를 잃으면 무너집니다.
 
+### 시장과 교역소
+
+- 시장(`state.markets`)은 상품별 재고·가격 탄력성을 가진 순수 데이터입니다. 견적은 한 개씩 쌓아 계산하므로(한계 가격)
+  많이 살수록 비싸집니다. 매입가는 기준가의 1.25배를 넘지 않습니다(`BID_CAP`).
+- `market` 기능을 가진 물체(상단 노점·교역소)는 설치될 때 자기 시장과 금고를 만들고(`object.placed`), 부서지면 닫습니다.
+  하루가 시작될 때마다 상단이 목록 상품을 보충하고 남는 물건을 가져가며 금고를 채웁니다.
+- 돈은 보존됩니다. 금고를 채우거나 비우는 일은 모두 장부(`ledger`)에 발행·소각으로 기록되고 테스트가 합계를 확인합니다.
+
+### 전력망 (`src/sim/industry/power.ts`)
+
+- `power` 기능(역할 source/sink/node)을 가진 물체끼리 연결됩니다. 맞닿음(3칸 이내) 또는 전봇대(`node`, 기본 10칸)로 잇고,
+  연결 계산(union-find)은 설치·제거 때만 다시 하며 결과는 `ctx.transient` 캐시에 둡니다(저장하지 않음).
+- 매초 망마다 수요(작동 가능한 기계·전등)와 공급(연료 발전기는 수요가 있을 때만, 태양광은 햇빛 × 하늘 노출)을 합산하고,
+  만족도 = min(1, 공급/수요)만큼 기계가 진행합니다. 발전기는 실제로 쓴 만큼만 연료를 태웁니다.
+- 기계(`crafter`)는 자기 태그와 맞는 작업대의 레시피를 실행합니다. 재료는 자기 칸과 맞닿은 상자에서 원자적 트랜잭션으로
+  꺼내고, 결과물은 맞닿은 상자(없으면 자기 칸)에 넣습니다. 제작법·진행도·상태는 물체 상태(`o.state`)라 저장됩니다.
+
 ## 4. 클라이언트
 
 - **카메라 3개**: 하늘·시차 배경(줌 없음) / 세계(줌) / 화면 고정 효과(비·눈 입자, 번개 섬광).
@@ -80,7 +98,8 @@ scripts/                 smoke.mjs(브라우저 스모크), bench.ts(시뮬레�
   액터는 조명 위에 그리고 조명 맵에서 샘플한 색으로 직접 틴트합니다(밤에도 최소 밝기 보장, 이중 어둡기 방지).
 - **조명**: 약 20Hz로 시야 + 14칸 여유 범위의 빛을 계산(햇빛·횃불·용암·발광 타일), 선형 필터로 부드럽게 늘립니다.
 - **청크 렌더**: 청크마다 캔버스 텍스처 1장, 바뀐 청크만 다시 그립니다.
-- **UI**: DOM 오버레이. 패널은 열려 있을 때만 갱신하고, 상태 서명이 바뀔 때만 다시 그립니다.
+- **UI**: DOM 오버레이. 패널은 열려 있을 때만 갱신하고, 상태 서명이 바뀔 때만 다시 그립니다(진행 바처럼 매 프레임 바뀌는 값은 `live()`로 제자리 갱신).
+- **전력 표시**: 전봇대 연결은 처지는 전선으로, 전력이 끊긴 소비 기계는 깜박이는 번개 표시로 그립니다. 기계는 작동 중일 때만 애니메이션합니다.
 - **세션**: `Session`이 시뮬레이션을 실제 시간에 맞춰 진행하고, 자동 저장·탭 숨김 시 저장을 맡습니다.
 
 ## 5. 의존 방향
