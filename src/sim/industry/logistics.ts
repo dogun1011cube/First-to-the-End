@@ -33,7 +33,7 @@ import { canUseObject } from '../world/objects';
 import { spawnDrop } from '../world/drops';
 import { wrapDx } from '../world/constants';
 import { beltAt, dirOf } from '../world/belts';
-import { crafterFn, fuelValue, powerFn, powerNetworks } from './power';
+import { crafterFn, fuelValue, powerFn, powerNetworks, sinkShare } from './power';
 
 export { beltAt, dirOf };
 
@@ -324,7 +324,7 @@ function moveOne(ctx: SimContext, o: ObjectState): boolean {
   return true;
 }
 
-/** Fast-tier: powered inserters work at their rate times the network's satisfaction. */
+/** Fast-tier: powered inserters work at their rate times their share of power. */
 export function updateInserters(ctx: SimContext, dt: number): void {
   const objs = ctx.state.objects;
   for (const n of powerNetworks(ctx)) {
@@ -333,8 +333,9 @@ export function updateInserters(ctx: SimContext, dt: number): void {
       if (!o) continue;
       const f = inserterFn(ctx, o.def);
       if (!f) continue;
-      if (o.state.status !== 'working' || n.satisfaction <= 0) continue;
-      const prog = Number(o.state.progress ?? 0) + dt * f.rate * n.satisfaction;
+      const share = sinkShare(ctx, o);
+      if (o.state.status !== 'working' || share <= 0) continue;
+      const prog = Number(o.state.progress ?? 0) + dt * f.rate * share;
       if (prog < 1) { o.state.progress = prog; continue; }
       o.state.progress = moveOne(ctx, o) ? Math.min(1, prog - 1) : 0;
     }

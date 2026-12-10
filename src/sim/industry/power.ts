@@ -10,6 +10,11 @@
  * inputs from their own inventory or touching chests and putting outputs into touching chests (or
  * their own inventory); they stall when inputs are missing or there is nowhere for the result.
  *
+ * Consumers have a priority (`state.prio`: 1 high, 2 normal — the default, 3 low). When supply
+ * falls short, higher priorities are served in full first and the lowest go without (load
+ * shedding); within a priority every consumer gets the same share. Each consumer's share is kept in
+ * `state.supply` for the systems that run it (sinkShare).
+ *
  * Batteries ('battery') store joules: production beyond demand charges them (fuel generators spin
  * up to fill them too), and they discharge only when production falls short — solar by day keeps
  * the lamps on at night.
@@ -44,6 +49,10 @@ export interface PowerNetwork {
   demand: number;
   /** Share of demand that is met this second (0..1). */
   satisfaction: number;
+  /** Share met per priority (index 1 high, 2 normal, 3 low; 1 where nobody of that priority wants power). */
+  tiers?: number[];
+  /** Consumers with work that got no power at all this second. */
+  shed?: number;
   /** Joules held by the network's batteries, and their total size. */
   stored: number;
   storeMax: number;
@@ -351,6 +360,38 @@ function sinkWants(ctx: SimContext, o: ObjectState): boolean {
   return true; // lamps
 }
 
+export const PRIORITIES = [1, 2, 3] as const;
+export type Priority = (typeof PRIORITIES)[number];
+
+/** A consumer's priority (2, normal, unless set). */
+export function sinkPriority(o: ObjectState): Priority {
+  const p = Number(o.state.prio);
+  return p === 1 || p === 3 ? p : 2;
+}
+
+/**
+ * The share of its demand a consumer got this second: its priority's share on its network. Other
+ * systems (pumps, inserters) scale their work by this.
+ */
+export function sinkShare(ctx: SimContext, o: ObjectState): number {
+  if (!o.state.powered) return 0;
+  const n = networkOf(ctx, o.id);
+  if (!n) return 0;
+  return n.tiers?.[sinkPriority(o)] ?? n.satisfaction;
+}
+
+/** Set a consumer's priority. */
+export function setPriority(ctx: SimContext, p: PlayerState, objectId: string, prio: number): string | null {
+  const o = ctx.state.objects[objectId];
+  if (!o) return 'no_object';
+  if (!canUseObject(ctx, p, o)) return 'too_far';
+  if (powerFn(ctx, o.def)?.role !== 'sink') return 'not_a_machine';
+  if (prio !== 1 && prio !== 2 && prio !== 3) return 'bad_priority';
+  if (prio === 2) delete o.state.prio;
+  else o.state.prio = prio;
+  return null;
+}
+
 /** Medium-tier update (dt ≈ 1 s): power balance per network, then machines. */
 export function updatePower(ctx: SimContext, dt: number): void {
   const nets = powerNetworks(ctx);
@@ -358,6 +399,7 @@ export function updatePower(ctx: SimContext, dt: number): void {
   for (const n of nets) {
     // Demand first (who has work), then batteries, then generation.
     let demand = 0;
+    const tierDemand = [0, 0, 0, 0];
     const active = new Set<ObjectState>();
     const sinks: ObjectState[] = [];
     const solar: Array<{ o: ObjectState; f: PowerFn; cap: number }> = [];
@@ -369,7 +411,7 @@ export function updatePower(ctx: SimContext, dt: number): void {
       const f = powerFn(ctx, o.def)!;
       if (f.role === 'sink') {
         sinks.push(o);
-        if (sinkWants(ctx, o)) { demand += f.watts ?? 0; active.add(o); }
+        if (sinkWants(ctx, o)) { demand += f.watts ?? 0; tierDemand[sinkPriority(o)]! += f.watts ?? 0; active.add(o); }
       } else if (f.role === 'source') (f.source === 'solar' ? solar : fuel).push({ o, f, cap: 0 });
       else if (f.role === 'battery') {
         const max = f.store ?? 0, rate = f.watts ?? 0;
@@ -401,6 +443,16 @@ export function updatePower(ctx: SimContext, dt: number): void {
     n.capacity = solarCap + fuelCap;
     n.demand = demand;
     n.satisfaction = demand > 0 ? Math.min(1, (toDemand + discharge) / demand) : n.capacity + standby + avail > 0 ? 1 : 0;
+    // Serve the priorities in order: each gets what is left, up to its whole demand.
+    let left = demand > 0 ? toDemand + discharge : 0;
+    n.tiers = [1, 1, 1, 1];
+    for (const pr of PRIORITIES) {
+      const d = tierDemand[pr]!;
+      if (d <= 0) { n.tiers[pr] = demand > 0 ? (left > 0 ? 1 : 0) : n.satisfaction; continue; }
+      const share = Math.max(0, Math.min(1, left / d));
+      n.tiers[pr] = share > 0.9999 ? 1 : share;
+      left -= d * share;
+    }
     n.flow = Math.round(toBattery - discharge);
     for (const [list, cap, use] of [[solar, solarCap, solarUse], [fuel, fuelCap, fuelUse]] as const) {
       for (const g of list) {
@@ -423,20 +475,27 @@ export function updatePower(ctx: SimContext, dt: number): void {
     n.stored = stored;
     n.storeMax = storeMax;
     const anyPower = n.capacity + standby + avail > 0;
+    n.shed = 0;
     for (const o of sinks) {
       // Working machines need actual power; idle ones show whether power would be there.
-      o.state.powered = active.has(o) ? n.satisfaction > 0 : anyPower;
+      const share = n.tiers[sinkPriority(o)]!;
+      if (active.has(o)) {
+        o.state.supply = Math.round(share * 1000) / 1000;
+        if (share <= 0) n.shed++;
+      } else delete o.state.supply;
+      o.state.powered = active.has(o) ? share > 0 : anyPower;
       // Lamps glow when powered; machines with a light (furnace mouth) only while working.
-      if (ctx.content.fn(o.def, 'light')) o.state.lit = crafterFn(ctx, o.def) ? active.has(o) && n.satisfaction > 0 : !!o.state.powered;
-      if (inserterFn(ctx, o.def) && active.has(o) && n.satisfaction <= 0) o.state.status = 'no_power';
+      if (ctx.content.fn(o.def, 'light')) o.state.lit = crafterFn(ctx, o.def) ? active.has(o) && share > 0 : !!o.state.powered;
+      if (inserterFn(ctx, o.def) && active.has(o) && share <= 0) o.state.status = 'no_power';
     }
-    // Machines progress at the network's satisfaction.
+    // Machines progress at their priority's share.
     for (const o of active) {
       const cr = crafterFn(ctx, o.def);
       if (!cr) continue;
       const r = ctx.content.maps.recipes.get(String(o.state.recipe))!;
-      if (n.satisfaction <= 0) { o.state.status = 'no_power'; continue; }
-      const progress = Number(o.state.progress ?? 0) + dt * (cr.speed ?? 1) * n.satisfaction;
+      const share = n.tiers[sinkPriority(o)]!;
+      if (share <= 0) { o.state.status = 'no_power'; continue; }
+      const progress = Number(o.state.progress ?? 0) + dt * (cr.speed ?? 1) * share;
       if (progress >= r.time) {
         o.state.progress = completeBatch(ctx, o, r) ? progress - r.time : progress;
         if (Number(o.state.progress) > r.time) o.state.progress = 0; // never bank more than one batch

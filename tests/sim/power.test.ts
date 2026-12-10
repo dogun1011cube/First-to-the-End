@@ -192,6 +192,49 @@ describe('power and machines', () => {
     const chest2 = sim2.state.objects[chest.id]!;
     expect(countItem(getInventory(sim2.ctx, chest2.inventoryId!), 'plank')).toBeGreaterThan(planks);
   });
+  it('priorities: short supply fills high first, shares within a priority and cuts low off', () => {
+    const { sim, p, x, put, fill } = setup();
+    grant(sim, p, 'iron_working');
+    p.location.x = x + 6;
+    // [generator][furnace a][chest][furnace b][chest][furnace c] with a pole joining them all.
+    const gen = put('burner_generator', 0);
+    const a = put('electric_furnace', 2);
+    const c1 = put('chest', 4);
+    const b = put('electric_furnace', 6);
+    const c2 = put('chest', 8);
+    const c = put('electric_furnace', 10);
+    put('power_pole', 12);
+    fill(gen, { coal: 30 });
+    fill(c1, { iron_ore: 40, coal: 20 });
+    fill(c2, { iron_ore: 40, coal: 20 });
+    for (const f of [a, b, c]) expect(sim.command(p.id, { type: 'setRecipe', objectId: f.id, recipe: 'iron_ingot' }).ok).toBe(true);
+    // All normal: 120 W over 270 W of demand, shared equally.
+    sim.advance(3);
+    const n = networkOf(sim.ctx, a.id)!;
+    expect(networkOf(sim.ctx, c.id)).toBe(n);
+    for (const f of [a, b, c]) expect(Number(f.state.supply)).toBeCloseTo(120 / 270, 2);
+    // a high, c low: a gets its 90 W, b the 30 W left, c nothing.
+    expect(sim.command(p.id, { type: 'setPriority', objectId: a.id, prio: 1 }).ok).toBe(true);
+    expect(sim.command(p.id, { type: 'setPriority', objectId: c.id, prio: 3 }).ok).toBe(true);
+    expect(sim.command(p.id, { type: 'setPriority', objectId: c.id, prio: 4 }).ok).toBe(false);
+    expect(sim.command(p.id, { type: 'setPriority', objectId: gen.id, prio: 1 }).error).toBe('not_a_machine');
+    const cProgress = () => Number(c.state.progress ?? 0);
+    sim.advance(2);
+    const c0 = cProgress();
+    sim.advance(4);
+    expect(Number(a.state.supply)).toBe(1);
+    expect(Number(b.state.supply)).toBeCloseTo(30 / 90, 2);
+    expect(Number(c.state.supply)).toBe(0);
+    expect(c.state.status).toBe('no_power');
+    expect(cProgress()).toBe(c0);
+    expect(networkOf(sim.ctx, a.id)!.shed).toBe(1);
+    expect(networkOf(sim.ctx, a.id)!.tiers![1]).toBe(1);
+    // Back to normal: the priority leaves the object's state.
+    expect(sim.command(p.id, { type: 'setPriority', objectId: a.id, prio: 2 }).ok).toBe(true);
+    expect(a.state.prio).toBeUndefined();
+    expect(c.state.prio).toBe(3);
+  });
+
   it('the factory record samples supply and demand each second and counts what machines make', () => {
     const { sim, p, put, fill, has } = setup();
     grant(sim, p, 'iron_working');

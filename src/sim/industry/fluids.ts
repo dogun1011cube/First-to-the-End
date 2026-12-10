@@ -24,7 +24,7 @@ import type { ObjectState, PlayerState } from '../state';
 import { canUseObject } from '../world/objects';
 import { LIQ_FULL, LIQ_LAVA, LIQ_OIL, LIQ_WATER } from '../world/constants';
 import { oilUnder } from '../world/oil';
-import { networkOf, registerFluidSupply, registerSinkDemand, registerSourceFeed, type PowerFn, type SourceFeed } from './power';
+import { registerFluidSupply, sinkShare, registerSinkDemand, registerSourceFeed, type PowerFn, type SourceFeed } from './power';
 
 export type FluidFn = Extract<ObjectFunction, { type: 'fluid' }>;
 
@@ -213,8 +213,7 @@ export function updateFluids(ctx: SimContext, dt: number): void {
     for (const o of objs) {
       const f = fluidFn(ctx, o.def)!;
       if (f.role === 'pump') {
-        const power = networkOf(ctx, o.id);
-        const sat = ctx.content.fn(o.def, 'power') ? (o.state.powered ? power?.satisfaction ?? 0 : 0) : 1;
+        const sat = ctx.content.fn(o.def, 'power') ? sinkShare(ctx, o) : 1;
         const room = n.capacity - n.amount;
         const avail = intakeAvailable(ctx, o, n.type);
         if (avail.amount <= 0) { o.state.status = 'no_liquid'; o.state.running = false; continue; }
@@ -234,8 +233,7 @@ export function updateFluids(ctx: SimContext, dt: number): void {
         o.state.status = 'working';
         o.state.running = true;
       } else if (f.role === 'well') {
-        const power = networkOf(ctx, o.id);
-        const sat = o.state.powered ? power?.satisfaction ?? 0 : 0;
+        const sat = sinkShare(ctx, o);
         const rich = wellRichness(ctx, o);
         const stop = (status: string) => { o.state.status = status; o.state.running = false; };
         if (rich <= 0) { stop('no_oil'); continue; }

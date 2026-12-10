@@ -15,7 +15,7 @@ import { fmt, itemName, objectName } from '../format';
 import { iconUrl } from '../../render/art';
 import type { Session } from '../../game/session';
 import type { ObjectState } from '../../../sim/state';
-import { FUEL_JOULES, crafterFn, crafterRecipes, networkOf, powerFn } from '../../../sim/industry/power';
+import { FUEL_JOULES, PRIORITIES, crafterFn, crafterRecipes, networkOf, powerFn, sinkPriority } from '../../../sim/industry/power';
 import { recipeLock } from '../../../sim/actor/crafting';
 import { inserterFn, inserterSource, dirOf, sorterFn } from '../../../sim/industry/logistics';
 import { canUseObject } from '../../../sim/world/objects';
@@ -29,7 +29,7 @@ export function isMachine(session: Session, o: ObjectState | undefined): boolean
 export function machineSignature(session: Session, o: ObjectState): string {
   const st = o.state;
   const fl = fluidFn(session.sim.ctx, o.def) ? fluidNetworkOf(session.sim.ctx, o.id) : undefined;
-  return `${st.recipe ?? ''}|${st.status ?? ''}|${st.powered ?? ''}|${st.running ?? ''}|${st.dir ?? ''}|${st.filter ?? ''}|${networkOf(session.sim.ctx, o.id)?.members.length ?? 0}|${st.closed ?? ''}|${fl?.members.length ?? ''}`;
+  return `${st.recipe ?? ''}|${st.status ?? ''}|${st.prio ?? ''}|${st.powered ?? ''}|${st.running ?? ''}|${st.dir ?? ''}|${st.filter ?? ''}|${networkOf(session.sim.ctx, o.id)?.members.length ?? 0}|${st.closed ?? ''}|${fl?.members.length ?? ''}`;
 }
 
 export interface MachineActions {
@@ -38,6 +38,8 @@ export interface MachineActions {
   setFilter(item: string | null): void;
   /** Open/close an outlet, switch a sprinkler. */
   toggle(): void;
+  /** Set a consumer's power priority (1 high, 2 normal, 3 low). */
+  setPriority(prio: number): void;
 }
 
 const kj = (j: number) => fmt(Math.round(j / 100) / 10);
@@ -117,6 +119,22 @@ export function machineSection(session: Session, o: ObjectState, act: MachineAct
     else if (f.source !== 'solar') el.appendChild(h('div.hint', null, t('machine.fuelHint', { kj: fmt(FUEL_JOULES / 1000) })));
   } else if (f?.role === 'sink') {
     el.appendChild(h('div', null, t('machine.draw', { n: fmt(f.watts ?? 0) })));
+    // Power priority: who is served first when the grid runs short.
+    const cur = sinkPriority(o);
+    const row = h('div.machine-pick.prio-pick', { role: 'group', 'aria-label': t('machine.prio') }, h('span', null, t('machine.prio')));
+    for (const pr of PRIORITIES) {
+      const b = button(t(`machine.prio${pr}`), () => act.setPriority(pr), 'small');
+      b.setAttribute('aria-pressed', String(pr === cur));
+      b.classList.toggle('active', pr === cur);
+      row.appendChild(b);
+    }
+    const share = h('div.dim');
+    live.push(() => {
+      const s = typeof o.state.supply === 'number' ? o.state.supply : null;
+      share.textContent = s === null ? '' : s >= 1 ? t('machine.shareFull') : s <= 0 ? t('machine.shareShed') : t('machine.share', { p: Math.round(s * 100) });
+      share.classList.toggle('bad', s !== null && s < 1);
+    });
+    el.append(row, share, h('div.hint', null, t('machine.prioHint')));
   } else if (f?.role === 'battery') {
     const max = f.store ?? 1;
     const fill = h('div.progress-fill.battery');
@@ -308,6 +326,7 @@ export class MachinePanel extends Panel {
       rotate: () => { this.cmd({ type: 'rotate', objectId: o.id }, false); this.invalidate(); },
       setFilter: (item) => { this.cmd({ type: 'setFilter', objectId: o.id, ...(item ? { item } : {}) }, false); this.invalidate(); },
       toggle: () => { this.cmd({ type: 'fluidToggle', objectId: o.id }, false); this.invalidate(); },
+      setPriority: (prio) => { this.cmd({ type: 'setPriority', objectId: o.id, prio }, false); this.invalidate(); },
     });
     this.body.appendChild(this.section.el);
   }

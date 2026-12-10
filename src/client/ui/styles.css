@@ -405,3 +405,5 @@ details.advanced summary { cursor: pointer; color: var(--dim); }
 .data-table th:first-child, .data-table td:first-child { text-align: left; }
 .data-table th { color: var(--dim); font-weight: 600; }
 .goal-reward { font-size: 12px; color: var(--dim); margin-top: 4px; }
+.prio-pick button.active { background: var(--accent2); color: #141722; border-color: var(--accent2); }
+.prio-pick { gap: 4px; }
