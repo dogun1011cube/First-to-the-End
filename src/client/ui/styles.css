@@ -265,6 +265,15 @@ details.advanced summary { cursor: pointer; color: var(--dim); }
 .trade-leaning { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 6px 0 2px; font-size: 13px; }
 .chip.good { color: var(--good, #7cd67c); border-color: currentColor; }
 .chip.warn { color: var(--warn, #e0b040); border-color: currentColor; }
+.chip.bad { color: var(--bad, #e06060); border-color: currentColor; }
+.mod-list { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; max-height: 50vh; overflow-y: auto; }
+.mod-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: #10131c; border: 1px solid var(--line); border-radius: 4px; }
+.mod-info { flex: 1; min-width: 0; }
+.mod-name { font-weight: 600; }
+.mod-desc { font-size: 12px; margin: 2px 0; }
+.mod-actions { display: flex; gap: 6px; }
+.mod-note { color: var(--warn, #e0b040); font-size: 13px; min-height: 1em; }
+.mod-row .chip { cursor: default; }
 .trade-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; min-height: 0; }
 .trade-list { max-height: 50vh; overflow: auto; display: flex; flex-direction: column; gap: 2px; padding-right: 4px; }
 .trade-row { display: flex; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 4px; }

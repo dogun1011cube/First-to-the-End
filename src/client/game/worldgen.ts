@@ -11,10 +11,13 @@
  * a quarter second while the worker fills the new view, then fades it in; the simulation and input
  * keep running meanwhile, instead of the frame freezing while 100+ chunks generate.
  *
+ * Worlds with mods on send the same mod packs to the worker, which loads the same content.
+ *
  * Safety checks: the worker refuses a world whose tile palette differs from the main thread's, and
  * the first chunks it returns are compared against the main-thread generator; any mismatch turns
  * streaming off for this world. `?worldgen=main` in the URL disables the worker (for profiling).
  */
+import type { ModPack } from '../../sim/content/types';
 import type { WorldState } from '../../sim/state';
 import { Chunk, type PregenChunk } from '../../sim/world/chunks';
 import { CHUNK, CHUNK_ROWS } from '../../sim/world/constants';
@@ -100,13 +103,13 @@ export class WorldgenStreamer {
     this.fail(`worker error: ${e.message || 'load failed'}`);
   };
 
-  constructor(private readonly world: WorldRuntime, w: Pick<WorldState, 'seed' | 'width' | 'planet'>) {
+  constructor(private readonly world: WorldRuntime, w: Pick<WorldState, 'seed' | 'width' | 'planet'>, mods: ModPack[] = []) {
     this.token = nextToken++;
     this.worker = sharedWorker();
     if (!this.worker) return;
     this.worker.onmessage = this.onMessage;
     this.worker.onerror = this.onError;
-    const init: ToWorker = { type: 'init', token: this.token, seed: w.seed, width: w.width, planet: w.planet, palette: world.reg.palette() };
+    const init: ToWorker = { type: 'init', token: this.token, seed: w.seed, width: w.width, planet: w.planet, palette: world.reg.palette(), mods };
     this.worker.postMessage(init);
     this.state = 'starting';
     this.holdUntil = performance.now() + HOLD_START_MS;

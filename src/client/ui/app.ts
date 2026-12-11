@@ -10,10 +10,12 @@ import { Session } from '../game/session';
 import { input } from '../game/input';
 import { audio } from '../audio';
 import { SaveStore } from '../storage/saves';
+import { enabledPacks, loadInstalledMods } from '../storage/mods';
 import { loadSettings, saveSettings, type ClientSettings } from '../settings';
 import { setLang, t } from '../i18n';
 import { loadGameContent } from '../../sim/content/coreMod';
-import { GAME_VERSION, type ContentDB } from '../../sim/content/loader';
+import { GAME_VERSION, type ContentDB, type LoadReport } from '../../sim/content/loader';
+import type { ModPack } from '../../sim/content/types';
 import { Simulation } from '../../sim/sim';
 import { createGameState, type CreateWorldOptions } from '../../sim/world/create';
 import type { CreatePlayerInput } from '../../sim/actor/player';
@@ -28,6 +30,9 @@ export class App implements MenuHost {
   settings: ClientSettings;
   store: SaveStore | null = null;
   readonly version = GAME_VERSION;
+  /** Mods turned on at start (after core, in order) and what the loader made of them. */
+  modPacks: ModPack[] = [];
+  modReport!: LoadReport;
   private game!: Phaser.Game;
   private scene!: WorldScene;
   private ui: HTMLElement;
@@ -53,9 +58,7 @@ export class App implements MenuHost {
     initTooltips();
     this.showLoading(t('title.loading'));
     await new Promise((r) => setTimeout(r, 0));
-    const { db, report } = loadGameContent();
-    this.content = db;
-    if (report.rejected.length) console.warn('Rejected mods', report.rejected);
+    this.loadContent();
     try {
       if (typeof indexedDB !== 'undefined') this.store = new SaveStore(indexedDB);
     } catch {
@@ -63,6 +66,7 @@ export class App implements MenuHost {
     }
     this.scene = new WorldScene();
     this.scene.settings = this.settings;
+    this.scene.modPacks = this.modPacks;
     const created = new Promise<void>((resolve) => (this.scene.onCreated = resolve));
     this.game = new Phaser.Game({
       type: Phaser.AUTO,
@@ -94,6 +98,26 @@ export class App implements MenuHost {
     if (new URLSearchParams(location.search).has('debug')) handle.debug = debugTools(this.scene);
     (window as unknown as Record<string, unknown>).__ftte = handle;
     this.title();
+    const rejected = this.modReport.rejected.map((r) => r.id);
+    if (rejected.length) this.toast(t('mods.rejectedBoot', { ids: rejected.join(', ') }), 'warn');
+  }
+
+  /** Core plus the mods turned on in this browser; a mod that breaks loading is skipped whole. */
+  private loadContent(): void {
+    let packs = enabledPacks(loadInstalledMods());
+    let res: ReturnType<typeof loadGameContent>;
+    try {
+      res = loadGameContent(packs);
+    } catch (e) {
+      console.error('[mods] content failed to load with mods; starting without them', e);
+      packs = [];
+      res = loadGameContent();
+      res.report.rejected.push(...enabledPacks(loadInstalledMods()).map((p) => ({ id: p.manifest.id, errors: [(e as Error).message] })));
+    }
+    this.content = res.db;
+    this.modPacks = packs;
+    this.modReport = res.report;
+    if (res.report.rejected.length) console.warn('Rejected mods', res.report.rejected);
   }
 
   // ───────────────────────── screens ─────────────────────────

@@ -29,6 +29,7 @@ import { noticeText } from '../ui/format';
 import type { SimContext } from '../../sim/context';
 import type { PlayerState } from '../../sim/state';
 import { WorldgenStreamer } from './worldgen';
+import type { ModPack } from '../../sim/content/types';
 import { planLayerOf } from '../../sim/settlement/construction';
 
 /** Tools that mark things for taking down in plan mode (a hammer marks back walls). */
@@ -104,6 +105,8 @@ export class WorldScene extends Phaser.Scene {
   onPlanError: (code: string) => void = () => {};
   /** Called once when Phaser has created the scene (boot waits on it). */
   onCreated: () => void = () => {};
+  /** Mod packs the content was loaded with (after core), passed on to the worldgen worker. */
+  modPacks: ModPack[] = [];
   /** Set by the UI: called every frame after the world is drawn (HUD refresh). */
   onFrame: (dt: number) => void = () => {};
 
@@ -183,7 +186,7 @@ export class WorldScene extends Phaser.Scene {
     this.sky = new SkyRenderer(this, this.L.bg, hashString(sim.state.meta.seed));
     this.entities = new EntityRenderer(this, { objects: this.L.objects, actors: this.L.actors, overlay: this.L.overlay }, this.art);
     this.effects = new Effects(this, this.L.worldFx, this.L.screen);
-    this.worldgen = new WorldgenStreamer(sim.world, sim.state.world);
+    this.worldgen = new WorldgenStreamer(sim.world, sim.state.world, this.modPacks);
     this.applySettings();
     this.subscribe(s);
     const p = s.player;

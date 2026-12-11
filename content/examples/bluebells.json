@@ -1,0 +1,195 @@
+{
+ "manifest": {
+  "id": "bluebells",
+  "name": "Bluebell Meadows · 블루벨 초원",
+  "version": "1.0.0",
+  "gameVersion": ">=0.1.0",
+  "dependencies": {
+   "core": ">=1.0.0"
+  },
+  "author": "FIRST TO THE END",
+  "description": "Example mod: bluebells in grassland and forest; one new tile and two changed biomes. 예시 모드: 초원과 숲에 블루벨이 핍니다(새 타일 1개, 바뀐 생물군계 2개)."
+ },
+ "content": {
+  "tiles": [
+   {
+    "id": "bluebell",
+    "name": {
+     "en": "Bluebells",
+     "ko": "블루벨"
+    },
+    "kind": "plant",
+    "hardness": 0.05,
+    "minTier": 0,
+    "drops": [
+     {
+      "item": "fiber",
+      "count": 1
+     }
+    ],
+    "ground": [
+     "grass"
+    ],
+    "natural": true,
+    "art": {
+     "style": "flower",
+     "colors": [
+      "#1f4e2a",
+      "#2f7a3c",
+      "#4c9a50"
+     ],
+     "accent": [
+      "#5a7ae8",
+      "#7a9af4",
+      "#a8bcff",
+      "#e0e8ff"
+     ]
+    }
+   }
+  ],
+  "biomes": [
+   {
+    "id": "grassland",
+    "name": {
+     "en": "Grassland",
+     "ko": "초원"
+    },
+    "temp": [
+     8,
+     24
+    ],
+    "moisture": [
+     0.22,
+     0.5
+    ],
+    "surface": "grass",
+    "soil": "dirt",
+    "soilDepth": [
+     6,
+     11
+    ],
+    "wall": "dirt_wall",
+    "trees": [
+     {
+      "tree": "oak",
+      "density": 0.035
+     }
+    ],
+    "plants": [
+     {
+      "tile": "tall_grass",
+      "density": 0.5
+     },
+     {
+      "tile": "flower",
+      "density": 0.12
+     },
+     {
+      "tile": "bush_berry",
+      "density": 0.03
+     },
+     {
+      "tile": "pebbles",
+      "density": 0.03
+     },
+     {
+      "tile": "herb_plant",
+      "density": 0.012
+     },
+     {
+      "tile": "bluebell",
+      "density": 0.08
+     }
+    ],
+    "fauna": [
+     "rabbit",
+     "deer",
+     "boar",
+     "wolf"
+    ],
+    "fertility": 0.85,
+    "windiness": 1.1,
+    "colors": {
+     "sky": "#78bcf0",
+     "horizon": "#d6ecf8",
+     "far": "#7a9cb0",
+     "mid": "#5a8a5a",
+     "near": "#3e6e3e"
+    }
+   },
+   {
+    "id": "forest",
+    "name": {
+     "en": "Forest",
+     "ko": "숲"
+    },
+    "temp": [
+     4,
+     22
+    ],
+    "moisture": [
+     0.5,
+     0.78
+    ],
+    "surface": "grass",
+    "soil": "dirt",
+    "soilDepth": [
+     7,
+     13
+    ],
+    "wall": "dirt_wall",
+    "trees": [
+     {
+      "tree": "oak",
+      "density": 0.2
+     },
+     {
+      "tree": "birch",
+      "density": 0.07
+     }
+    ],
+    "plants": [
+     {
+      "tile": "tall_grass",
+      "density": 0.35
+     },
+     {
+      "tile": "flower",
+      "density": 0.06
+     },
+     {
+      "tile": "bush_berry",
+      "density": 0.05
+     },
+     {
+      "tile": "pebbles",
+      "density": 0.025
+     },
+     {
+      "tile": "herb_plant",
+      "density": 0.02
+     },
+     {
+      "tile": "bluebell",
+      "density": 0.1
+     }
+    ],
+    "fauna": [
+     "rabbit",
+     "deer",
+     "boar",
+     "wolf",
+     "bear"
+    ],
+    "fertility": 0.8,
+    "colors": {
+     "sky": "#6eb0e6",
+     "horizon": "#c8e2f2",
+     "far": "#5c7c92",
+     "mid": "#3a6448",
+     "near": "#284a34"
+    }
+   }
+  ]
+ }
+}

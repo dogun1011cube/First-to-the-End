@@ -6,9 +6,14 @@
  * pure function of seed and coordinates, the result is byte-identical to generating on the main
  * thread; the TileWorld simply takes it through `offer()` instead of running the generator.
  *
+ * Worlds with mods enabled send the same mod packs with the init message, so the worker loads
+ * the same content (same tile palette, same biomes) as the main thread; the content is kept
+ * between worlds while the mod list stays the same.
+ *
  * Kept free of DOM/worker globals so tests run the exact code path in Node.
  */
 import type { ContentDB } from '../content/loader';
+import type { ModPack } from '../content/types';
 import type { WorldState } from '../state';
 import { Chunk, type PregenChunk } from './chunks';
 import { CHUNK_SHIFT } from './constants';
@@ -23,6 +28,8 @@ export interface GenInit {
   planet: WorldState['planet'];
   /** The main thread's tile/wall palette: ids must match index for index or the data is useless. */
   palette: { tiles: string[]; walls: string[] };
+  /** Mod packs loaded after core on the main thread, in the same order (none = core only). */
+  mods?: ModPack[];
 }
 
 export type ToWorker =
@@ -65,8 +72,26 @@ export function createGenHost(content: ContentDB, init: GenInit): GenHost | { er
   };
 }
 
+/** Identity of a mod list: content is rebuilt only when it changes. */
+export function modsKey(mods: readonly ModPack[] | undefined): string {
+  return mods?.length ? JSON.stringify(mods) : '';
+}
+
+/** Keep the last loaded content and reuse it while the mod list stays the same. */
+export function contentCache(load: (mods: ModPack[]) => ContentDB): (mods: ModPack[]) => ContentDB {
+  let key: string | null = null;
+  let db: ContentDB | null = null;
+  return (mods) => {
+    const k = modsKey(mods);
+    if (db && k === key) return db;
+    db = load(mods);
+    key = k;
+    return db;
+  };
+}
+
 /** Message handler shared by the worker script and tests: one world at a time. */
-export function genHostHandler(loadContent: () => ContentDB, post: (msg: FromWorker, transfer: ArrayBuffer[]) => void): (msg: ToWorker) => void {
+export function genHostHandler(loadContent: (mods: ModPack[]) => ContentDB, post: (msg: FromWorker, transfer: ArrayBuffer[]) => void): (msg: ToWorker) => void {
   let host: GenHost | null = null;
   let token = -1;
   return (msg) => {
@@ -75,7 +100,7 @@ export function genHostHandler(loadContent: () => ContentDB, post: (msg: FromWor
       token = msg.token;
       host = null;
       try {
-        const res = createGenHost(loadContent(), msg);
+        const res = createGenHost(loadContent(msg.mods ?? []), msg);
         if ('error' in res) return post({ type: 'error', token, error: res.error }, []);
         host = res;
         post({ type: 'ready', token, ms: performance.now() - t0 }, []);

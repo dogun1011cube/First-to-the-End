@@ -4,8 +4,13 @@ import { Simulation } from '../../src/sim/sim';
 import { Chunk, isDelta, type PregenChunk } from '../../src/sim/world/chunks';
 import { CHUNK, CHUNK_AREA, CHUNK_ROWS } from '../../src/sim/world/constants';
 import { WorldGenerator } from '../../src/sim/world/generator';
-import { genHostHandler, type FromWorker, type ToWorker } from '../../src/sim/world/genhost';
+import { contentCache, genHostHandler, type FromWorker, type ToWorker } from '../../src/sim/world/genhost';
 import { geographyFor } from '../../src/sim/world/runtime';
+import { createGameState } from '../../src/sim/world/create';
+import { loadGameContent } from '../../src/sim/content/coreMod';
+import { modSize, parseModPack, tryMod } from '../../src/sim/content/modfile';
+import type { ModPack } from '../../src/sim/content/types';
+import exampleMod from '../../content/examples/bluebells.json';
 
 type Sim = Simulation;
 
@@ -213,5 +218,75 @@ describe('off-thread world generation', () => {
     expect(h.posted).toHaveLength(2);
     h.gen(2, 3, 3);
     expect(h.posted.at(-1)!.msg).toMatchObject({ type: 'chunk', token: 2, cx: 3, cy: 3 });
+  });
+});
+
+describe('worlds with mods', () => {
+  const pack = (): ModPack => JSON.parse(JSON.stringify(exampleMod)) as ModPack;
+
+  it('the worker loads the same mods and makes the same chunks for a modded world', () => {
+    const db = loadGameContent([pack()]).db;
+    expect(db.mods.map((m) => m.id)).toEqual(['core', 'bluebells']);
+    const state = createGameState(db, { name: 'Modded', seed: 'mod-check', size: 'small' });
+    const sim = new Simulation(state, db);
+    expect(state.meta.mods.map((m) => m.id)).toEqual(['core', 'bluebells']);
+    const palette = sim.world.reg.palette();
+    expect(palette.tiles).toContain('bluebell');
+
+    let loads = 0;
+    const posted: FromWorker[] = [];
+    const handle = genHostHandler(contentCache((mods) => { loads++; return loadGameContent(mods).db; }), (msg) => posted.push(msg));
+    const w = state.world;
+    const init = (token: number, mods?: ModPack[]) => handle({ type: 'init', token, seed: w.seed, width: w.width, planet: w.planet, palette, mods });
+    // Core alone cannot reproduce this world's tiles...
+    init(1);
+    expect(posted.at(-1)).toMatchObject({ type: 'error', token: 1, error: 'content_mismatch' });
+    // ...the same mods sent along can.
+    init(2, [pack()]);
+    expect(posted.at(-1)).toMatchObject({ type: 'ready', token: 2 });
+
+    const gen = new WorldGenerator(w.seed, geographyFor(db, w), db);
+    const geo = geographyFor(db, w);
+    const bell = db.reg.tileIndex.get('bluebell')!;
+    const surfaceChunks = new Map<string, [number, number]>();
+    for (let cx = 0; cx < sim.world.tiles.chunksX; cx++) {
+      for (const x of [cx * CHUNK, cx * CHUNK + CHUNK - 1]) surfaceChunks.set(`${cx},${(geo.surface[x]! - 1) >> 5}`, [cx, (geo.surface[x]! - 1) >> 5]);
+    }
+    let bells = 0;
+    for (const [cx, cy] of [...surfaceChunks.values(), ...sampleChunks(sim)]) {
+      handle({ type: 'gen', token: 2, cx, cy });
+      const got = chunkOf(posted.at(-1)!);
+      const c = new Chunk(cx, cy);
+      const objects = gen.generate(c);
+      expect([cx, cy, Buffer.from(got.fg.buffer).equals(Buffer.from(c.fg.buffer)), Buffer.from(got.bg.buffer).equals(Buffer.from(c.bg.buffer)), Buffer.from(got.liq.buffer).equals(Buffer.from(c.liq.buffer)), Buffer.from(got.meta.buffer).equals(Buffer.from(c.meta.buffer))]).toEqual([cx, cy, true, true, true, true]);
+      expect(JSON.stringify(got.objects)).toBe(JSON.stringify(objects));
+      for (const id of got.fg) if (id === bell) bells++;
+    }
+    expect(bells).toBeGreaterThan(0); // the mod's flowers grow in this world
+
+    // The next world with the same mods reuses the loaded content.
+    init(3, [pack()]);
+    expect(posted.at(-1)).toMatchObject({ type: 'ready', token: 3 });
+    expect(loads).toBe(2);
+  });
+
+  it('reads mod files and refuses broken mods before they are installed', () => {
+    expect(parseModPack('not json')).toEqual({ error: 'not_json' });
+    expect(parseModPack('[1,2]')).toEqual({ error: 'not_a_mod' });
+    expect(parseModPack('{"content":{}}')).toEqual({ error: 'no_manifest' });
+    expect(parseModPack('{"manifest":{"id":"x","name":"X","version":"1.0.0"}}')).toEqual({ error: 'no_content' });
+    expect(parseModPack('{"manifest":{"id":"core","name":"X","version":"1.0.0"},"content":{}}')).toEqual({ error: 'core_id' });
+    const ok = parseModPack(JSON.stringify(exampleMod));
+    if ('error' in ok) throw new Error(ok.error);
+    expect(ok.pack.manifest.id).toBe('bluebells');
+    expect(modSize(ok.pack)).toBe(3);
+    expect(tryMod(ok.pack, [])).toEqual([]);
+    // A biome that grows a tile nobody defined is refused, and so is a mod needing a missing mod.
+    const broken = pack();
+    broken.content.tiles = [];
+    expect(tryMod(broken, []).join(' ')).toMatch(/bluebell/);
+    const needy = pack();
+    needy.manifest.dependencies = { core: '>=1.0.0', meadows_base: '>=1.0.0' };
+    expect(tryMod(needy, []).length).toBeGreaterThan(0);
   });
 });

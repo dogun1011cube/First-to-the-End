@@ -2,10 +2,15 @@
  * Out-of-game screens drawn over the live title demo world: title, new world (name, seed, size,
  * difficulty preset, advanced survival/enemy settings), character creation (name, background,
  * attribute allocation, appearance with an animated preview), world list (play, export, delete,
- * import, damaged-save warnings), settings, controls and about. Also the in-game pause menu and
- * a confirm dialog.
+ * import, damaged-save warnings), mods (install from a file, turn on/off, remove), settings,
+ * controls and about. Also the in-game pause menu and a confirm dialog.
  */
-import type { ContentDB } from '../../sim/content/loader';
+import type { ContentDB, LoadReport } from '../../sim/content/loader';
+import type { ModPack } from '../../sim/content/types';
+import { modSize, parseModPack, tryMod } from '../../sim/content/modfile';
+import { modsKey } from '../../sim/world/genhost';
+import exampleMod from '../../../content/examples/bluebells.json';
+import { enabledPacks, loadInstalledMods, saveInstalledMods, type InstalledMod } from '../storage/mods';
 import type { ClientSettings } from '../settings';
 import type { SaveStore, WorldMeta } from '../storage/saves';
 import type { CreateWorldOptions } from '../../sim/world/create';
@@ -28,6 +33,9 @@ export interface MenuHost {
   settings: ClientSettings;
   store: SaveStore | null;
   version: string;
+  /** Mods the content was loaded with at start, and the loader's report on them. */
+  modPacks: ModPack[];
+  modReport: LoadReport;
   show(screen: HTMLElement): void;
   title(): void;
   startNew(world: CreateWorldOptions, char: CreatePlayerInput): Promise<void>;
@@ -83,6 +91,7 @@ export async function titleScreen(host: MenuHost): Promise<HTMLElement> {
     button(t('title.new'), () => host.show(newWorldScreen(host)), last ? 'big' : 'primary big'),
     button(t('title.load'), () => void loadScreen(host).then((s) => host.show(s)), 'big'),
     button(t('title.settings'), () => host.show(settingsScreen(host, () => host.title())), 'big'),
+    button(host.modPacks.length ? `${t('title.mods')} (${host.modPacks.length})` : t('title.mods'), () => host.show(modsScreen(host)), 'big'),
     button(t('title.help'), () => host.show(helpScreen(() => host.title())), 'big'),
     button(t('title.credits'), () => host.show(aboutScreen(host)), 'big'),
   );
@@ -344,6 +353,87 @@ export async function loadScreen(host: MenuHost): Promise<HTMLElement> {
     h('h2', null, t('load.title')),
     list,
     h('div.row.end', null, importBtn, button(t('title.back'), () => host.title())),
+  );
+}
+
+// ───────────────────────── mods ─────────────────────────
+
+function examplePack(): ModPack {
+  return JSON.parse(JSON.stringify(exampleMod)) as ModPack;
+}
+
+export function modsScreen(host: MenuHost): HTMLElement {
+  let list: InstalledMod[] = loadInstalledMods();
+  const body = h('div.mod-list');
+  const note = h('div.mod-note');
+  const applyBtn = button(t('mods.apply'), () => location.reload(), 'primary');
+  const render = () => {
+    clear(body);
+    if (!list.length) body.appendChild(h('div.empty-note', null, t('mods.none')));
+    for (const m of list) {
+      const man = m.pack.manifest;
+      const rejected = host.modReport.rejected.find((r) => r.id === man.id);
+      const running = host.modPacks.some((p) => p.manifest.id === man.id);
+      const loaded = running && host.modReport.loaded.some((l) => l.id === man.id);
+      let status: HTMLElement;
+      if (m.enabled && running && rejected) status = h('span.chip.bad', { title: rejected.errors.slice(0, 5).join('\n') }, t('mods.rejected'));
+      else if (m.enabled && loaded) status = h('span.chip.good', null, t('mods.loaded'));
+      else if (m.enabled !== running) status = h('span.chip.warn', null, t('mods.pending'));
+      else status = h('span.chip', null, t('common.off'));
+      const toggle = button(m.enabled ? t('mods.disable') : t('mods.enable'), () => {
+        if (!m.enabled) {
+          const errs = tryMod(m.pack, enabledPacks(list));
+          if (errs.length) return host.toast(t('mods.invalid', { name: man.name, err: errs.slice(0, 2).join('; ') }), 'bad');
+        }
+        m.enabled = !m.enabled;
+        persist();
+      });
+      body.appendChild(h('div.mod-row', null,
+        h('div.mod-info', null,
+          h('div.mod-name', null, man.name, h('span.dim', null, ` ${man.id} · v${man.version}`)),
+          man.description ? h('div.mod-desc', null, man.description) : null,
+          h('div.dim', null, [t('mods.size', { n: modSize(m.pack) }), man.author ? t('mods.author', { name: man.author }) : ''].filter(Boolean).join(' · ')),
+        ),
+        status,
+        h('div.mod-actions', null,
+          toggle,
+          button(t('mods.remove'), () => confirmDialog(t('mods.removeConfirm', { name: man.name }), t('mods.remove'), () => { list = list.filter((x) => x !== m); persist(); }), 'danger'),
+        ),
+      ));
+    }
+    const pending = modsKey(enabledPacks(list)) !== modsKey(host.modPacks);
+    applyBtn.hidden = !pending;
+    note.textContent = pending ? t('mods.pendingNote') : '';
+  };
+  const persist = () => {
+    if (!saveInstalledMods(list)) host.toast(t('mods.storageFull'), 'bad');
+    render();
+  };
+  const install = (pack: ModPack) => {
+    const errs = tryMod(pack, enabledPacks(list));
+    if (errs.length) return host.toast(t('mods.invalid', { name: pack.manifest.name, err: errs.slice(0, 2).join('; ') }), 'bad');
+    const old = list.find((x) => x.pack.manifest.id === pack.manifest.id);
+    if (old) {
+      old.pack = pack;
+      old.enabled = true;
+    } else list.push({ pack, enabled: true });
+    host.toast(t(old ? 'mods.replaced' : 'mods.installed', { name: pack.manifest.name }), 'good');
+    persist();
+  };
+  const importBtn = button(t('mods.import'), () => void pickFile('.json,application/json').then((text) => {
+    if (text == null) return;
+    const r = parseModPack(text);
+    if ('error' in r) return host.toast(t('mods.badFile', { err: t(`mods.err.${r.error}`) }), 'bad');
+    install(r.pack);
+  }));
+  const exampleBtn = button(t('mods.example'), () => install(examplePack()));
+  render();
+  return screen('mods-screen',
+    h('h2', null, t('title.mods')),
+    h('p.dim', null, t('mods.intro')),
+    body,
+    note,
+    h('div.row.end', null, exampleBtn, importBtn, applyBtn, button(t('title.back'), () => host.title())),
   );
 }
 
