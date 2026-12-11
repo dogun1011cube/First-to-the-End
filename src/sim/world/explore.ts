@@ -1,10 +1,11 @@
 /**
  * Exploration memory for the world map: one bit per chunk (row-major, CHUNK_ROWS rows of
  * width/CHUNK columns), shared by everyone in the world and persisted in `state.world.explored`
- * as base64. Chunks around every online player are marked a few times per second; each newly
+ * as base64 — run-length packed with a leading '~' when that is shorter (it nearly always is: a big
+ * world is mostly unexplored). Chunks around every online player are marked a few times per second; each newly
  * revealed chunk counts toward the player's `explored` stat (the Explorer achievement).
  */
-import { base64ToBytes, bytesToBase64 } from '../../core/codec';
+import { base64ToBytes, bytesToBase64, packLayers, unpackLayers } from '../../core/codec';
 import type { SimContext } from '../context';
 import { CHUNK_ROWS, CHUNK_SHIFT } from './constants';
 
@@ -26,8 +27,8 @@ function cache(ctx: SimContext): ExploreCache {
   const src = ctx.state.world.explored;
   if (src) {
     try {
-      const b = base64ToBytes(src);
-      bits.set(b.subarray(0, bits.length));
+      if (src.charCodeAt(0) === 126) unpackLayers(src.slice(1), [bits]);
+      else bits.set(base64ToBytes(src).subarray(0, bits.length));
     } catch {
       // A damaged bitset only loses map memory; start fresh rather than failing the load.
     }
@@ -35,6 +36,13 @@ function cache(ctx: SimContext): ExploreCache {
   c = { bits, cols, source: src };
   ctx.transient.caches.set(KEY, c);
   return c;
+}
+
+/** The bitset as saved: plain base64, or '~' and its run-length packing when shorter. */
+export function encodeBits(bits: Uint8Array): string {
+  const plain = bytesToBase64(bits);
+  const packed = '~' + packLayers([bits]);
+  return packed.length < plain.length ? packed : plain;
 }
 
 export function isExplored(ctx: SimContext, cx: number, cy: number): boolean {
@@ -61,7 +69,7 @@ export function markExplored(ctx: SimContext, x: number, y: number, rx = EXPLORE
     }
   }
   if (added) {
-    c.source = bytesToBase64(c.bits);
+    c.source = encodeBits(c.bits);
     ctx.state.world.explored = c.source;
   }
   return added;

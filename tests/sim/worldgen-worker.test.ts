@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { content, makeSim } from '../helpers';
 import { Simulation } from '../../src/sim/sim';
-import { Chunk, type PregenChunk } from '../../src/sim/world/chunks';
+import { Chunk, isDelta, type PregenChunk } from '../../src/sim/world/chunks';
 import { CHUNK, CHUNK_AREA, CHUNK_ROWS } from '../../src/sim/world/constants';
 import { WorldGenerator } from '../../src/sim/world/generator';
 import { genHostHandler, type FromWorker, type ToWorker } from '../../src/sim/world/genhost';
@@ -163,23 +163,40 @@ describe('off-thread world generation', () => {
     expect(tiles.needsGeneration(far + 1, 20)).toBe(true);
     expect(tiles.needsGeneration(far + 4, 20)).toBe(false);
 
-    // A chunk with a saved delta always loads from the save, never from an offer.
+    // A chunk saved as changes against generation takes an offer (the delta applies to it); one
+    // saved whole always loads from the save.
     const x = Math.floor(sim.state.world.spawn.x), y = Math.floor(sim.state.world.spawn.y);
     tiles.setFg(x, y + 3, 0);
     const { makeBundle, loadGame, validateChunks } = await import('../../src/sim/persistence');
     const exported = tiles.exportChunks();
-    const bundle = JSON.parse(JSON.stringify(makeBundle(sim.state, { palette: exported.palette, chunks: exported.chunks }, 'test')));
-    const r = loadGame(bundle.envelope, sim.ctx.content);
-    const chunks = validateChunks(bundle.chunks);
-    if (!r.ok || !r.state || !chunks) throw new Error('reload failed');
-    const sim2 = new Simulation(r.state, sim.ctx.content, { chunks });
     const scx = Math.floor(x / CHUNK), scy = Math.floor((y + 3) / CHUNK);
-    expect(sim2.world.tiles.needsGeneration(scx, scy)).toBe(false);
+    expect(isDelta(exported.chunks[`${scx},${scy}`])).toBe(true);
+    const reload = (chunkData: Record<string, string>) => {
+      const bundle = JSON.parse(JSON.stringify(makeBundle(sim.state, { palette: exported.palette, chunks: chunkData }, 'test')));
+      const r = loadGame(bundle.envelope, sim.ctx.content);
+      const chunks = validateChunks(bundle.chunks);
+      if (!r.ok || !r.state || !chunks) throw new Error('reload failed');
+      return new Simulation(r.state, sim.ctx.content, { chunks });
+    };
+    const sim2 = reload(exported.chunks);
     if (!sim2.world.tiles.hasChunk(scx, scy)) {
+      expect(sim2.world.tiles.needsGeneration(scx, scy)).toBe(true);
       h.gen(1, scx, scy);
-      expect(sim2.world.tiles.offer(chunkOf(h.posted.at(-1)!.msg))).toBe(false);
+      expect(sim2.world.tiles.offer(chunkOf(h.posted.at(-1)!.msg))).toBe(true);
+      const used = sim2.world.tiles.pregenUsed;
+      expect(sim2.world.tiles.fg(x, y + 3)).toBe(0);
+      expect(sim2.world.tiles.pregenUsed).toBe(used + 1);
     }
     expect(sim2.world.tiles.fg(x, y + 3)).toBe(0);
+    // Saved whole (as older saves were): no offer.
+    const whole = { ...exported.chunks, [`${scx},${scy}`]: tiles.encodeFull(tiles.chunk(scx, scy)) };
+    const sim3 = reload(whole);
+    if (!sim3.world.tiles.hasChunk(scx, scy)) {
+      expect(sim3.world.tiles.needsGeneration(scx, scy)).toBe(false);
+      h.gen(1, scx, scy);
+      expect(sim3.world.tiles.offer(chunkOf(h.posted.at(-1)!.msg))).toBe(false);
+    }
+    expect(sim3.world.tiles.fg(x, y + 3)).toBe(0);
   });
 
   it('refuses a world its content cannot reproduce and ignores stale requests', () => {

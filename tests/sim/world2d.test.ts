@@ -4,6 +4,9 @@ import { createGameState } from '../../src/sim/world/create';
 import { Simulation } from '../../src/sim/sim';
 import { SEA_LEVEL, WORLD_HEIGHT, CHUNK } from '../../src/sim/world/constants';
 import { K_AIR } from '../../src/sim/content/tiles';
+import { isDelta } from '../../src/sim/world/chunks';
+import { isExplored } from '../../src/sim/world/explore';
+import { bytesToBase64 } from '../../src/core/codec';
 
 const inputCmd = (o: Record<string, unknown>) => ({ type: 'input', left: false, right: false, up: false, down: false, jump: false, run: false, use: false, aimX: 0, aimY: 0, ...o });
 
@@ -151,6 +154,85 @@ describe('mining and building', () => {
     const sim2 = new Simulation(r.state, sim.ctx.content, { chunks });
     expect(sim2.world.tiles.fg(x, gy)).toBe(dirt);
     expect(Object.keys(sim2.state.players)).toEqual(Object.keys(sim.state.players));
+  });
+
+  it('saves a changed chunk as its changes against generation, far smaller, and loads it back exactly', async () => {
+    const sim = makeSim({ seed: 'delta-save' });
+    makePlayer(sim);
+    sim.advance(0.5);
+    const tiles = sim.world.tiles;
+    const x0 = Math.floor(sim.state.world.spawn.x) - 40, y = Math.floor(sim.state.world.spawn.y) + 120;
+    // A tunnel through three chunks of natural rock, with a lit back wall here and there.
+    const torch = sim.world.reg.tid('dirt');
+    for (let x = x0; x < x0 + 3 * CHUNK; x++) for (let dy = 0; dy < 3; dy++) tiles.setFg(x, y - dy, 0);
+    for (let x = x0; x < x0 + 3 * CHUNK; x += 8) tiles.setFg(x, y + 1, torch);
+    const exported = tiles.exportChunks();
+    const keys = Object.keys(exported.chunks);
+    expect(keys.length).toBeGreaterThanOrEqual(3);
+    let delta = 0, full = 0;
+    for (const k of keys) {
+      const [cx, cy] = k.split(',').map(Number) as [number, number];
+      delta += exported.chunks[k]!.length;
+      full += tiles.encodeFull(tiles.chunk(cx, cy)).length;
+    }
+    expect(keys.filter((k) => isDelta(exported.chunks[k])).length).toBeGreaterThanOrEqual(3);
+    expect(delta).toBeLessThan(full * 0.5);
+    // Back exactly as it was.
+    const { makeBundle, loadGame, validateChunks } = await import('../../src/sim/persistence');
+    const bundle = JSON.parse(JSON.stringify(makeBundle(sim.state, { palette: exported.palette, chunks: exported.chunks }, 'test')));
+    const r = loadGame(bundle.envelope, sim.ctx.content);
+    const chunks = validateChunks(bundle.chunks);
+    if (!r.ok || !r.state || !chunks) throw new Error('reload failed');
+    const sim2 = new Simulation(r.state, sim.ctx.content, { chunks });
+    const t2 = sim2.world.tiles;
+    // Written again untouched, each saved chunk passes through as it was.
+    expect(t2.exportChunks().chunks).toEqual(exported.chunks);
+    for (const k of keys) {
+      const [cx, cy] = k.split(',').map(Number) as [number, number];
+      const a = tiles.chunk(cx, cy), b = t2.chunk(cx, cy);
+      expect(Array.from(b.fg)).toEqual(Array.from(a.fg));
+      expect(Array.from(b.bg)).toEqual(Array.from(a.bg));
+      expect(Array.from(b.liq)).toEqual(Array.from(a.liq));
+      expect(Array.from(b.meta)).toEqual(Array.from(a.meta));
+    }
+    // Changed again after loading, it saves as a delta once more (against the generation it was decoded from).
+    t2.setFg(x0 + 5, y - 1, torch);
+    const again = t2.exportChunks(true);
+    const k5 = `${Math.floor((x0 + 5) / CHUNK)},${Math.floor((y - 1) / CHUNK)}`;
+    expect(isDelta(again.chunks[k5])).toBe(true);
+    // A chunk saved whole (an older save) still loads, and saves as a delta next time.
+    const whole = Object.fromEntries(keys.map((k) => {
+      const [cx, cy] = k.split(',').map(Number) as [number, number];
+      return [k, tiles.encodeFull(tiles.chunk(cx, cy))];
+    }));
+    const sim3 = new Simulation(JSON.parse(JSON.stringify(r.state)), sim.ctx.content, { chunks: { palette: exported.palette, chunks: whole } });
+    expect(sim3.world.tiles.fg(x0 + 1, y)).toBe(0);
+    expect(sim3.world.tiles.fg(x0, y + 1)).toBe(torch);
+    sim3.world.tiles.setFg(x0 + 2, y, torch);
+    expect(isDelta(sim3.world.tiles.exportChunks(true).chunks[`${Math.floor((x0 + 2) / CHUNK)},${Math.floor(y / CHUNK)}`])).toBe(true);
+  });
+
+  it('keeps the explored map run-length packed, and reads the plain form older saves have', () => {
+    const sim = makeSim({ seed: 'explore-pack', size: 'large' });
+    const p = makePlayer(sim);
+    sim.advance(1);
+    const ex = sim.state.world.explored;
+    expect(ex.startsWith('~')).toBe(true);
+    const cols = sim.world.width / CHUNK;
+    const cx = Math.floor(p.location.x / CHUNK), cy = Math.floor((p.location.y - 1) / CHUNK);
+    expect(isExplored(sim.ctx, cx, cy)).toBe(true);
+    expect(isExplored(sim.ctx, cx + Math.floor(cols / 2), cy)).toBe(false);
+    // Far shorter than the plain bitset (2 KB of base64 for a large world).
+    const plain = Math.ceil((cols * (WORLD_HEIGHT / CHUNK)) / 8) * 4 / 3;
+    expect(ex.length).toBeLessThan(plain / 10);
+    // The plain form still reads.
+    const sim2 = new Simulation(JSON.parse(JSON.stringify(sim.state)), sim.ctx.content);
+    const bits = new Uint8Array(Math.ceil((cols * (WORLD_HEIGHT / CHUNK)) / 8));
+    const i = cy * cols + cx;
+    bits[i >> 3] = 1 << (i & 7);
+    sim2.state.world.explored = bytesToBase64(bits);
+    expect(isExplored(sim2.ctx, cx, cy)).toBe(true);
+    expect(isExplored(sim2.ctx, cx + 1, cy)).toBe(false);
   });
 
   it('collapses unsupported placed blocks when their support is removed', () => {

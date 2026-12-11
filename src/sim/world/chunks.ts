@@ -2,7 +2,13 @@
  * SYSTEM: chunked tile world (terrain, back walls, liquids, per-tile meta).
  *
  * Chunks are generated lazily from the seed; only chunks that differ from generation ("modified")
- * are persisted, as RLE-packed deltas with an id palette. The world wraps horizontally.
+ * are persisted, with an id palette. A saved chunk is either its full layers RLE-packed, or (marked
+ * with a leading DELTA_MARK) only the tiles that differ from what generation makes there, every
+ * unchanged tile a run of SAME: a cave with a torch and a short tunnel in it saves a few dozen
+ * bytes instead of the whole cave. Whichever is shorter is written. A delta is decoded by
+ * generating the chunk (or taking the worldgen worker's copy) and applying the changes; the
+ * generated layers are kept (packed) on the chunk so later saves need not generate again.
+ * The world wraps horizontally.
  * Every mutation bumps the chunk revision (renderers redraw on change) and notifies change hooks
  * (liquids, falling blocks, structural support, lighting) with the exact tile touched.
  */
@@ -24,7 +30,22 @@ export class Chunk {
   savedRev = -1;
   /** Real-time stamp of last access (for unloading). */
   touched = 0;
+  /** The chunk as generated, packed: taken before its first change, so saves can store a delta. */
+  base?: string;
   constructor(readonly cx: number, readonly cy: number) {}
+}
+
+/** Marks a saved chunk stored as changes against generation. */
+export const DELTA_MARK = '~';
+/** In a delta, a tile left as generated. */
+const SAME = 0xffff;
+
+function layersOf(c: Chunk): [Uint16Array, Uint16Array, Uint8Array, Uint8Array, Uint8Array] {
+  return [c.fg, c.bg, c.liq, c.liqType, c.meta];
+}
+
+export function isDelta(data: string | undefined): boolean {
+  return !!data && data.charCodeAt(0) === 126; // '~'
 }
 
 export interface WorldgenObject {
@@ -118,7 +139,7 @@ export class TileWorld {
   needsGeneration(cx: number, cy: number): boolean {
     if (cy < 0 || cy >= CHUNK_ROWS) return false;
     const k = this.key(((cx % this.chunksX) + this.chunksX) % this.chunksX, cy);
-    return !this.chunks.has(k) && !this.saved.has(k) && !this.pregen.has(k);
+    return !this.chunks.has(k) && !this.pregen.has(k) && (!this.saved.has(k) || isDelta(this.saved.get(k)));
   }
 
   /** Pregenerated chunks waiting to be used. */
@@ -128,14 +149,15 @@ export class TileWorld {
 
   /**
    * Hand over a chunk generated off-thread. Used on first access instead of running the generator.
-   * Refused (false) when the chunk is already loaded or has a saved delta, or the data is malformed.
+   * Refused (false) when the chunk is already loaded or saved whole, or the data is malformed (a
+   * chunk saved as a delta is taken: its generated layers are what the delta applies to).
    */
   offer(p: PregenChunk): boolean {
     const { cx, cy } = p;
     if (!Number.isInteger(cx) || !Number.isInteger(cy) || cy < 0 || cy >= CHUNK_ROWS || cx < 0 || cx >= this.chunksX) return false;
     if (p.fg.length !== CHUNK_AREA || p.bg.length !== CHUNK_AREA || p.liq.length !== CHUNK_AREA || p.liqType.length !== CHUNK_AREA || p.meta.length !== CHUNK_AREA) return false;
     const k = this.key(cx, cy);
-    if (this.chunks.has(k) || this.saved.has(k)) return false;
+    if (this.chunks.has(k) || this.saved.has(k) && !isDelta(this.saved.get(k))) return false;
     this.pregen.delete(k);
     this.pregen.set(k, p);
     while (this.pregen.size > this.maxPregen) {
@@ -159,12 +181,15 @@ export class TileWorld {
     const saved = this.saved.get(k);
     if (saved !== undefined) {
       try {
-        unpackLayers(saved, [c.fg, c.bg, c.liq, c.liqType, c.meta]);
-        const rm = this.savedRemap;
-        if (rm) {
-          for (let i = 0; i < CHUNK_AREA; i++) {
-            c.fg[i] = rm.tiles[c.fg[i]!] ?? 0;
-            c.bg[i] = rm.walls[c.bg[i]!] ?? 0;
+        if (isDelta(saved)) this.applyDelta(c, saved.slice(1));
+        else {
+          unpackLayers(saved, layersOf(c));
+          const rm = this.savedRemap;
+          if (rm) {
+            for (let i = 0; i < CHUNK_AREA; i++) {
+              c.fg[i] = rm.tiles[c.fg[i]!] ?? 0;
+              c.bg[i] = rm.walls[c.bg[i]!] ?? 0;
+            }
           }
         }
         c.modified = true;
@@ -194,6 +219,50 @@ export class TileWorld {
     this.generatedCount++;
     if (this.onGenerated) this.onGenerated(c, objects);
     return c;
+  }
+
+  /** Fill a chunk with what generation makes there (the worker's copy if one was offered); objects are not placed. */
+  private generateInto(c: Chunk): void {
+    const k = this.key(c.cx, c.cy);
+    const pre = this.pregen.get(k);
+    if (pre) {
+      this.pregen.delete(k);
+      c.fg.set(pre.fg);
+      c.bg.set(pre.bg);
+      c.liq.set(pre.liq);
+      c.liqType.set(pre.liqType);
+      c.meta.set(pre.meta);
+      this.pregenUsed++;
+    } else this.source.generate(c);
+    this.generatedCount++;
+  }
+
+  /** Decode a delta onto the generated chunk (changed tiles remapped from the save's palette). */
+  private applyDelta(c: Chunk, data: string): void {
+    this.generateInto(c);
+    c.base = packLayers(layersOf(c));
+    const d = [0, 1, 2, 3, 4].map(() => new Uint16Array(CHUNK_AREA));
+    unpackLayers(data, d);
+    const rm = this.savedRemap;
+    const layers = layersOf(c);
+    for (let l = 0; l < 5; l++) {
+      const src = d[l]!, dst = layers[l]!;
+      for (let i = 0; i < CHUNK_AREA; i++) {
+        const v = src[i]!;
+        if (v === SAME) continue;
+        dst[i] = l === 0 && rm ? rm.tiles[v] ?? 0 : l === 1 && rm ? rm.walls[v] ?? 0 : v;
+      }
+    }
+  }
+
+  /** The generated layers of a chunk, packed (generated afresh for a chunk loaded whole from an older save). */
+  private baseOf(c: Chunk): string {
+    if (c.base === undefined) {
+      const s = new Chunk(c.cx, c.cy);
+      this.source.generate(s);
+      c.base = packLayers(layersOf(s));
+    }
+    return c.base;
   }
 
   loadedChunks(): IterableIterator<Chunk> {
@@ -259,6 +328,11 @@ export class TileWorld {
 
   // ───────────── mutation ─────────────
 
+  /** Before the first change to a generated chunk, keep what it was (for delta saves). */
+  private prepare(c: Chunk): void {
+    if (!c.modified && c.base === undefined) c.base = packLayers(layersOf(c));
+  }
+
   private touch(c: Chunk): void {
     c.modified = true;
     c.rev++;
@@ -274,6 +348,7 @@ export class TileWorld {
     const c = this.chunk(xi >> CHUNK_SHIFT, y >> CHUNK_SHIFT);
     const i = ((y & CHUNK_MASK) << CHUNK_SHIFT) | (xi & CHUNK_MASK);
     if (c.fg[i] === id && c.meta[i] === meta) return;
+    this.prepare(c);
     c.fg[i] = id;
     c.meta[i] = meta;
     if (this.reg.liquidOk[id] === 0 && c.liq[i]) {
@@ -290,6 +365,7 @@ export class TileWorld {
     const c = this.chunk(xi >> CHUNK_SHIFT, y >> CHUNK_SHIFT);
     const i = ((y & CHUNK_MASK) << CHUNK_SHIFT) | (xi & CHUNK_MASK);
     if (c.meta[i] === meta) return;
+    this.prepare(c);
     c.meta[i] = meta;
     this.touch(c);
   }
@@ -300,6 +376,7 @@ export class TileWorld {
     const c = this.chunk(xi >> CHUNK_SHIFT, y >> CHUNK_SHIFT);
     const i = ((y & CHUNK_MASK) << CHUNK_SHIFT) | (xi & CHUNK_MASK);
     if (c.bg[i] === id) return;
+    this.prepare(c);
     c.bg[i] = id;
     this.touch(c);
     this.emit(xi, y, 'bg');
@@ -314,6 +391,7 @@ export class TileWorld {
     const a = amount <= 0 ? 0 : amount > 255 ? 255 : amount | 0;
     const t = a === 0 ? LIQ_NONE : type;
     if (c.liq[i] === a && c.liqType[i] === t) return;
+    this.prepare(c);
     c.liq[i] = a;
     c.liqType[i] = t;
     this.touch(c);
@@ -330,8 +408,28 @@ export class TileWorld {
 
   // ───────────── persistence ─────────────
 
+  /** A chunk's full layers, packed (the older save format, still read). */
+  encodeFull(c: Chunk): string {
+    return packLayers(layersOf(c));
+  }
+
+  /** A modified chunk for saving: the shorter of its full layers and its changes against generation. */
   encodeChunk(c: Chunk): string {
-    return packLayers([c.fg, c.bg, c.liq, c.liqType, c.meta]);
+    const layers = layersOf(c);
+    const full = packLayers(layers);
+    const base = [0, 1, 2, 3, 4].map((l) => (l < 2 ? new Uint16Array(CHUNK_AREA) : new Uint8Array(CHUNK_AREA)));
+    try {
+      unpackLayers(this.baseOf(c), base);
+    } catch {
+      return full;
+    }
+    const diff = [0, 1, 2, 3, 4].map(() => new Uint16Array(CHUNK_AREA));
+    for (let l = 0; l < 5; l++) {
+      const cur = layers[l]!, b = base[l]!, d = diff[l]!;
+      for (let i = 0; i < CHUNK_AREA; i++) d[i] = cur[i] === b[i] ? SAME : cur[i]!;
+    }
+    const delta = DELTA_MARK + packLayers(diff);
+    return delta.length < full.length ? delta : full;
   }
 
   /**
@@ -345,11 +443,17 @@ export class TileWorld {
     const dirty: string[] = [];
     const revs: Record<string, number> = {};
     if (!onlyDirty) {
-      // Saved-but-unloaded deltas are still in the old save palette: load (and remap) them first.
-      for (const k of this.saved.keys()) {
+      // Saved-but-unloaded chunks: written as they are while the palette is unchanged; otherwise
+      // they are in the old save palette, so load (and remap) them first.
+      const keep = !this.paletteChanged;
+      for (const [k, data] of this.saved) {
         if (this.chunks.has(k)) continue;
         const cx = k % this.chunksX, cy = Math.floor(k / this.chunksX);
-        this.chunk(cx, cy);
+        if (keep) {
+          const key = `${cx},${cy}`;
+          chunks[key] = data;
+          dirty.push(key);
+        } else this.chunk(cx, cy);
       }
     }
     for (const c of this.chunks.values()) {
