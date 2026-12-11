@@ -175,7 +175,7 @@ export class FactoryPanel extends Panel {
     const ctx = this.session.sim.ctx;
     const nets = powerNetworks(ctx);
     const fluids = fluidNetworks(ctx).filter((n) => n.capacity > 0);
-    const sig = nets.map((n) => `${n.members.length}:${Math.round(n.capacity)}:${Math.round(n.demand)}:${Math.round(n.satisfaction * 100)}:${n.shed ?? 0}:${Math.round(n.stored / 100)}`).join('|')
+    const sig = nets.map((n) => `${n.members.length}:${Math.round(n.capacity)}:${Math.round(n.demand)}:${Math.round(n.satisfaction * 100)}:${n.shed ?? 0}:${Math.round(n.stored / 100)}:${Math.round((n.overload ?? 1) * 20)}:${n.cut ?? 0}`).join('|')
       + '#' + fluids.map((n) => `${n.members.length}:${n.amount}:${n.type}`).join('|');
     if (sig === this.netSig) return;
     this.netSig = sig;
@@ -199,7 +199,9 @@ export class FactoryPanel extends Panel {
         h('span.dim', null, t('factory.gridMembers', { g: gen, m: use, b: bat })),
         h('span.net-val', null, `${watts(n.demand)} / ${watts(n.capacity)}`),
         h('span', { class: short ? 'warn' : n.demand > 0 ? 'good' : 'dim' }, (short ? t('factory.gridShort', { p: Math.round(n.satisfaction * 100) }) : n.demand > 0 ? t('factory.gridOk') : t('factory.gridIdle'))
-          + (n.shed ? ` · ${t('factory.shed', { n: n.shed })}` : ''))));
+          + (n.shed ? ` · ${t('factory.shed', { n: n.shed })}` : '')
+          + ((n.overload ?? 1) > 1 ? t('machine.overload', { p: Math.round(((n.overload ?? 1) - 1) * 100) }) : '')
+          + (n.cut ? t(n.cut === 2 ? 'machine.cutNormal' : 'machine.cutLow') : ''))));
     });
     fluids.forEach((n) => {
       const liquid = liquidName(n.type);

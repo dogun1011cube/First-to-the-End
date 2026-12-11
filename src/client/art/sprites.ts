@@ -180,6 +180,19 @@ const OBJ: Record<string, ObjPainter> = {
     b.vline(7, deck + 2, H - 1, p[0]!); b.vline(W - 2, deck + 2, H - 1, p[0]!);
     for (let y = deck + 4; y < H - 1; y += 3) b.hline(8, W - 3, y, p[1]!);
   },
+  fusebox(b, p, f, W, H) {
+    // A grey cabinet on a short post: a glass window over the fuse and a lamp (green: intact and
+    // powered; red: blown or dead). Frame 0 shows the fuse burnt through.
+    const top = 1, bot = H - 5;
+    b.rect(0, top, W, bot - top, p[1]!);
+    b.hline(0, W - 1, top, mix(p[1]!, hex('#ffffff'), 0.25)); b.hline(0, W - 1, bot - 1, p[0]!);
+    b.vline(0, top, bot - 1, p[0]!); b.vline(W - 1, top, bot - 1, p[0]!);
+    b.rect(2, top + 2, W - 4, 5, shade(p[1]!, 0.45));
+    if (f === 1) b.hline(2, W - 3, top + 4, hex('#d8c070'));
+    else { b.set(2, top + 4, hex('#d8c070')); b.set(W - 3, top + 4, hex('#d8c070')); b.set(3, top + 3, hex('#2a2a2a')); }
+    b.rect(3, top + 8, 2, 2, f === 1 ? p[3]! : p[2]!);
+    b.rect(3, bot, 2, H - bot, p[0]!);
+  },
   bed(b, p, _f, W, H) {
     b.rect(0, H - 9, 3, 9, p[1]!); b.hline(0, 2, H - 9, p[2]!);
     b.rect(W - 2, H - 6, 2, 6, p[1]!);
@@ -550,7 +563,7 @@ const OBJ_FRAMES: Record<string, { n: number; fps: number }> = {
   // Machines animate only while running (see the object renderer); frame 0 is "off".
   generator: { n: 4, fps: 0.15 }, elamp: { n: 2, fps: 0 }, belt: { n: 4, fps: 0.1 }, inserter: { n: 5, fps: 0.16 }, battery: { n: 5, fps: 0 }, efurnace: { n: 4, fps: 0.2 }, autocrafter: { n: 4, fps: 0.25 },
   // Pipes: one frame per set of joined sides. Outlets: closed/open. Pumps and sprinklers run like machines.
-  ramp: { n: 4, fps: 0.1 }, sorter: { n: 4, fps: 0.1 }, merger: { n: 4, fps: 0.1 }, steamengine: { n: 4, fps: 0.18 }, lavagen: { n: 4, fps: 0.3 }, pumpjack: { n: 4, fps: 0.22 }, droneport: { n: 2, fps: 0.5 }, refinery: { n: 4, fps: 0.2 },
+  ramp: { n: 4, fps: 0.1 }, sorter: { n: 4, fps: 0.1 }, merger: { n: 4, fps: 0.1 }, steamengine: { n: 4, fps: 0.18 }, lavagen: { n: 4, fps: 0.3 }, pumpjack: { n: 4, fps: 0.22 }, droneport: { n: 2, fps: 0.5 }, refinery: { n: 4, fps: 0.2 }, fusebox: { n: 2, fps: 0 },
   pipe: { n: 16, fps: 0 }, pump: { n: 3, fps: 0.15 }, outlet: { n: 2, fps: 0 }, sprinkler: { n: 3, fps: 0.2 },
 };
 

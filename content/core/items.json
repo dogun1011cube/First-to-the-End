@@ -3746,6 +3746,49 @@
   }
  },
  {
+  "id": "fuse",
+  "name": {
+   "en": "Fuse",
+   "ko": "퓨즈"
+  },
+  "desc": {
+   "en": "A spare for a fuse box. Keep a few in the box and it replaces a blown fuse by itself.",
+   "ko": "퓨즈함에 넣는 예비 퓨즈. 퓨즈함에 몇 개 넣어 두면 끊어진 퓨즈를 스스로 갈아 끼웁니다."
+  },
+  "category": "component",
+  "material": "copper",
+  "stackSize": 50,
+  "weight": 0.1,
+  "volume": 0.1,
+  "value": 4,
+  "color": "#c8a040",
+  "icon": "⧉"
+ },
+ {
+  "id": "fuse_box",
+  "name": {
+   "en": "Fuse Box",
+   "ko": "퓨즈함"
+  },
+  "desc": {
+   "en": "Joins a power network within 4 tiles. When the network is overloaded its fuse blows and cuts low-priority machines, so the generators do not overheat.",
+   "ko": "4칸 안의 전력망에 붙습니다. 전력망에 과부하가 걸리면 퓨즈가 끊어져 우선순위 낮은 기계를 끊고, 발전기가 과열되지 않게 막습니다."
+  },
+  "category": "placeable",
+  "material": "iron",
+  "stackSize": 20,
+  "weight": 3,
+  "volume": 2,
+  "value": 14,
+  "color": "#5a6470",
+  "place": {
+   "object": "fuse_box"
+  },
+  "art": {
+   "shape": "object"
+  }
+ },
+ {
   "id": "burner_generator",
   "name": {
    "en": "Burner Generator",

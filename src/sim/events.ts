@@ -29,6 +29,8 @@ export interface GameEvents {
   'tree.felled': { x: number; y: number; logs: number; by: string };
   'block.placed': { playerId: string; item: string; x: number; y: number };
   /** A settler built a construction plan. */
+  'fuse.blown': { objectId: string; x: number; y: number };
+  'generator.tripped': { objectId: string; x: number; y: number };
   'plan.built': { planId: string; npcId: string; item: string; layer: string; x: number; y: number; removed?: boolean };
   'structure.collapsed': { x: number; y: number };
   'object.placed': { objectId: string; def: string; owner: string; x: number; y: number };

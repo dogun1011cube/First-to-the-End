@@ -15,6 +15,9 @@
  * shedding); within a priority every consumer gets the same share. Each consumer's share is kept in
  * `state.supply` for the systems that run it (sinkShare).
  *
+ * Overload (wanting more than generators and batteries give) heats generators until they trip;
+ * fuse boxes blow first and cut low-priority consumers instead (./overload).
+ *
  * Batteries ('battery') store joules: production beyond demand charges them (fuel generators spin
  * up to fill them too), and they discharge only when production falls short — solar by day keeps
  * the lamps on at night.
@@ -32,6 +35,7 @@ import { canUseObject } from '../world/objects';
 import { wrapDx } from '../world/constants';
 import { sunlight } from '../world/weather';
 import { inserterFn, inserterReady } from './logistics';
+import { cutFrom, fuseFn, isTripped, settleOverload } from './overload';
 
 export type PowerFn = Extract<ObjectFunction, { type: 'power' }>;
 export type CrafterFn = Extract<ObjectFunction, { type: 'crafter' }>;
@@ -53,6 +57,10 @@ export interface PowerNetwork {
   tiers?: number[];
   /** Consumers with work that got no power at all this second. */
   shed?: number;
+  /** What consumers wanted over what they got while past the generators' rating (1: within it). */
+  overload?: number;
+  /** Lowest priority cut off by a blown fuse (undefined: none). */
+  cut?: number;
   /** Joules held by the network's batteries, and their total size. */
   stored: number;
   storeMax: number;
@@ -405,12 +413,16 @@ export function updatePower(ctx: SimContext, dt: number): void {
     const solar: Array<{ o: ObjectState; f: PowerFn; cap: number }> = [];
     const fuel: Array<{ o: ObjectState; f: PowerFn; cap: number }> = [];
     const bats: Array<{ o: ObjectState; max: number; charge: number; room: number; avail: number }> = [];
+    // A blown fuse cuts consumers of its priority and lower: they ask for nothing.
+    const cut = cutFrom(ctx, n.members);
     for (const id of n.members) {
       const o = objs[id];
       if (!o) continue;
       const f = powerFn(ctx, o.def)!;
       if (f.role === 'sink') {
         sinks.push(o);
+        if (sinkPriority(o) >= cut) { o.state.cutOff = true; continue; }
+        delete o.state.cutOff;
         if (sinkWants(ctx, o)) { demand += f.watts ?? 0; tierDemand[sinkPriority(o)]! += f.watts ?? 0; active.add(o); }
       } else if (f.role === 'source') (f.source === 'solar' ? solar : fuel).push({ o, f, cap: 0 });
       else if (f.role === 'battery') {
@@ -424,10 +436,12 @@ export function updatePower(ctx: SimContext, dt: number): void {
     const need = demand + room;
     let solarCap = 0;
     for (const g of solar) { g.cap = generatorCapacity(ctx, g.o, g.f, dt); solarCap += g.cap; }
+    // An overheated generator gives nothing until it has cooled (./overload).
+    const live = fuel.filter((g) => !isTripped(g.o));
     const solarUse = Math.min(solarCap, need);
     // Fuel generators only spin up (and burn fuel) for what the sun does not cover.
     let fuelCap = 0, standby = 0;
-    for (const g of fuel) {
+    for (const g of live) {
       const spin = need - solarUse > 0;
       g.cap = spin ? generatorCapacity(ctx, g.o, g.f, dt) : 0;
       fuelCap += g.cap;
@@ -454,9 +468,11 @@ export function updatePower(ctx: SimContext, dt: number): void {
       left -= d * share;
     }
     n.flow = Math.round(toBattery - discharge);
+    const running = new Set<string>();
     for (const [list, cap, use] of [[solar, solarCap, solarUse], [fuel, fuelCap, fuelUse]] as const) {
       for (const g of list) {
         const out = cap > 0 ? g.cap * (use / cap) : 0;
+        if (out > 0) running.add(g.o.id);
         if (burnsFuel(g.f)) drain(g.o, out * dt);
         const feed = g.f.source ? FEEDS.get(g.f.source) : undefined;
         if (feed && out > 0) feed.use(ctx, g.o, g.f, out * dt);
@@ -475,8 +491,24 @@ export function updatePower(ctx: SimContext, dt: number): void {
     n.stored = stored;
     n.storeMax = storeMax;
     const anyPower = n.capacity + standby + avail > 0;
+    // Wanting more than the generators and batteries give pushes them past their rating.
+    const supplied = toDemand + discharge;
+    n.overload = demand > supplied + 0.5 && supplied > 0 ? demand / supplied : 1;
+    settleOverload(ctx, n.members, n.overload, running, dt);
+    n.cut = cut < 4 ? cut : undefined;
+    for (const id of n.members) {
+      const o = objs[id];
+      if (o && fuseFn(ctx, o.def)) o.state.running = !o.state.blown && anyPower;
+    }
     n.shed = 0;
     for (const o of sinks) {
+      if (o.state.cutOff) {
+        delete o.state.supply;
+        o.state.powered = false;
+        if (crafterFn(ctx, o.def) || inserterFn(ctx, o.def)) o.state.status = 'no_power';
+        if (ctx.content.fn(o.def, 'light')) o.state.lit = false;
+        continue;
+      }
       // Working machines need actual power; idle ones show whether power would be there.
       const share = n.tiers[sinkPriority(o)]!;
       if (active.has(o)) {

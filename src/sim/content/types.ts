@@ -280,6 +280,8 @@ export type ObjectFunction =
   | { type: 'sorter' }
   /** On a belt: a belt line ending just above it drops items in only where the line has a gap. */
   | { type: 'merger' }
+  /** Blows when its power network is overloaded, cutting consumers of priority `cut` (3 low, 2 normal) and lower until replaced. */
+  | { type: 'fuse'; cut?: number }
   | { type: 'droneport'; drones: number; range: number; /** tiles a second */ speed?: number; /** items a drone carries */ carry: number }
   /** Moves items from the storage behind it to the belt or storage in front, `rate` items/s (needs power). */
   | { type: 'inserter'; rate: number }

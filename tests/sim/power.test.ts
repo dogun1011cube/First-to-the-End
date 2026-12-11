@@ -12,6 +12,7 @@ import { DAY } from '../../src/sim/state';
 import { Transaction, countItem, getInventory } from '../../src/sim/actor/inventory';
 import { placeObject, removeObject } from '../../src/sim/world/objects';
 import { networkOf, powerLinks } from '../../src/sim/industry/power';
+import { FUSE_RESET } from '../../src/sim/industry/overload';
 import { POWER_HISTORY, factoryStats, recentProduction } from '../../src/sim/industry/stats';
 import { primaryFaction } from '../../src/sim/research/research';
 import { META_PLACED } from '../../src/sim/world/constants';
@@ -267,5 +268,86 @@ describe('power and machines', () => {
     expect(factoryStats(sim.ctx).samples.length).toBe(POWER_HISTORY);
     // It is a transient cache: not part of the save.
     expect(JSON.stringify(sim.state)).not.toContain('factoryStats');
+  });
+  it('overload heats generators until they trip; a fuse box cuts low priorities first', () => {
+    const rig = () => {
+      const r = setup();
+      grant(r.sim, r.p, 'iron_working');
+      r.p.location.x = r.x + 6;
+      const gen = r.put('burner_generator', 0);
+      const a = r.put('electric_furnace', 2);
+      const c1 = r.put('chest', 4);
+      const b = r.put('electric_furnace', 6);
+      const c2 = r.put('chest', 8);
+      const c = r.put('electric_furnace', 10);
+      r.put('power_pole', 12);
+      r.fill(gen, { coal: 60 });
+      r.fill(c1, { iron_ore: 60, coal: 30 });
+      r.fill(c2, { iron_ore: 60, coal: 30 });
+      for (const f of [a, b, c]) expect(r.sim.command(r.p.id, { type: 'setRecipe', objectId: f.id, recipe: 'iron_ingot' }).ok).toBe(true);
+      const notes: string[] = [];
+      r.sim.ctx.events.on('notice', (e) => { notes.push(e.key); }, { name: 'test.notes' });
+      return { ...r, gen, a, b, c, notes };
+    };
+    // 270 W wanted from a 120 W generator: it heats, warns, then trips and gives nothing.
+    const { sim, gen, a, notes } = rig();
+    sim.advance(20);
+    expect(networkOf(sim.ctx, a.id)!.overload).toBeCloseTo(270 / 120, 2);
+    expect(Number(gen.state.heat)).toBeGreaterThan(20);
+    for (let i = 0; i < 80 && !gen.state.tripped; i++) sim.advance(1);
+    expect(notes).toContain('msg.generatorHot');
+    expect(notes).toContain('msg.generatorTripped');
+    expect(gen.state.tripped).toBe(true);
+    sim.advance(3);
+    expect(gen.state.status).toBe('overheated');
+    expect(networkOf(sim.ctx, a.id)!.capacity).toBe(0);
+    expect(a.state.status).toBe('no_power');
+    // It cools for about a minute (100 → 40 at 1 a second), then runs again.
+    sim.advance(50);
+    expect(gen.state.tripped).toBe(true);
+    sim.advance(15);
+    expect(gen.state.tripped).toBeUndefined();
+    expect(gen.state.running).toBe(true);
+
+    // With a fuse box set to cut normal and low, the fuse blows at once and only the high furnace runs.
+    const r = rig();
+    const box = r.put('fuse_box', 14);
+    expect(networkOf(r.sim.ctx, box.id)).toBe(networkOf(r.sim.ctx, r.a.id));
+    r.p.location.x = r.x + 3;
+    expect(r.sim.command(r.p.id, { type: 'setPriority', objectId: r.a.id, prio: 1 }).ok).toBe(true);
+    r.p.location.x = r.x + 12;
+    expect(r.sim.command(r.p.id, { type: 'setPriority', objectId: r.c.id, prio: 3 }).ok).toBe(true);
+    expect(r.sim.command(r.p.id, { type: 'setFuseCut', objectId: box.id, cut: 2 }).ok).toBe(true);
+    expect(r.sim.command(r.p.id, { type: 'replaceFuse', objectId: box.id }).error).toBe('fuse_intact');
+    r.sim.advance(3);
+    expect(box.state.blown).toBe(true);
+    expect(r.notes).toContain('msg.fuseBlown');
+    expect(r.b.state.cutOff).toBe(true);
+    expect(r.c.state.cutOff).toBe(true);
+    expect(r.a.state.cutOff).toBeUndefined();
+    const n = networkOf(r.sim.ctx, r.a.id)!;
+    expect(n.demand).toBe(90);
+    expect(n.cut).toBe(2);
+    expect(n.overload).toBe(1);
+    r.sim.advance(60);
+    expect(r.gen.state.heat).toBeUndefined(); // never pushed past its rating
+    expect(Number(r.a.state.supply)).toBe(1);
+    // No fuse anywhere: it stays blown. A spare in the box goes in by itself — and blows again.
+    expect(r.sim.command(r.p.id, { type: 'replaceFuse', objectId: box.id }).error).toBe('no_fuse');
+    r.fill(box, { fuse: 2 });
+    r.sim.advance(1);
+    expect(box.state.blown).toBeUndefined(); // the spare went in
+    r.sim.advance(1);
+    expect(box.state.blown).toBe(true); // and blew again: the load is still too much
+    expect(r.has(box, 'fuse')).toBe(1);
+    // Low-only: the fuse cuts the low furnace, but high and normal (180 W) still overload the generator.
+    expect(r.sim.command(r.p.id, { type: 'setFuseCut', objectId: box.id, cut: 3 }).ok).toBe(true);
+    r.sim.advance(FUSE_RESET + 4);
+    expect(r.has(box, 'fuse')).toBe(0);
+    expect(r.c.state.cutOff).toBe(true);
+    expect(r.b.state.cutOff).toBeUndefined();
+    expect(networkOf(r.sim.ctx, r.a.id)!.overload).toBeCloseTo(180 / 120, 2);
+    r.sim.advance(10);
+    expect(Number(r.gen.state.heat)).toBeGreaterThan(0);
   });
 });

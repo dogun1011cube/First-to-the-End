@@ -23,6 +23,8 @@ import { fluidFn, fluidNetworkOf, liquidName, machineLiquid, wellRichness } from
 import { dronesOf, portFn, portsInRange, requestStatus } from '../../../sim/industry/drones';
 import { plansInReach } from '../../../sim/industry/dronebuild';
 import { LIQ_FULL } from '../../../sim/world/constants';
+import { FUSE_ITEM, FUSE_RESET, fuseCut, fuseFn } from '../../../sim/industry/overload';
+import { countItem } from '../../../sim/actor/inventory';
 
 export function isMachine(session: Session, o: ObjectState | undefined): boolean {
   return !!o && (!!powerFn(session.sim.ctx, o.def) || !!fluidFn(session.sim.ctx, o.def) || !!sorterFn(session.sim.ctx, o.def));
@@ -31,7 +33,7 @@ export function isMachine(session: Session, o: ObjectState | undefined): boolean
 export function machineSignature(session: Session, o: ObjectState): string {
   const st = o.state;
   const fl = fluidFn(session.sim.ctx, o.def) ? fluidNetworkOf(session.sim.ctx, o.id) : undefined;
-  return `${st.recipe ?? ''}|${st.status ?? ''}|${st.prio ?? ''}|${st.powered ?? ''}|${st.running ?? ''}|${st.dir ?? ''}|${st.filter ?? ''}|${networkOf(session.sim.ctx, o.id)?.members.length ?? 0}|${st.closed ?? ''}|${fl?.members.length ?? ''}`;
+  return `${st.recipe ?? ''}|${st.status ?? ''}|${st.prio ?? ''}|${st.powered ?? ''}|${st.blown ?? ''}|${st.cut ?? ''}|${st.tripped ?? ''}|${st.running ?? ''}|${st.dir ?? ''}|${st.filter ?? ''}|${networkOf(session.sim.ctx, o.id)?.members.length ?? 0}|${st.closed ?? ''}|${fl?.members.length ?? ''}`;
 }
 
 export interface MachineActions {
@@ -42,6 +44,8 @@ export interface MachineActions {
   toggle(): void;
   /** Set a consumer's power priority (1 high, 2 normal, 3 low). */
   setPriority(prio: number): void;
+  /** Fuse box: put in a new fuse, or choose which priorities it cuts (3 low, 2 normal and low). */
+  fuse(action: { replace: true } | { cut: number }): void;
 }
 
 const kj = (j: number) => fmt(Math.round(j / 100) / 10);
@@ -94,8 +98,10 @@ export function machineSection(session: Session, o: ObjectState, act: MachineAct
         ? t('machine.grid', { supply: fmt(n.capacity), demand: fmt(n.demand), p: Math.round(n.satisfaction * 100) })
         : t('machine.gridIdle', { n: n.members.length });
       if (n.storeMax > 0) net.textContent += t('machine.store', { kj: kj(n.stored), max: kj(n.storeMax) });
+      if ((n.overload ?? 1) > 1) net.textContent += t('machine.overload', { p: Math.round(((n.overload ?? 1) - 1) * 100) });
+      if (n.cut) net.textContent += t(n.cut === 2 ? 'machine.cutNormal' : 'machine.cutLow');
     }
-    net.classList.toggle('bad', !!n && n.demand > 0 && n.satisfaction < 1);
+    net.classList.toggle('bad', !!n && (n.demand > 0 && n.satisfaction < 1 || (n.overload ?? 1) > 1 || !!n.cut));
   });
   if (f) el.appendChild(net);
 
@@ -115,7 +121,13 @@ export function machineSection(session: Session, o: ObjectState, act: MachineAct
           : t('machine.noFuel');
       }
     });
-    el.append(out, fuel);
+    const heat = h('div.dim');
+    live.push(() => {
+      const hv = Number(o.state.heat ?? 0);
+      heat.textContent = o.state.tripped ? t('machine.tripped', { p: Math.round(hv) }) : hv > 0 ? t('machine.heat', { p: Math.round(hv) }) : '';
+      heat.classList.toggle('bad', !!o.state.tripped || hv >= 70);
+    });
+    el.append(out, fuel, heat);
     if (f.source === 'steam') el.appendChild(h('div.hint', null, t('machine.steamHint', { kj: fmt((FUEL_JOULES * (f.efficiency ?? 1)) / 1000) })));
     else if (f.source === 'lava') el.appendChild(h('div.hint', null, t('machine.lavaHint')));
     else if (f.source !== 'solar') el.appendChild(h('div.hint', null, t('machine.fuelHint', { kj: fmt(FUEL_JOULES / 1000) })));
@@ -133,8 +145,8 @@ export function machineSection(session: Session, o: ObjectState, act: MachineAct
     const share = h('div.dim');
     live.push(() => {
       const s = typeof o.state.supply === 'number' ? o.state.supply : null;
-      share.textContent = s === null ? '' : s >= 1 ? t('machine.shareFull') : s <= 0 ? t('machine.shareShed') : t('machine.share', { p: Math.round(s * 100) });
-      share.classList.toggle('bad', s !== null && s < 1);
+      share.textContent = o.state.cutOff ? t('machine.cutOff') : s === null ? '' : s >= 1 ? t('machine.shareFull') : s <= 0 ? t('machine.shareShed') : t('machine.share', { p: Math.round(s * 100) });
+      share.classList.toggle('bad', !!o.state.cutOff || s !== null && s < 1);
     });
     el.append(row, share, h('div.hint', null, t('machine.prioHint')));
   } else if (f?.role === 'battery') {
@@ -149,6 +161,31 @@ export function machineSection(session: Session, o: ObjectState, act: MachineAct
       txt.textContent = t('machine.battery', { p: Math.round((c / max) * 100), kj: kj(c), max: kj(max) });
       flow.textContent = w > 0 ? t('machine.charging', { n: fmt(w) }) : w < 0 ? t('machine.discharging', { n: fmt(-w) }) : t('machine.batteryIdle');
     });
+  }
+
+  const fz = fuseFn(ctx, o.def);
+  if (fz) {
+    const state = h('div.machine-status');
+    const spare = h('div.dim');
+    const cur = fuseCut(o, fz);
+    const row = h('div.machine-pick.prio-pick', { role: 'group', 'aria-label': t('fuse.cut') }, h('span', null, t('fuse.cut')));
+    for (const c of [3, 2]) {
+      const b = button(t(`fuse.cut${c}`), () => act.fuse({ cut: c }), 'small');
+      b.setAttribute('aria-pressed', String(c === cur));
+      b.classList.toggle('active', c === cur);
+      row.appendChild(b);
+    }
+    const fix = button(t('fuse.replace'), () => act.fuse({ replace: true }), 'small');
+    live.push(() => {
+      const blown = !!o.state.blown;
+      state.textContent = blown ? t('fuse.blown', { level: t(`fuse.cut${fuseCut(o, fz)}`) }) : t('fuse.ok');
+      state.classList.toggle('bad', blown);
+      fix.disabled = !blown;
+      const n = o.inventoryId ? countItem(ctx.state.inventories[o.inventoryId]!, FUSE_ITEM) : 0;
+      const mine = p ? countItem(ctx.state.inventories[p.inventoryId]!, FUSE_ITEM) : 0;
+      spare.textContent = t('fuse.spares', { n, mine });
+    });
+    el.append(state, row, h('div.row', null, fix), spare, h('div.hint', null, t('fuse.hint', { s: FUSE_RESET })));
   }
 
   const port = portFn(ctx, o.def);
@@ -354,6 +391,7 @@ export class MachinePanel extends Panel {
       setFilter: (item) => { this.cmd({ type: 'setFilter', objectId: o.id, ...(item ? { item } : {}) }, false); this.invalidate(); },
       toggle: () => { this.cmd({ type: 'fluidToggle', objectId: o.id }, false); this.invalidate(); },
       setPriority: (prio) => { this.cmd({ type: 'setPriority', objectId: o.id, prio }, false); this.invalidate(); },
+      fuse: (a) => { this.cmd('replace' in a ? { type: 'replaceFuse', objectId: o.id } : { type: 'setFuseCut', objectId: o.id, cut: a.cut }, false); this.invalidate(); },
     });
     this.body.appendChild(this.section.el);
   }

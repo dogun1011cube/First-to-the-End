@@ -21,6 +21,7 @@ import { spawnDrop } from './world/drops';
 import { useConsumable } from './actor/consume';
 import { setMachineRecipe, setPriority } from './industry/power';
 import { setLogistics } from './industry/drones';
+import { replaceFuse, setFuseCut } from './industry/overload';
 import { rotateObject, setInserterFilter } from './industry/logistics';
 import { toggleFluid } from './industry/fluids';
 
@@ -180,6 +181,8 @@ registerCommand('invSplit', {
 registerCommand('invSort', { schema: S.obj({ type: str }), run: (ctx, p) => (sortInventory(ctx, p.inventoryId), null) });
 
 registerCommand('setRecipe', { schema: S.obj({ type: str, objectId: str, recipe: S.opt(S.str()) }), run: (ctx, p, c) => setMachineRecipe(ctx, p, c.objectId, c.recipe ?? null) });
+registerCommand('replaceFuse', { schema: S.obj({ type: str, objectId: str }), run: (ctx, p, c) => replaceFuse(ctx, p, c.objectId) });
+registerCommand('setFuseCut', { schema: S.obj({ type: str, objectId: str, cut: S.int({ min: 2, max: 3 }) }), run: (ctx, p, c) => setFuseCut(ctx, p, c.objectId, c.cut) });
 registerCommand('setLogistics', { schema: S.obj({ type: str, objectId: str, mode: S.str({ enum: ['none', 'provide', 'request', 'unrequest'] }), item: S.opt(S.str()), count: S.opt(S.int({ min: 1, max: 9999 })) }), run: (ctx, p, c) => setLogistics(ctx, p, c.objectId, c.mode, c.item, c.count) });
 registerCommand('setPriority', { schema: S.obj({ type: str, objectId: str, prio: S.int({ min: 1, max: 3 }) }), run: (ctx, p, c) => setPriority(ctx, p, c.objectId, c.prio) });
 registerCommand('rotate', { schema: S.obj({ type: str, objectId: str }), run: (ctx, p, c) => rotateObject(ctx, p, c.objectId) });

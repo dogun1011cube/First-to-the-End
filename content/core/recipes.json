@@ -2772,6 +2772,66 @@
   }
  },
  {
+  "id": "fuse",
+  "category": "power",
+  "inputs": [
+   {
+    "item": "wire",
+    "count": 1
+   },
+   {
+    "item": "glass",
+    "count": 1
+   }
+  ],
+  "outputs": [
+   {
+    "item": "fuse",
+    "count": 4
+   }
+  ],
+  "time": 3,
+  "xp": 2,
+  "station": "workbench",
+  "requires": {
+   "techs": [
+    "electricity"
+   ]
+  }
+ },
+ {
+  "id": "fuse_box",
+  "category": "power",
+  "inputs": [
+   {
+    "item": "iron_ingot",
+    "count": 2
+   },
+   {
+    "item": "wire",
+    "count": 4
+   },
+   {
+    "item": "fuse",
+    "count": 1
+   }
+  ],
+  "outputs": [
+   {
+    "item": "fuse_box",
+    "count": 1
+   }
+  ],
+  "time": 5,
+  "xp": 4,
+  "station": "anvil",
+  "requires": {
+   "techs": [
+    "electricity"
+   ]
+  }
+ },
+ {
   "id": "burner_generator",
   "category": "power",
   "inputs": [
