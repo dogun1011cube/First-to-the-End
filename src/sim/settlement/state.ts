@@ -89,7 +89,7 @@ export interface NpcState {
   stayRoll?: number;
   immuneUntil?: number;
   hurtAt?: number;
-  stats: { harvested: number; hauled: number; kills: number; meals: number; festivals?: number; gifts?: number; built?: number; removed?: number };
+  stats: { harvested: number; hauled: number; kills: number; meals: number; festivals?: number; gifts?: number; built?: number; removed?: number; taught?: number; learned?: number };
   /** The personal goal being pursued (content/core/goals.json id), its counter at the start, and when it was taken up. */
   goal?: { id: string; base: number; since: number };
   /** Goals reached (latest last) and when the next may be taken up. */

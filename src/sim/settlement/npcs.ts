@@ -46,6 +46,8 @@ export const THOUGHTS: Record<string, ThoughtDef> = {
   talked: { mood: 5, days: 1 },
   chatted: { mood: 3, days: 0.5 },
   chatted_friend: { mood: 5, days: 0.5 },
+  learned_from: { mood: 3, days: 1 },
+  taught: { mood: 4, days: 1 },
   argued: { mood: -5, days: 0.5 },
   brawled: { mood: -8, days: 1 },
   gift: { mood: 8, days: 1 },
@@ -245,7 +247,14 @@ export interface MoodPart {
 export function moodParts(ctx: SimContext, n: NpcState): MoodPart[] {
   const parts: MoodPart[] = [];
   for (const t of traitsOf(ctx, n)) if (t.mood) parts.push({ key: 'mood.trait', value: t.mood, params: { trait: t.id } });
-  for (const m of n.memories) if (m.until > ctx.now) parts.push({ key: `thought.${m.id}`, value: m.mood, ...(m.id === 'goal_done' && m.about ? { params: { goal: m.about } } : {}) });
+  for (const m of n.memories) {
+    if (m.until <= ctx.now) continue;
+    const who = (m.id === 'learned_from' || m.id === 'taught') && m.about ? settlement(ctx).npcs[m.about] : undefined;
+    const params: Record<string, string> | undefined = m.id === 'goal_done' && m.about ? { goal: m.about } : who ? { nameKo: who.name.ko, nameEn: who.name.en } : undefined;
+    // Someone who has since left is no longer named.
+    const anon = (m.id === 'learned_from' || m.id === 'taught') && !who;
+    parts.push({ key: `thought.${m.id}${anon ? '.anon' : ''}`, value: m.mood, ...(params ? { params } : {}) });
+  }
   if (isSick(ctx, n)) parts.push({ key: 'mood.sick', value: -8 });
   const h = n.needs.hunger, r = n.needs.rest, so = n.needs.social;
   if (h < 10) parts.push({ key: 'mood.starving', value: -18 });

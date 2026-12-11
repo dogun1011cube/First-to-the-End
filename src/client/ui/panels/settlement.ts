@@ -151,6 +151,7 @@ export class SettlerPanel extends Panel {
     work.appendChild(h('div.section-title', null, t('settler.skills')));
     for (const k of ['farming', 'hauling', 'building', 'combat'] as const) work.appendChild(h('div.kv', null, h('span', null, t(`npcskill.${k}`)), h('span.v', null, fmt(n.skills[k] ?? 0, 1))));
     work.appendChild(h('div.dim', null, t('settler.stats', { h: n.stats.harvested, c: n.stats.hauled, b: n.stats.built ?? 0, k: n.stats.kills, m: n.stats.meals })));
+    if (n.stats.taught || n.stats.learned) work.appendChild(h('div.dim', null, t('settler.lessons', { t: n.stats.taught ?? 0, l: n.stats.learned ?? 0 })));
     const uses = toolUsesOf(n);
     if (uses.length) {
       work.appendChild(h('div.section-title', null, t('settler.tools')));

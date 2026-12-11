@@ -9,14 +9,18 @@
  * foul mood near each other can come to blows: a short, non-lethal fist fight a player can break up
  * by talking to either of them.
  *
+ * A good chat also passes on know-how: when one of the two is TEACH_GAP or more levels ahead in
+ * a trade, the other (a settler) learns a little of it — more from a friend — and never comes
+ * closer than a level to the teacher this way: real mastery still takes work.
+ *
  * All rolls come from named ctx.rng streams, so a village's friendships are as deterministic as
  * the rest of the simulation.
  */
 import { fx, notify, type SimContext } from '../context';
 import { DAY } from '../state';
 import { wrapDx } from '../world/constants';
-import { BRAWL_AT, FRIEND_AT, RIVAL_AT, settlement, type NpcState } from './state';
-import { fallSick, isSick, NPC_H, remember, settlers, traitsOf } from './npcs';
+import { BRAWL_AT, FRIEND_AT, RIVAL_AT, settlement, type NpcState, type SkillId } from './state';
+import { fallSick, isSick, NPC_H, practise, remember, settlers, traitsOf } from './npcs';
 
 /** Chance a chat turns sour before traits, mood and history. */
 const BASE_ARGUE = 0.12;
@@ -25,6 +29,12 @@ const BRAWL_SECONDS = 10;
 const BRAWL_FLOOR = 0.35;
 /** Chance a chat with someone feverish passes it on. */
 export const CONTAGION = 0.25;
+/** How many levels ahead in a trade someone must be to teach it in a chat. */
+export const TEACH_GAP = 2;
+/** Skill a lesson passes on per level of the gap (a friend's lesson counts FRIEND_TEACH times). */
+export const TEACH_RATE = 0.06;
+export const FRIEND_TEACH = 1.5;
+const SKILLS: readonly SkillId[] = ['farming', 'hauling', 'building', 'combat'];
 
 function traitMul(ctx: SimContext, n: NpcState, key: 'argue' | 'charm'): number {
   let v = 1;
@@ -86,6 +96,7 @@ export function finishChat(ctx: SimContext, a: NpcState, b: NpcState): 'good' | 
     }
   }
   milestones(ctx, a, b, wereFriends, wereRivals);
+  if (!argued) teach(ctx, a, b);
   // A fever passes from one to the other now and then.
   const [ill, well] = isSick(ctx, a) ? [a, b] : [b, a];
   if (isSick(ctx, ill) && !isSick(ctx, well) && rng.chance(CONTAGION) && fallSick(ctx, well)) {
@@ -93,6 +104,45 @@ export function finishChat(ctx: SimContext, a: NpcState, b: NpcState): 'good' | 
     notify(ctx, undefined, 'msg.sickSpread', names(well, ill), 'warn');
   }
   return argued ? 'argument' : 'good';
+}
+
+export interface Lesson {
+  teacher: NpcState;
+  learner: NpcState;
+  skill: SkillId;
+  gain: number;
+}
+
+/**
+ * After a good chat: the one far ahead in a trade shows the other (a settler) a thing or two —
+ * the widest gap of the four skills, TEACH_GAP levels or more. Returns what was taught, if anything.
+ */
+export function teach(ctx: SimContext, a: NpcState, b: NpcState): Lesson | null {
+  let best: { t: NpcState; l: NpcState; k: SkillId; gap: number } | null = null;
+  for (const [t, l] of [[a, b], [b, a]] as const) {
+    if (l.role !== 'settler') continue;
+    for (const k of SKILLS) {
+      const gap = (t.skills[k] ?? 0) - (l.skills[k] ?? 0);
+      if (gap >= TEACH_GAP && (!best || gap > best.gap)) best = { t, l, k, gap };
+    }
+  }
+  if (!best) return null;
+  const { t: teacher, l: learner, k: skill, gap } = best;
+  const friend = (learner.opinion[teacher.id] ?? 0) >= FRIEND_AT;
+  const before = learner.skills[skill] ?? 0;
+  const gain = Math.min(gap - 1, TEACH_RATE * gap * (friend ? FRIEND_TEACH : 1));
+  practise(learner, skill, gain);
+  const after = learner.skills[skill] ?? 0;
+  remember(ctx, learner, 'learned_from', teacher.id);
+  remember(ctx, teacher, 'taught', learner.id);
+  shift(learner, teacher.id, 2);
+  learner.stats.learned = (learner.stats.learned ?? 0) + 1;
+  teacher.stats.taught = (teacher.stats.taught ?? 0) + 1;
+  if (Math.floor(after) > Math.floor(before)) {
+    notify(ctx, undefined, 'msg.settlerLearned', { ...names(learner, teacher), skill, level: Math.floor(after) }, 'info');
+  }
+  ctx.events.emit('npc.taught', { teacher: teacher.id, learner: learner.id, skill, gain: Math.round((after - before) * 1000) / 1000 });
+  return { teacher, learner, skill, gain: after - before };
 }
 
 /** Who n would most like to chat with nearby (friends first, never a rival), if anyone: a settler or a visitor. */

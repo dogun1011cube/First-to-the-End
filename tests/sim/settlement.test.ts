@@ -30,7 +30,7 @@ import { createNpc, computeMood, killNpc, LEAVE_AFTER, moodParts } from '../../s
 import { ARRIVAL_DELAY, moveIn } from '../../src/sim/settlement/village';
 import { currentMerchant, npcMarketId } from '../../src/sim/settlement/merchant';
 import { findRoute } from '../../src/sim/settlement/path';
-import { argueChance, finishChat, startBrawl } from '../../src/sim/settlement/social';
+import { argueChance, finishChat, FRIEND_TEACH, startBrawl, teach, TEACH_GAP, TEACH_RATE } from '../../src/sim/settlement/social';
 import { director, eventAllowed, FESTIVAL_LENGTH, RALLY_DOOR_OUT, RALLY_GATE_IN, RALLY_HOUSE_OUT, raidAlarm, raidSize, startFestival, startRaid, startSickness, startVisitor, visitorWouldStay } from '../../src/sim/settlement/director';
 import { villageCentre } from '../../src/sim/settlement/merchant';
 import { isSick, remember, workSpeed } from '../../src/sim/settlement/npcs';
@@ -615,6 +615,51 @@ describe('relationships', () => {
     c.opinion[d.id] = d.opinion[c.id] = RIVAL_AT - 5;
     expect(argueChance(v.sim.ctx, c, d)).toBeGreaterThan(before);
     expect(moodParts(v.sim.ctx, c).some((p) => p.key === 'mood.rivals' && p.value < 0)).toBe(true);
+  });
+
+  it('a good chat passes on know-how: the one far ahead teaches, more to a friend, never past a level short', () => {
+    const v = village();
+    const [a, b] = pair(v, ['kind']);
+    a.skills = { farming: 6, hauling: 1, building: 3, combat: 1 };
+    b.skills = { farming: 1, hauling: 2, building: 2, combat: 1 };
+    // Too close in every trade but farming; farming is the widest gap, so that is what is taught.
+    const l = teach(v.sim.ctx, a, b)!;
+    expect(l).toMatchObject({ teacher: a, learner: b, skill: 'farming' });
+    expect(l.gain).toBeCloseTo(TEACH_RATE * 5, 3);
+    expect(b.skills.farming).toBeCloseTo(1 + TEACH_RATE * 5, 3);
+    expect(a.skills.farming).toBe(6);
+    expect(b.memories.some((m) => m.id === 'learned_from' && m.about === a.id)).toBe(true);
+    expect(a.memories.some((m) => m.id === 'taught' && m.about === b.id)).toBe(true);
+    expect(moodParts(v.sim.ctx, b).find((p) => p.key === 'thought.learned_from')?.params).toMatchObject({ nameKo: a.name.ko });
+    expect(a.stats.taught).toBe(1);
+    expect(b.stats.learned).toBe(1);
+    // A friend's lesson goes further.
+    b.opinion[a.id] = FRIEND_AT;
+    const f = teach(v.sim.ctx, a, b)!;
+    expect(f.gain).toBeCloseTo(TEACH_RATE * (6 - (1 + TEACH_RATE * 5)) * FRIEND_TEACH, 3);
+    // Lesson after lesson closes the gap below TEACH_GAP, then stops (still more than a level
+    // short of the teacher); crossing a level is announced.
+    for (let i = 0; i < 200 && teach(v.sim.ctx, a, b); i++);
+    const gap = 6 - b.skills.farming;
+    expect(gap).toBeLessThan(TEACH_GAP);
+    expect(gap).toBeGreaterThan(1);
+    expect(v.sim.ctx.transient.notices.some((n) => n.key === 'msg.settlerLearned' && n.params?.skill === 'farming')).toBe(true);
+    // Equals teach nothing; a good chat between a master and a novice teaches; an argument does not.
+    const [c, d] = pair(v, []);
+    c.skills = d.skills = { farming: 2, hauling: 2, building: 2, combat: 2 };
+    expect(teach(v.sim.ctx, c, d)).toBeNull();
+    c.skills = { ...c.skills, combat: 7 };
+    let taught = 0, argued = 0;
+    for (let i = 0; i < 30; i++) {
+      const before = d.skills.combat;
+      const r = finishChat(v.sim.ctx, c, d);
+      if (r === 'argument') {
+        argued++;
+        expect(d.skills.combat).toBe(before);
+      } else if (d.skills.combat > before) taught++;
+    }
+    expect(taught).toBeGreaterThan(0);
+    expect(argued + taught).toBeGreaterThan(0);
   });
 
   it('settlers chat with friends first and never seek out a rival', () => {

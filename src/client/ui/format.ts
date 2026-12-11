@@ -77,6 +77,7 @@ export function resolveParams(content: ContentDB, params: Record<string, string 
   if (typeof params.attr === 'string') out.attr = attrName(content, params.attr);
   if (typeof params.cause === 'string') out.cause = causeName(params.cause, content);
   if (typeof params.key === 'string') out.key = discoveryName(content, params.key);
+  if (typeof params.skill === 'string' && hasKey(`npcskill.${params.skill}`)) out.skill = t(`npcskill.${params.skill}`);
   if (typeof params.mode === 'string') out.mode = hasKey(`mode.${params.mode}`) ? t(`mode.${params.mode}`) : params.mode;
   // People are named per language; house verdicts and traits are translated.
   if (typeof params.nameKo === 'string' || typeof params.nameEn === 'string') out.name = String(getLang() === 'ko' ? params.nameKo ?? params.nameEn : params.nameEn ?? params.nameKo);

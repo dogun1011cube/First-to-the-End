@@ -37,6 +37,8 @@ export interface GameEvents {
   'object.removed': { objectId: string; def: string; cause: string; owner: string; x: number; y: number };
   'door.toggled': { objectId: string; open: boolean };
   'door.broken': { objectId: string; def: string; x: number; y: number; by?: string };
+  /** A settler learned a little of a trade from someone far better at it (settlement/social). */
+  'npc.taught': { teacher: string; learner: string; skill: string; gain: number };
   'container.looted': { objectId: string; playerId: string; table: string };
   'plant.grown': { x: number; y: number; plant: string; result: string };
   'liquid.reacted': { x: number; y: number; result: string };
