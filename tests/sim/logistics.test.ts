@@ -14,7 +14,9 @@ import { placeObject, removeObject } from '../../src/sim/world/objects';
 import { spawnDrop } from '../../src/sim/world/drops';
 import { networkOf } from '../../src/sim/industry/power';
 import { BELT_GAP } from '../../src/sim/industry/logistics';
-import { dronesOf, requestShort } from '../../src/sim/industry/drones';
+import { dronesOf, requestShort, requestsOf } from '../../src/sim/industry/drones';
+import { planList } from '../../src/sim/settlement/construction';
+import { processCommand } from '../../src/sim/commands';
 import { META_PLACED } from '../../src/sim/world/constants';
 import { primaryFaction } from '../../src/sim/research/research';
 import { Simulation as Sim } from '../../src/sim/sim';
@@ -359,10 +361,10 @@ describe('logistics', () => {
     expect(sim.command(p.id, { type: 'setLogistics', objectId: req.id, mode: 'request', item: 'iron_ore', count: 25 }).ok).toBe(true);
     expect(sim.command(p.id, { type: 'setLogistics', objectId: req.id, mode: 'request', item: 'no_such_item', count: 5 }).ok).toBe(false);
     expect(sim.command(p.id, { type: 'setLogistics', objectId: gen.id, mode: 'provide' }).error).toBe('not_a_chest');
-    expect(requestShort(sim.ctx, req)).toBe(25);
+    expect(requestShort(sim.ctx, req, 'iron_ore')).toBe(25);
     sim.advance(1.2);
     // Jobs are out: the request counts what is on its way, so no more drones go than needed.
-    expect(requestShort(sim.ctx, req)).toBe(0);
+    expect(requestShort(sim.ctx, req, 'iron_ore')).toBe(0);
     expect(port.state.busy).toBe(true);
     sim.advance(20);
     expect(has(req, 'iron_ore')).toBe(25);
@@ -442,6 +444,91 @@ describe('logistics', () => {
     r2.sim.advance(10);
     expect(r2.has(farReq, 'log')).toBe(0);
     expect(dronesOf(r2.sim.ctx, port2).every((dr) => dr.s === 'idle')).toBe(true);
+  });
+
+  it('a requester asks for several items; old single requests still load', () => {
+    const { sim, p, x, put, fill, has } = setup();
+    const gen = put('burner_generator', 0);
+    put('drone_port', 2);
+    const prov = put('chest', 5);
+    const req = put('chest', 9);
+    fill(gen, { coal: 30 });
+    fill(prov, { iron_ore: 20, log: 10, stone: 10, coal: 5, plank: 5 });
+    p.location.x = x + 6;
+    const set = (o: ObjectState, mode: string, item?: string, count?: number) => sim.command(p.id, { type: 'setLogistics', objectId: o.id, mode, ...(item ? { item, count } : {}) });
+    expect(set(prov, 'provide').ok).toBe(true);
+    expect(set(req, 'request', 'iron_ore', 6).ok).toBe(true);
+    expect(set(req, 'request', 'log', 3).ok).toBe(true);
+    expect(set(req, 'request', 'iron_ore', 8).ok).toBe(true); // changes the count, adds nothing
+    expect(requestsOf(req)).toEqual([{ item: 'iron_ore', count: 8 }, { item: 'log', count: 3 }]);
+    expect(set(req, 'request', 'stone', 2).ok).toBe(true);
+    expect(set(req, 'request', 'coal', 1).ok).toBe(true);
+    expect(set(req, 'request', 'plank', 1).error).toBe('too_many_requests');
+    expect(set(req, 'unrequest', 'coal').ok).toBe(true);
+    expect(requestsOf(req).map((q) => q.item)).toEqual(['iron_ore', 'log', 'stone']);
+    sim.advance(25);
+    expect([has(req, 'iron_ore'), has(req, 'log'), has(req, 'stone'), has(req, 'coal')]).toEqual([8, 3, 2, 0]);
+    // Switching to provider and back starts clean; asking with no item keeps the chest a requester.
+    expect(set(req, 'provide').ok).toBe(true);
+    expect(requestsOf(req)).toEqual([]);
+    expect(set(req, 'request').ok).toBe(true);
+    expect(req.state.logi).toBe('request');
+    // A chest saved with the old single request reads as a one-item list and is rewritten on change.
+    const old = put('chest', 12);
+    old.state.logi = 'request'; old.state.reqItem = 'log'; old.state.reqCount = 4;
+    expect(requestsOf(old)).toEqual([{ item: 'log', count: 4 }]);
+    sim.advance(10);
+    expect(has(old, 'log')).toBe(4);
+    p.location.x = x + 10;
+    expect(set(old, 'request', 'plank', 2).ok).toBe(true);
+    expect(old.state.reqItem).toBeUndefined();
+    expect(old.state.req).toBe('log=4;plank=2');
+  });
+
+  it('drones build and take down construction plans, fetching materials from providers', () => {
+    const { sim, p, x, gy, put, fill, has } = setup();
+    const ctx = sim.ctx;
+    const w = sim.world;
+    const gen = put('burner_generator', 0);
+    const port = put('drone_port', 2);
+    const prov = put('chest', 5);
+    fill(gen, { coal: 40 });
+    fill(prov, { stone: 2, chair: 1 });
+    p.location.x = x + 6;
+    expect(sim.command(p.id, { type: 'setLogistics', objectId: prov.id, mode: 'provide' }).ok).toBe(true);
+    // A rock pillar to take down, two stone blocks and a chair to build.
+    const stone = w.reg.tid('stone');
+    w.tiles.setFg(x + 14, gy, stone, 0);
+    w.tiles.setFg(x + 14, gy - 1, stone, 0);
+    const plan = (item: string, tx: number, ty: number) => processCommand(ctx, p.id, { type: 'planPlace', item, x: tx + 0.5, y: ty + 0.5 });
+    const mark = (tx: number, ty: number) => processCommand(ctx, p.id, { type: 'planRemove', x: tx + 0.5, y: ty + 0.5 });
+    expect(mark(x + 14, gy).ok).toBe(true);
+    expect(mark(x + 14, gy - 1).ok).toBe(true);
+    expect(plan('stone', x + 17, gy).ok).toBe(true);
+    expect(plan('stone', x + 17, gy - 1).ok).toBe(true); // sits on the first: built bottom-up
+    expect(plan('chair', x + 19, gy).ok).toBe(true);
+    expect(plan('stone', x + 21, gy).ok).toBe(true);
+    // Only one chair in the provider: the second chair plan waits for material.
+    expect(plan('chair', x + 23, gy).ok).toBe(true);
+    const broken: number[] = [];
+    ctx.events.on('tile.broken', (e) => { if (e.x === w.wrap(x + 14)) broken.push(e.y); }, { name: 'test.broken' });
+    for (let i = 0; i < 120 && planList(ctx).length > 1; i++) sim.advance(0.5);
+    expect(broken).toEqual([gy - 1, gy]); // from the top down
+    expect(w.tiles.fg(x + 14, gy)).toBe(0);
+    // What came down went into the provider, so there was stone for all three blocks.
+    for (const [tx, ty] of [[17, gy], [17, gy - 1], [21, gy]] as const) expect(w.reg.tiles[w.tiles.fg(x + tx, ty)]!.id).toBe('stone');
+    expect(Object.values(ctx.state.objects).some((o) => o.def === 'chair' && o.x === w.wrap(x + 19))).toBe(true);
+    expect(planList(ctx).map((pl) => pl.x)).toEqual([w.wrap(x + 23)]);
+    expect(Number(port.state.built)).toBe(6);
+    sim.advance(10);
+    expect(has(prov, 'stone')).toBe(1);
+    expect(has(prov, 'chair')).toBe(0);
+    // A chair turns up in the provider: the waiting plan gets built.
+    fill(prov, { chair: 1 });
+    for (let i = 0; i < 60 && planList(ctx).length; i++) sim.advance(0.5);
+    expect(planList(ctx)).toHaveLength(0);
+    sim.advance(10);
+    expect(dronesOf(ctx, port).every((d) => d.s === 'idle' && !getInventory(ctx, d.inv).slots[0])).toBe(true);
   });
 
   it('players ride belts and flip them with a right click', () => {

@@ -15,7 +15,7 @@ import { raidKilled, updateDirector } from './director';
 import { updateGoals } from './goals';
 import { checkFood } from './stores';
 import './commands';
-import './construction';
+import './plancommands';
 
 export function settlementModule(sim: Simulation): void {
   const ctx = sim.ctx;

@@ -29,7 +29,7 @@ import { rollStacks, spawnDrop } from '../world/drops';
 import { breakTile, placeTile, tileDropDefs } from '../world/terrain';
 import { shutBetween } from '../world/doors';
 import { anchorOf, does, settlement, workOrder, type NpcState, type NpcTask, type PlanState } from './state';
-import { buildPlan, inBuildReach, materialsNeeded, planDone, planError, planObject, plans, plansNear, planWork, standsInPlan } from './construction';
+import { buildPlan, droneOnPlan, inBuildReach, materialsNeeded, planDone, planError, planObject, plans, plansNear, planWork, standsInPlan } from './construction';
 import { chests, distTo, heldTool, isStorehouse, keptToolSlots, mendTool, repairNeed, repairSource, repairStation, REPAIR_TIME, servesNpc, storedTool, storesOf, takeTool, toolUsesOf, wearTool, type ToolUse } from './stores';
 export { anchorOf } from './state';
 export { CHEST_R } from './stores';
@@ -429,7 +429,7 @@ function planClaimed(ctx: SimContext, n: NpcState, planId: string): boolean {
     if (o.id === n.id) continue;
     if (o.task.kind === 'build' && o.task.target === planId || o.task.kind === 'fetch' && o.task.item === `plan:${planId}`) return true;
   }
-  return false;
+  return droneOnPlan(ctx, planId);
 }
 
 /** Where to stand to build a plan: beside it, on the side nearer the builder. */

@@ -12,9 +12,10 @@
  * where it stood and haulers carry it to the stores. Only things the player could take down
  * themselves qualify: their own (or their faction's) objects, breakable blocks a stone pickaxe can
  * mine, and back walls.
+ *
+ * The player's plan commands are in ./plancommands (kept apart so drones can use plans without
+ * loading the command table).
  */
-import { S } from '../../core/schema';
-import { registerCommand } from '../commands';
 import { newId, type SimContext } from '../context';
 import type { PlayerState } from '../state';
 import { countItem, getInventory, Transaction } from '../actor/inventory';
@@ -219,11 +220,14 @@ export function standsInPlan(ctx: SimContext, n: NpcState, p: PlanState): boolea
   });
 }
 
+/** Who builds a plan: a settler, or a drone (the port's id, the drone's hold). */
+export interface Builder { id: string; inventoryId: string }
+
 /**
  * Build a plan with one of the item carried by `n`. Returns null when built (the plan is gone),
  * else why not (the plan stays).
  */
-export function buildPlan(ctx: SimContext, n: NpcState, p: PlanState): string | null {
+export function buildPlan(ctx: SimContext, n: Builder, p: PlanState): string | null {
   const w = ctx.world;
   if (p.remove) return takeDown(ctx, n, p);
   const inv = getInventory(ctx, n.inventoryId);
@@ -254,7 +258,7 @@ export function buildPlan(ctx: SimContext, n: NpcState, p: PlanState): string | 
  * Take down what a removal plan marks. The builder picks up what comes down (what does not fit
  * stays on the ground for haulers) and later hands it in at the stores. Null when done.
  */
-function takeDown(ctx: SimContext, n: NpcState, p: PlanState): string | null {
+function takeDown(ctx: SimContext, n: Builder, p: PlanState): string | null {
   const w = ctx.world;
   const before = new Set(Object.keys(ctx.state.drops));
   if (!planDone(ctx, p)) {
@@ -276,6 +280,23 @@ function takeDown(ctx: SimContext, n: NpcState, p: PlanState): string | null {
   return null;
 }
 
+/** Plans settlers have taken: a builder on them, or fetching their material. */
+export function settlerClaims(ctx: SimContext): Set<string> {
+  const out = new Set<string>();
+  const s = ctx.state.ext.settlement as { npcs?: Record<string, NpcState> } | undefined;
+  for (const n of Object.values(s?.npcs ?? {})) {
+    if (n.task.kind === 'build' && n.task.target) out.add(n.task.target);
+    else if (n.task.kind === 'fetch' && n.task.item?.startsWith('plan:')) out.add(n.task.item.slice(5));
+  }
+  return out;
+}
+
+/** Whether a drone works on a plan (settlers leave those alone). */
+export function droneOnPlan(ctx: SimContext, planId: string): boolean {
+  for (const list of Object.values((ctx.state.ext.drones ?? {}) as Record<string, Array<{ plan?: string }>>)) for (const d of list) if (d.plan === planId) return true;
+  return false;
+}
+
 /** Plans near a point that a builder there would work on. */
 export function plansNear(ctx: SimContext, x: number, y: number, r: number): PlanState[] {
   const W = ctx.world.width;
@@ -288,39 +309,3 @@ export function materialsNeeded(ctx: SimContext, x: number, y: number, r: number
   for (const p of plansNear(ctx, x, y, r)) if (!p.remove) out.set(p.item, (out.get(p.item) ?? 0) + 1);
   return out;
 }
-
-// ───────────── commands ─────────────
-
-const str = S.str();
-const num = S.num();
-
-// Plans are painted by dragging: failures (an occupied tile under the brush) are not announced.
-registerCommand('planPlace', {
-  schema: S.obj({ type: str, item: str, x: num, y: num }),
-  quiet: true,
-  run: (ctx, p, c) => {
-    const r = addPlan(ctx, p, c.item, c.x, c.y);
-    return typeof r === 'string' ? r : { data: { planId: r.id } };
-  },
-});
-registerCommand('planRemove', {
-  schema: S.obj({ type: str, x: num, y: num, back: S.opt(S.bool()) }),
-  quiet: true,
-  run: (ctx, p, c) => {
-    const r = addRemovalPlan(ctx, p, c.x, c.y, !!c.back);
-    return typeof r === 'string' ? r : { data: { planId: r.id } };
-  },
-});
-registerCommand('planCancel', {
-  schema: S.obj({ type: str, x: num, y: num }),
-  quiet: true,
-  run: (ctx, _p, c) => (cancelPlanAt(ctx, Math.floor(c.x), Math.floor(c.y)) ? null : 'no_plan'),
-});
-registerCommand('planClear', {
-  schema: S.obj({ type: str }),
-  run: (ctx, p) => {
-    let n = 0;
-    for (const pl of planList(ctx)) if (pl.by === p.id) { delete plans(ctx)[pl.id]; n++; }
-    return { data: { removed: n } };
-  },
-});

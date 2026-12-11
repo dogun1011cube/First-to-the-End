@@ -2,97 +2,35 @@
  * SYSTEM: robot logistics — drone ports and the chests they serve.
  *
  * A chest within a port's range can be marked as a provider (drones may take from it) or a
- * requester (it asks for an item up to a count). Each quarter second, a powered port sends an idle
- * drone from the port to a provider holding what a requester still lacks (counting what drones
- * already carry there), the drone flies straight there (drones ignore terrain), takes the items
- * into its own one-slot hold, flies to the requester, puts in what fits and flies home. A drone
- * that could not unload looks for another requester or any provider with room before it rests.
- * Drones fly at the port's share of power; without power they hover where they are.
+ * requester (it asks for up to MAX_REQUESTS items, each up to a count). Each quarter second, a
+ * powered port gives each idle drone a job: construction plans first (./dronebuild), else a
+ * delivery — the drone flies from the port to a provider holding what a requester still lacks
+ * (counting what drones already carry there), straight there (drones ignore terrain), takes the
+ * items into its own one-slot hold, flies to the requester, puts in what fits and flies home. A
+ * drone that could not unload looks for another requester or any provider with room before it
+ * rests. Drones fly at the port's share of power; without power they hover where they are.
  *
  * Everything persistent is saved: the drones of each port in `ext.drones` (port id → position,
- * task, hold inventory id) and a chest's `logi`, `reqItem`, `reqCount` in its object state. A drone's hold is an ordinary inventory, so
- * items move only through transactions and are never made or lost; taking the port away drops
- * what the drones hold.
+ * task, hold inventory id) and a chest's `logi` and `req` in its object state (./dronecore). A
+ * drone's hold is an ordinary inventory, so items move only through transactions and are never
+ * made or lost; taking the port away drops what the drones hold.
  */
-import { cache, ext, type SimContext } from '../context';
-import type { ObjectFunction } from '../content/types';
+import { type SimContext } from '../context';
 import type { ObjectState, PlayerState } from '../state';
 import { Transaction, capacityFor, countItem, createInventory, getInventory } from '../actor/inventory';
 import { canUseObject } from '../world/objects';
 import { spawnDrop } from '../world/drops';
-import { wrapDx } from '../world/constants';
-import { crafterFn, powerFn, registerSinkDemand, sinkShare } from './power';
+import { registerSinkDemand, sinkShare } from './power';
+import {
+  MAX_REQUESTS, centre, clearTask, droneState, dronesOf, fly, logisticChests, logisticsCapable, portFn, requestsOf, within, writeRequests,
+  type Drone, type DronePortFn,
+} from './dronecore';
+import { busyPlans, findBuildJob, stepBuild, takeBuildJob } from './dronebuild';
 
-export type DronePortFn = Extract<ObjectFunction, { type: 'droneport' }>;
-
-export type DroneStage = 'idle' | 'pickup' | 'deliver' | 'return';
-
-export interface Drone {
-  /** The drone's hold: a one-slot inventory. */
-  inv: string;
-  x: number;
-  y: number;
-  s: DroneStage;
-  /** Provider and requester object ids, and what is being moved. */
-  from?: string;
-  to?: string;
-  item?: string;
-  n?: number;
-}
-
-export type LogiMode = 'provide' | 'request';
-
-export function portFn(ctx: SimContext, def: string): DronePortFn | undefined {
-  return ctx.content.fn(def, 'droneport');
-}
-
-function droneState(ctx: SimContext): Record<string, Drone[]> {
-  return ext(ctx, 'drones', () => ({}) as Record<string, Drone[]>);
-}
-
-/** Every port's drones, read-only (for drawing; does not create the record). */
-export function droneList(ctx: SimContext): Readonly<Record<string, readonly Drone[]>> {
-  return (ctx.state.ext.drones ?? {}) as Record<string, Drone[]>;
-}
-
-/** Drones of a port (made on placement; [] for anything else). */
-export function dronesOf(ctx: SimContext, o: ObjectState): Drone[] {
-  return droneState(ctx)[o.id] ?? [];
-}
-
-/** Centre of an object, in world tiles. */
-function centre(ctx: SimContext, o: ObjectState): { x: number; y: number } {
-  const [w, h] = ctx.content.maps.objects.get(o.def)?.size ?? [1, 1];
-  return { x: o.x + w / 2, y: o.y - h / 2 + 0.5 };
-}
-
-function within(ctx: SimContext, port: ObjectState, o: ObjectState, range: number): boolean {
-  const a = centre(ctx, port), b = centre(ctx, o);
-  return Math.hypot(wrapDx(a.x, b.x, ctx.world.width), b.y - a.y) <= range;
-}
-
-/** Whether a chest can take part in drone logistics (plain storage, not a machine or a stall). */
-export function logisticsCapable(ctx: SimContext, o: ObjectState): boolean {
-  return !!o.inventoryId && !!ctx.content.fn(o.def, 'storage') && !crafterFn(ctx, o.def) && !powerFn(ctx, o.def) && !ctx.content.fn(o.def, 'market');
-}
-
-/** Ports whose range covers an object. */
-export function portsInRange(ctx: SimContext, o: ObjectState): ObjectState[] {
-  return Object.values(ctx.state.objects).filter((p) => {
-    const f = portFn(ctx, p.def);
-    return !!f && within(ctx, p, o, f.range);
-  });
-}
-
-/** Marked chests, refreshed once a second (objects come and go rarely). */
-function logisticChests(ctx: SimContext): ObjectState[] {
-  const c = cache(ctx, 'drones.chests', () => ({ t: -1e9, list: [] as string[] }));
-  if (ctx.now - c.t >= 1) {
-    c.t = ctx.now;
-    c.list = Object.values(ctx.state.objects).filter((o) => o.state.logi && logisticsCapable(ctx, o)).map((o) => o.id).sort();
-  }
-  return c.list.map((id) => ctx.state.objects[id]).filter((o): o is ObjectState => !!o && !!o.state.logi);
-}
+export {
+  MAX_REQUESTS, droneList, dronesOf, logisticsCapable, portFn, portsInRange, requestsOf,
+  type Drone, type DronePortFn, type DroneStage, type LogiMode, type Request,
+} from './dronecore';
 
 /** What drones of every port already carry to (or are fetching for) a requester. */
 function incoming(ctx: SimContext, to: string, item: string): number {
@@ -106,37 +44,52 @@ function incoming(ctx: SimContext, to: string, item: string): number {
   return n;
 }
 
-/** What drones are on their way to take from a provider. */
+/** What drones are on their way to take from a provider (for deliveries, or one each for plans). */
 function outgoing(ctx: SimContext, from: string, item: string): number {
   let n = 0;
-  for (const list of Object.values(droneState(ctx))) for (const d of list) if (d.s === 'pickup' && d.from === from && d.item === item) n += d.n ?? 0;
+  for (const list of Object.values(droneState(ctx))) {
+    for (const d of list) {
+      if (d.from !== from || d.item !== item) continue;
+      if (d.s === 'pickup') n += d.n ?? 0;
+      else if (d.s === 'fetch') n += 1;
+    }
+  }
   return n;
 }
 
-/** How many more a requester wants: its count, less what it holds and what is on the way. */
-export function requestShort(ctx: SimContext, r: ObjectState): number {
-  const item = typeof r.state.reqItem === 'string' ? r.state.reqItem : '';
-  if (r.state.logi !== 'request' || !item || !r.inventoryId) return 0;
-  const want = Math.max(0, Number(r.state.reqCount ?? 0));
+/** How many more of an item a requester wants: its count, less what it holds and what is on the way. */
+export function requestShort(ctx: SimContext, r: ObjectState, item: string): number {
+  if (!r.inventoryId) return 0;
+  const want = requestsOf(r).find((q) => q.item === item)?.count ?? 0;
+  if (want <= 0) return 0;
   const inv = getInventory(ctx, r.inventoryId);
   return Math.max(0, Math.min(want - countItem(inv, item) - incoming(ctx, r.id, item), capacityFor(ctx, inv, item)));
 }
 
-/** Find a job for an idle drone: a requester short of something a provider has. */
+export interface RequestStatus { item: string; count: number; have: number; short: number }
+
+/** Each request of a chest with what it holds and what it still lacks. */
+export function requestStatus(ctx: SimContext, r: ObjectState): RequestStatus[] {
+  if (!r.inventoryId) return [];
+  const inv = getInventory(ctx, r.inventoryId);
+  return requestsOf(r).map((q) => ({ ...q, have: countItem(inv, q.item), short: requestShort(ctx, r, q.item) }));
+}
+
+/** Find a delivery for an idle drone: a requester short of something a provider has. */
 function findJob(ctx: SimContext, port: ObjectState, f: DronePortFn): { from: ObjectState; to: ObjectState; item: string; n: number } | null {
   const chests = logisticChests(ctx).filter((o) => within(ctx, port, o, f.range));
   const providers = chests.filter((o) => o.state.logi === 'provide');
   for (const r of chests) {
-    if (r.state.logi !== 'request') continue;
-    const short = requestShort(ctx, r);
-    if (short <= 0) continue;
-    const item = String(r.state.reqItem);
-    const stackMax = ctx.content.maps.items.get(item)?.stackSize ?? 1;
-    for (const p of providers) {
-      if (p.id === r.id) continue;
-      const avail = countItem(getInventory(ctx, p.inventoryId!), item) - outgoing(ctx, p.id, item);
-      if (avail <= 0) continue;
-      return { from: p, to: r, item, n: Math.min(short, avail, f.carry, stackMax) };
+    for (const { item } of requestsOf(r)) {
+      const short = requestShort(ctx, r, item);
+      if (short <= 0) continue;
+      const stackMax = ctx.content.maps.items.get(item)?.stackSize ?? 1;
+      for (const p of providers) {
+        if (p.id === r.id) continue;
+        const avail = countItem(getInventory(ctx, p.inventoryId!), item) - outgoing(ctx, p.id, item);
+        if (avail <= 0) continue;
+        return { from: p, to: r, item, n: Math.min(short, avail, f.carry, stackMax) };
+      }
     }
   }
   return null;
@@ -145,33 +98,16 @@ function findJob(ctx: SimContext, port: ObjectState, f: DronePortFn): { from: Ob
 /** Where a drone carrying something it could not deliver takes it: a requester for it, else a provider with room. */
 function findDropOff(ctx: SimContext, port: ObjectState, f: DronePortFn, item: string): ObjectState | null {
   const chests = logisticChests(ctx).filter((o) => within(ctx, port, o, f.range));
-  return chests.find((o) => o.state.logi === 'request' && o.state.reqItem === item && requestShort(ctx, o) > 0)
+  return chests.find((o) => o.state.logi === 'request' && requestShort(ctx, o, item) > 0)
     ?? chests.find((o) => o.state.logi === 'provide' && capacityFor(ctx, getInventory(ctx, o.inventoryId!), item) > 0)
     ?? null;
-}
-
-/** Fly a drone toward a point; true once there. */
-function fly(ctx: SimContext, d: Drone, tx: number, ty: number, step: number): boolean {
-  const W = ctx.world.width;
-  const dx = wrapDx(d.x, tx, W), dy = ty - d.y;
-  const dist = Math.hypot(dx, dy);
-  if (dist <= step || dist < 0.05) {
-    d.x = ctx.world.wrap(tx);
-    d.y = ty;
-    return true;
-  }
-  d.x = ctx.world.wrap(d.x + (dx / dist) * step);
-  d.y += (dy / dist) * step;
-  return false;
-}
-
-function clearTask(d: Drone): void {
-  delete d.from; delete d.to; delete d.item; delete d.n;
 }
 
 /** Fast tier (0.25 s): drones take jobs, fly, load and unload. */
 export function updateDrones(ctx: SimContext, dt: number): void {
   const objs = ctx.state.objects;
+  // Plans settlers or drones are on, worked out only once some drone looks for work.
+  let claims: Set<string> | undefined;
   for (const [id, drones] of Object.entries(droneState(ctx))) {
     const port = objs[id];
     const f = port ? portFn(ctx, port.def) : undefined;
@@ -183,8 +119,12 @@ export function updateDrones(ctx: SimContext, dt: number): void {
     for (const d of drones) {
       const held = getInventory(ctx, d.inv).slots[0];
       if (d.s === 'idle') {
-        const job = held ? null : findJob(ctx, port, f);
-        if (job) {
+        const build = held ? null : findBuildJob(ctx, port, f, claims ??= busyPlans(ctx));
+        const job = held || build ? null : findJob(ctx, port, f);
+        if (build) {
+          takeBuildJob(d, build);
+          claims!.add(build.plan.id);
+        } else if (job) {
           Object.assign(d, { s: 'pickup', from: job.from.id, to: job.to.id, item: job.item, n: job.n });
         } else if (held) {
           const to = findDropOff(ctx, port, f, held.item);
@@ -194,7 +134,9 @@ export function updateDrones(ctx: SimContext, dt: number): void {
       if (d.s === 'idle') continue;
       busy = true;
       if (step <= 0) continue;
-      if (d.s === 'pickup') {
+      if (d.s === 'fetch' || d.s === 'build') {
+        stepBuild(ctx, port, d, step, share * dt);
+      } else if (d.s === 'pickup') {
         const from = d.from ? objs[d.from] : undefined;
         if (!from?.inventoryId || from.state.logi !== 'provide') { d.s = 'return'; clearTask(d); continue; }
         const c = centre(ctx, from);
@@ -241,28 +183,43 @@ export function updateDrones(ctx: SimContext, dt: number): void {
 /** Ports ask for power while a drone is out or has a job waiting. */
 const portDemand = (ctx: SimContext, o: ObjectState): boolean | undefined => (portFn(ctx, o.def) ? !!o.state.busy : undefined);
 
-/** Mark a chest as a provider or a requester (item and count), or take it out of logistics. */
+/**
+ * Mark a chest as a provider or a requester, or take it out of logistics. `request` with an item
+ * adds that item to the chest's requests (or changes its count); `unrequest` takes one away (the
+ * chest stays a requester). Switching to `request` keeps any requests the chest already had.
+ */
 export function setLogistics(ctx: SimContext, p: PlayerState, objectId: string, mode: string, item?: string, count?: number): string | null {
   const o = ctx.state.objects[objectId];
   if (!o) return 'no_object';
   if (!canUseObject(ctx, p, o)) return 'too_far';
   if (!logisticsCapable(ctx, o)) return 'not_a_chest';
-  if (mode === 'none') {
-    delete o.state.logi; delete o.state.reqItem; delete o.state.reqCount;
+  if (mode === 'none' || mode === 'provide') {
+    writeRequests(o, []);
+    if (mode === 'none') delete o.state.logi;
+    else o.state.logi = 'provide';
     return null;
   }
-  if (mode === 'provide') {
-    o.state.logi = 'provide';
-    delete o.state.reqItem; delete o.state.reqCount;
+  const list = o.state.logi === 'request' ? requestsOf(o) : [];
+  if (mode === 'unrequest') {
+    if (!item) return 'unknown_item';
+    writeRequests(o, list.filter((q) => q.item !== item));
     return null;
   }
   if (mode !== 'request') return 'bad_mode';
-  if (!item || !ctx.content.maps.items.has(item)) return 'unknown_item';
+  if (!item) {
+    o.state.logi = 'request';
+    writeRequests(o, list);
+    return null;
+  }
+  if (!ctx.content.maps.items.has(item)) return 'unknown_item';
   const n = Math.floor(Number(count ?? 0));
   if (!(n >= 1 && n <= 9999)) return 'bad_count';
+  const at = list.findIndex((q) => q.item === item);
+  if (at >= 0) list[at] = { item, count: n };
+  else if (list.length >= MAX_REQUESTS) return 'too_many_requests';
+  else list.push({ item, count: n });
   o.state.logi = 'request';
-  o.state.reqItem = item;
-  o.state.reqCount = n;
+  writeRequests(o, list);
   return null;
 }
 
