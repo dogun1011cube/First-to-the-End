@@ -160,6 +160,11 @@ export const CONTENT_SCHEMAS: Record<ContentKind, Schema> = {
     id: ID, name: S.text(),
     first: S.arr(S.obj({ ko: S.str(), en: S.str() }), { minItems: 1 }), second: S.arr(S.obj({ ko: S.str(), en: S.str() }), { minItems: 1 }),
     skins: S.arr(COLOR, { minItems: 1 }), hairs: S.arr(COLOR, { minItems: 1 }), outfits: S.arr(COLOR, { minItems: 1 }),
+    merchants: S.opt(S.arr(S.obj({
+      id: ID, name: S.text(), desc: S.text(true),
+      stock: S.arr(S.obj({ item: ID, target: S.int({ min: 1 }) }), { minItems: 1 }),
+      after: S.opt(S.int({ min: 0 })), weight: S.opt(S.num({ min: 0 })),
+    }))),
   }),
 };
 

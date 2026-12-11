@@ -7,6 +7,15 @@ import type { Notice } from '../../sim/events';
 import { DAY } from '../../sim/state';
 import { getLang, hasKey, L, t } from '../i18n';
 
+/** A walking merchant's trade, by its merchant kind id (in any culture). */
+export function tradeName(content: ContentDB, id: string): string {
+  for (const c of content.maps.cultures.values()) {
+    const k = c.merchants?.find((m) => m.id === id);
+    if (k) return L(k.name, id);
+  }
+  return id;
+}
+
 export function itemName(content: ContentDB, id: string): string {
   const d = content.maps.items.get(id);
   return d ? L(d.name, id) : id;
@@ -77,6 +86,7 @@ export function resolveParams(content: ContentDB, params: Record<string, string 
   if (typeof params.attr === 'string') out.attr = attrName(content, params.attr);
   if (typeof params.cause === 'string') out.cause = causeName(params.cause, content);
   if (typeof params.key === 'string') out.key = discoveryName(content, params.key);
+  if (typeof params.trade === 'string') out.trade = tradeName(content, params.trade);
   if (typeof params.skill === 'string' && hasKey(`npcskill.${params.skill}`)) out.skill = t(`npcskill.${params.skill}`);
   if (typeof params.mode === 'string') out.mode = hasKey(`mode.${params.mode}`) ? t(`mode.${params.mode}`) : params.mode;
   // People are named per language; house verdicts and traits are translated.

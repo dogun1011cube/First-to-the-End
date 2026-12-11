@@ -78,6 +78,8 @@ export interface NpcState {
   marketId?: string;
   post?: { x: number; y: number };
   departAt?: number;
+  /** A merchant's trade (a culture's merchant kind id); absent for merchants from before trades. */
+  trade?: string;
   /** Last player talk per player id (time). */
   talkedAt: Record<string, number>;
   lastChat?: number;
@@ -121,7 +123,8 @@ export interface SettlementState {
   nextArrival: number;
   /** A settler is on the way (arrives at this time). */
   incoming?: number;
-  merchant: { nextVisit: number; visits: number };
+  /** Walking merchants: when the next is due, how many have come, and the trade of the last. */
+  merchant: { nextVisit: number; visits: number; lastKind?: string };
   /** Settlers who have ever arrived (for names/statistics). */
   arrived: number;
   /** The storyteller (absent until the first settler arrives). */

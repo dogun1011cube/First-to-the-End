@@ -471,6 +471,20 @@ export interface CultureDef {
   skins: string[];
   hairs: string[];
   outfits: string[];
+  /** The trades its walking merchants follow (one is picked per visit; see settlement/merchant). */
+  merchants?: MerchantKindDef[];
+}
+
+export interface MerchantKindDef {
+  id: string;
+  name: LocalizedText;
+  desc?: LocalizedText;
+  /** What they bring: each item and how many (the stall's target stock). */
+  stock: Array<{ item: string; target: number }>;
+  /** Visits the village must have had before this trade first comes. */
+  after?: number;
+  /** Relative chance among the trades that can come (default 1). */
+  weight?: number;
 }
 
 /** Loot table rolled when a worldgen container is first opened. */

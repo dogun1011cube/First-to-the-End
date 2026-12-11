@@ -321,6 +321,14 @@ function crossValidate(db: ContentDB): string[] {
     for (const k of Object.keys(g.reward?.skills ?? {})) if (!['farming', 'hauling', 'building', 'combat'].includes(k)) e.push(`goal ${g.id}: unknown reward skill ${k}`);
     if (g.reward?.gift && !db.maps.loot.has(g.reward.gift)) e.push(`goal ${g.id}: unknown gift loot table ${g.reward.gift}`);
   }
+  const kinds = new Set<string>();
+  for (const c of db.maps.cultures.values()) {
+    for (const k of c.merchants ?? []) {
+      if (kinds.has(k.id)) e.push(`culture ${c.id}: merchant kind ${k.id} defined twice`);
+      kinds.add(k.id);
+      for (const st of k.stock) if (!hasItem(st.item)) e.push(`culture ${c.id}: merchant ${k.id} sells unknown item ${st.item}`);
+    }
+  }
   const sc = findCycle(db.list('skills'));
   if (sc) e.push(`skill prerequisite cycle: ${sc.join(' -> ')}`);
   const tc = findCycle(db.list('techs').map((t) => ({ id: t.id, prerequisites: [...t.prerequisites, ...(t.anyOf ?? [])] })));

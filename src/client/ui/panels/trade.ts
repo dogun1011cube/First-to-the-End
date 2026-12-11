@@ -8,7 +8,7 @@ import { Panel, invSig, type UiHost } from './base';
 import { h, clear } from '../dom';
 import { button } from '../widgets';
 import { getLang, t } from '../../i18n';
-import { errorText, fmt, itemName, objectName } from '../format';
+import { errorText, fmt, itemName, objectName, tradeName } from '../format';
 import { bindItemTip } from '../tooltip';
 import { iconUrl } from '../../render/art';
 import { audio } from '../../audio';
@@ -75,7 +75,9 @@ export class TradePanel extends Panel {
     const ctx = this.session.sim.ctx;
     const o = this.session.sim.state.objects[this.objectId];
     const merchant = m.npcId ? (this.session.sim.state.ext.settlement as SettlementState | undefined)?.npcs[m.npcId] : undefined;
-    this.titleEl.textContent = o ? objectName(this.content, o.def) : merchant ? `${t('panel.trade')} — ${npcName(merchant, getLang())}` : t('panel.trade');
+    this.titleEl.textContent = o ? objectName(this.content, o.def)
+      : merchant?.trade ? t('trade.titleTrade', { trade: tradeName(this.content, merchant.trade), name: npcName(merchant, getLang()) })
+      : merchant ? `${t('panel.trade')} — ${npcName(merchant, getLang())}` : t('panel.trade');
     this.searchEl = h('input.search', { type: 'search', placeholder: t('trade.search'), value: this.search });
     this.searchEl.addEventListener('input', () => { this.search = this.searchEl!.value; this.invalidate(); this.update(0); });
 

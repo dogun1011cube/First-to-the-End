@@ -28,7 +28,7 @@ import { processCommand } from '../../src/sim/commands';
 import { checkHouse, refreshHouse } from '../../src/sim/settlement/housing';
 import { createNpc, computeMood, killNpc, LEAVE_AFTER, moodParts } from '../../src/sim/settlement/npcs';
 import { ARRIVAL_DELAY, moveIn } from '../../src/sim/settlement/village';
-import { currentMerchant, npcMarketId } from '../../src/sim/settlement/merchant';
+import { currentMerchant, merchantKind, merchantKinds, npcMarketId } from '../../src/sim/settlement/merchant';
 import { findRoute } from '../../src/sim/settlement/path';
 import { argueChance, finishChat, FRIEND_TEACH, startBrawl, teach, TEACH_GAP, TEACH_RATE } from '../../src/sim/settlement/social';
 import { director, eventAllowed, FESTIVAL_LENGTH, RALLY_DOOR_OUT, RALLY_GATE_IN, RALLY_HOUSE_OUT, raidAlarm, raidSize, startFestival, startRaid, startSickness, startVisitor, visitorWouldStay } from '../../src/sim/settlement/director';
@@ -1515,6 +1515,40 @@ describe('merchant', () => {
     expect(settlement(sim.ctx).merchant.visits).toBe(1);
     expect(settlement(sim.ctx).merchant.nextVisit).toBe(DAY * 8);
     expect(money0).toBeDefined();
+  });
+  it('each merchant follows a trade and brings its wares; trades take turns, and the tinker comes later', () => {
+    const v = village({ settler: true });
+    const { sim } = v;
+    const kinds = merchantKinds(sim.ctx);
+    expect(kinds.map((k) => k.id).sort()).toEqual(['herbalist', 'peddler', 'smith', 'tinker']);
+    const seen: string[] = [];
+    for (let visit = 0; visit < 12; visit++) {
+      const day = 5 + visit * 3;
+      sim.state.meta.time = DAY * day + DAY * 0.32;
+      sim.advance(11);
+      const m = currentMerchant(sim.ctx)!;
+      expect(m).toBeDefined();
+      const kind = merchantKind(sim.ctx, m.trade)!;
+      expect(kind).toBeDefined();
+      // The stall holds exactly that trade's wares.
+      const market = sim.state.markets[npcMarketId(m.id)]!;
+      expect(Object.keys(market.goods).sort()).toEqual(kind.stock.map((st) => st.item).sort());
+      for (const st of kind.stock) expect(market.goods[st.item]!.stock).toBe(st.target);
+      // Never the same trade twice running; the tinker only once the village has had three visits.
+      if (seen.length) expect(kind.id).not.toBe(seen[seen.length - 1]);
+      if (kind.id === 'tinker') expect(seen.length).toBeGreaterThanOrEqual(3);
+      expect(sim.ctx.transient.notices.some((n) => n.key === 'msg.merchantArrivedTrade' && n.params?.trade === kind.id)).toBe(true);
+      seen.push(kind.id);
+      sim.state.meta.time = DAY * day + DAY * 0.8;
+      sim.advance(11);
+      expect(currentMerchant(sim.ctx)?.leaving ?? true).toBe(true);
+      // Gone from the world before the next visit is due.
+      for (const n of Object.values(settlement(sim.ctx).npcs)) if (n.role === 'merchant') delete settlement(sim.ctx).npcs[n.id];
+    }
+    expect(settlement(sim.ctx).merchant.visits).toBe(12);
+    expect(settlement(sim.ctx).merchant.lastKind).toBe(seen[seen.length - 1]);
+    // Over a dozen visits more than two trades come.
+    expect(new Set(seen).size).toBeGreaterThanOrEqual(3);
   });
 });
 

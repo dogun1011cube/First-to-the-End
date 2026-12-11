@@ -15,7 +15,7 @@ import { Panel, invSig, type UiHost } from './base';
 import { h } from '../dom';
 import { bar, button, setBar, slotEl, fillSlot } from '../widgets';
 import { getLang, L, t } from '../../i18n';
-import { clockText, errorText, fmt, itemName, resolveParams } from '../format';
+import { clockText, errorText, fmt, itemName, resolveParams, tradeName } from '../format';
 import { bindItemTip } from '../tooltip';
 import { audio } from '../../audio';
 import { DAY } from '../../../sim/state';
@@ -27,6 +27,7 @@ import { heldTool, toolUsesOf, villageStock, type ToolUse } from '../../../sim/s
 import { planList } from '../../../sim/settlement/construction';
 import { TALK_RANGE } from '../../../sim/settlement/commands';
 import { raidAlarm } from '../../../sim/settlement/director';
+import { merchantKind, merchantKinds } from '../../../sim/settlement/merchant';
 import { wrapDx } from '../../../sim/world/constants';
 
 const MOOD_COLOR: Record<string, string> = { happy: '#6ad04a', content: '#a0d050', okay: '#e0c040', unhappy: '#e08040', miserable: '#e04040' };
@@ -268,7 +269,19 @@ export class VillagePanel extends Panel {
     if (s.incoming !== undefined) people.appendChild(h('div.good-note', null, t('village.incoming')));
     const m = Object.values(s.npcs).find((n) => n.role === 'merchant');
     people.appendChild(h('div.section-title', null, `⚖ ${t('village.merchant')}`));
-    people.appendChild(h('div.dim', null, m ? t('village.merchantHere', { name: npcName(m, lang) }) : t('village.merchantNext', { d: Math.floor(Math.max(s.merchant.nextVisit, ctx.now) / DAY) + 1 })));
+    const kind = m ? merchantKind(ctx, m.trade) : undefined;
+    if (m && kind) {
+      people.appendChild(h('div.dim', null, t('village.merchantHereTrade', { trade: L(kind.name, kind.id), name: npcName(m, lang) })));
+      if (kind.desc) people.appendChild(h('div.dim', null, L(kind.desc, '')));
+    } else people.appendChild(h('div.dim', null, m ? t('village.merchantHere', { name: npcName(m, lang) }) : t('village.merchantNext', { d: Math.floor(Math.max(s.merchant.nextVisit, ctx.now) / DAY) + 1 })));
+    const kinds = merchantKinds(ctx);
+    if (kinds.length) {
+      const list = kinds.map((k) => {
+        const later = (k.after ?? 0) - s.merchant.visits;
+        return later > 0 ? t('village.tradeLater', { trade: tradeName(this.content, k.id), n: later }) : tradeName(this.content, k.id);
+      }).join(', ');
+      people.appendChild(h('div.dim', { 'data-tip': kinds.map((k) => `${L(k.name, k.id)}: ${k.desc ? L(k.desc, '') : ''}`).join('\n') }, t('village.merchantTrades', { list })));
+    }
     people.appendChild(this.events(s));
 
     const homes = h('div.char-col', null, h('div.section-title', null, t('village.houses')));

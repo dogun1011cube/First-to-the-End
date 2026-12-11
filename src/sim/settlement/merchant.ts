@@ -4,9 +4,16 @@
  * it, trades through an ordinary market (stall stock and half a stall's coin, minted on arrival
  * and recorded in the ledger) and leaves in the evening, taking what is left of their till (burned)
  * and their goods with them. Visits only start while a player is near the village to see them.
+ *
+ * Each merchant follows a trade (the wanderer culture's `merchants` in content/core/cultures.json):
+ * a peddler, a smith, a herbalist, a tinker… and brings that trade's wares. The trade is picked
+ * per visit by weight among those the village has had visits enough for (`after`), never the same
+ * one twice running when another can come. Without any trades in content, a merchant sells a
+ * caravan stall's supplies.
  */
 import { notify, type SimContext } from '../context';
 import type { MarketState } from '../state';
+import type { MerchantKindDef } from '../content/types';
 import { DAY } from '../state';
 import { burn, ensureGood, goodPrice, marketFn, mint } from '../economy/market';
 import { wrapDx } from '../world/constants';
@@ -44,7 +51,31 @@ export function currentMerchant(ctx: SimContext): NpcState | undefined {
   return Object.values(settlement(ctx).npcs).find((n) => n.role === 'merchant');
 }
 
-function openMarket(ctx: SimContext, n: NpcState): MarketState | null {
+/** The trades walking merchants follow (the wanderer culture's merchant kinds). */
+export function merchantKinds(ctx: SimContext): MerchantKindDef[] {
+  return ctx.content.maps.cultures.get('wanderer')?.merchants ?? [];
+}
+
+export function merchantKind(ctx: SimContext, id: string | undefined): MerchantKindDef | undefined {
+  return id ? merchantKinds(ctx).find((k) => k.id === id) : undefined;
+}
+
+/** The trade of the next visit: by weight among those due, not the last one again if another can come. */
+export function pickMerchantKind(ctx: SimContext): MerchantKindDef | undefined {
+  const s = settlement(ctx).merchant;
+  let due = merchantKinds(ctx).filter((k) => (k.after ?? 0) <= s.visits && (k.weight ?? 1) > 0);
+  if (due.length > 1) due = due.filter((k) => k.id !== s.lastKind);
+  if (!due.length) return undefined;
+  const total = due.reduce((a, k) => a + (k.weight ?? 1), 0);
+  let r = ctx.rng('merchant.kind').next() * total;
+  for (const k of due) {
+    r -= k.weight ?? 1;
+    if (r < 0) return k;
+  }
+  return due[due.length - 1];
+}
+
+function openMarket(ctx: SimContext, n: NpcState, kind?: MerchantKindDef): MarketState | null {
   const fn = marketFn(ctx, 'trader_stall');
   if (!fn) return null;
   const id = npcMarketId(n.id);
@@ -52,10 +83,12 @@ function openMarket(ctx: SimContext, n: NpcState): MarketState | null {
   const m: MarketState = { id, name: 'merchant', ownerFaction: 'wanderers', npcId: n.id, x: n.x, treasury, taxRate: 0, goods: {}, volume: {}, lastDay: Math.floor(ctx.now / DAY) };
   ctx.state.markets[id] = m;
   if (treasury > 0) mint(ctx, treasury, `merchant:${id}`);
-  for (const s of fn.stock) {
+  // A trade brings its own wares; without one, a share of a caravan stall's.
+  const stock = kind ? kind.stock : fn.stock.map((s) => ({ item: s.item, target: Math.max(2, Math.round(s.target * 0.6)) }));
+  for (const s of stock) {
     const g = ensureGood(ctx, m, s.item);
     if (!g) continue;
-    g.target = Math.max(2, Math.round(s.target * 0.6));
+    g.target = s.target;
     g.stock = g.target;
     g.price = round2(goodPrice(g));
   }
@@ -99,13 +132,19 @@ export function updateMerchant(ctx: SimContext): void {
   const from = findStandSpot(ctx, ctx.world.wrap(centre.x + side * 40), ctx.world.surfaceY(ctx.world.wrap(centre.x + side * 40)) - 4, NPC_W, NPC_H);
   const post = nearestStandSpot(ctx, ctx.world.wrap(centre.x + side * 7), centre.y, NPC_W, NPC_H);
   const n = createNpc(ctx, { role: 'merchant', culture: 'wanderer', x: from.x, y: from.y });
+  const kind = pickMerchantKind(ctx);
+  if (kind) {
+    n.trade = kind.id;
+    s.merchant.lastKind = kind.id;
+  }
   n.post = post;
   n.task = { kind: 'visit', x: post.x, y: post.y, since: ctx.now };
   const endOfDay = Math.floor(ctx.now / DAY) * DAY + CLOSE_AT * DAY;
   n.departAt = Math.min(ctx.now + VISIT_LENGTH, endOfDay);
-  openMarket(ctx, n);
+  openMarket(ctx, n, kind);
   s.merchant.visits++;
   s.merchant.nextVisit = Math.floor(ctx.now / DAY) * DAY + VISIT_EVERY * DAY;
-  notify(ctx, undefined, 'msg.merchantArrived', { nameKo: n.name.ko, nameEn: n.name.en }, 'good');
-  ctx.events.emit('history.recorded', { kind: 'merchant', text: 'hist.merchantVisit', data: { nameKo: n.name.ko, nameEn: n.name.en }, importance: 0.3 });
+  const who = { nameKo: n.name.ko, nameEn: n.name.en, ...(kind ? { trade: kind.id } : {}) };
+  notify(ctx, undefined, kind ? 'msg.merchantArrivedTrade' : 'msg.merchantArrived', who, 'good');
+  ctx.events.emit('history.recorded', { kind: 'merchant', text: kind ? 'hist.merchantVisitTrade' : 'hist.merchantVisit', data: who, importance: 0.3 });
 }

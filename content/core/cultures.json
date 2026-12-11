@@ -319,6 +319,233 @@
    "#3a3a44",
    "#40a0a0",
    "#a84040"
+  ],
+  "merchants": [
+   {
+    "id": "peddler",
+    "name": {
+     "en": "Peddler",
+     "ko": "행상인"
+    },
+    "desc": {
+     "en": "Everyday supplies: light, rope, food, seeds and nails.",
+     "ko": "생필품: 횃불, 밧줄, 음식, 씨앗, 못."
+    },
+    "weight": 3,
+    "stock": [
+     {
+      "item": "torch_item",
+      "target": 24
+     },
+     {
+      "item": "rope",
+      "target": 16
+     },
+     {
+      "item": "bread",
+      "target": 8
+     },
+     {
+      "item": "cooked_meat",
+      "target": 8
+     },
+     {
+      "item": "water_flask",
+      "target": 10
+     },
+     {
+      "item": "bandage",
+      "target": 6
+     },
+     {
+      "item": "grain_seeds",
+      "target": 10
+     },
+     {
+      "item": "potato_seeds",
+      "target": 10
+     },
+     {
+      "item": "sapling",
+      "target": 4
+     },
+     {
+      "item": "nails",
+      "target": 30
+     },
+     {
+      "item": "coal",
+      "target": 16
+     },
+     {
+      "item": "cloth",
+      "target": 6
+     },
+     {
+      "item": "empty_flask",
+      "target": 8
+     }
+    ]
+   },
+   {
+    "id": "smith",
+    "name": {
+     "en": "Travelling Smith",
+     "ko": "떠돌이 대장장이"
+    },
+    "desc": {
+     "en": "Metal: ingots, iron tools and arms, arrows and armour.",
+     "ko": "쇠붙이: 주괴, 철 도구와 무기, 화살, 갑옷."
+    },
+    "weight": 2,
+    "stock": [
+     {
+      "item": "iron_ingot",
+      "target": 12
+     },
+     {
+      "item": "copper_ingot",
+      "target": 10
+     },
+     {
+      "item": "tin_ingot",
+      "target": 8
+     },
+     {
+      "item": "nails",
+      "target": 40
+     },
+     {
+      "item": "arrow",
+      "target": 40
+     },
+     {
+      "item": "bow",
+      "target": 2
+     },
+     {
+      "item": "iron_pickaxe",
+      "target": 1
+     },
+     {
+      "item": "iron_axe",
+      "target": 1
+     },
+     {
+      "item": "iron_sword",
+      "target": 1
+     },
+     {
+      "item": "iron_helmet",
+      "target": 1
+     },
+     {
+      "item": "iron_chestplate",
+      "target": 1
+     },
+     {
+      "item": "leather",
+      "target": 8
+     }
+    ]
+   },
+   {
+    "id": "herbalist",
+    "name": {
+     "en": "Herbalist",
+     "ko": "약초상"
+    },
+    "desc": {
+     "en": "Herbs, tea, bandages, hearty food, and plenty of seeds and saplings.",
+     "ko": "약초, 차, 붕대, 든든한 음식, 넉넉한 씨앗과 묘목."
+    },
+    "weight": 2,
+    "stock": [
+     {
+      "item": "herb",
+      "target": 16
+     },
+     {
+      "item": "herbal_tea",
+      "target": 8
+     },
+     {
+      "item": "bandage",
+      "target": 12
+     },
+     {
+      "item": "stew",
+      "target": 6
+     },
+     {
+      "item": "bread",
+      "target": 8
+     },
+     {
+      "item": "mushroom",
+      "target": 10
+     },
+     {
+      "item": "grain_seeds",
+      "target": 16
+     },
+     {
+      "item": "potato_seeds",
+      "target": 16
+     },
+     {
+      "item": "sapling",
+      "target": 10
+     }
+    ]
+   },
+   {
+    "id": "tinker",
+    "name": {
+     "en": "Tinker",
+     "ko": "땜장이"
+    },
+    "desc": {
+     "en": "Machine parts: gears, wire, circuits, pipe, glass and steel. Comes once the village is known on the roads.",
+     "ko": "기계 부품: 톱니, 전선, 회로, 관, 유리, 강철. 마을이 길손들에게 알려진 뒤에 옵니다."
+    },
+    "weight": 1.5,
+    "after": 3,
+    "stock": [
+     {
+      "item": "gear",
+      "target": 12
+     },
+     {
+      "item": "wire",
+      "target": 20
+     },
+     {
+      "item": "circuit",
+      "target": 4
+     },
+     {
+      "item": "pipe",
+      "target": 12
+     },
+     {
+      "item": "glass",
+      "target": 12
+     },
+     {
+      "item": "steel_ingot",
+      "target": 6
+     },
+     {
+      "item": "copper_ingot",
+      "target": 12
+     },
+     {
+      "item": "plastic",
+      "target": 6
+     }
+    ]
+   }
   ]
  }
 ]
