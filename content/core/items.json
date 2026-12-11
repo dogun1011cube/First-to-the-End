@@ -850,6 +850,47 @@
   "icon": "🛡"
  },
  {
+  "id": "rocket_fuel",
+  "name": {
+   "en": "Rocket Fuel",
+   "ko": "로켓 연료"
+  },
+  "desc": {
+   "en": "Dense fuel refined from crude oil and solid fuel. Rockets will need a lot of it.",
+   "ko": "원유와 고체 연료로 정제한 고밀도 연료. 로켓에 많이 들어갑니다."
+  },
+  "category": "fuel",
+  "material": "oil",
+  "stackSize": 20,
+  "weight": 2,
+  "volume": 1.5,
+  "value": 60,
+  "color": "#d06030",
+  "icon": "⛽",
+  "fuel": {
+   "energy": 160
+  }
+ },
+ {
+  "id": "rocket_part",
+  "name": {
+   "en": "Rocket Part",
+   "ko": "로켓 부품"
+  },
+  "desc": {
+   "en": "A finished rocket section: hull, guidance and fuel. A rocket is built from many of these.",
+   "ko": "선체·유도 장치·연료가 들어간 완성 로켓 마디. 로켓은 이것 여러 개로 쌓아 올립니다."
+  },
+  "category": "component",
+  "material": "titanium",
+  "stackSize": 10,
+  "weight": 20,
+  "volume": 8,
+  "value": 900,
+  "color": "#c8ccd4",
+  "icon": "🚀"
+ },
+ {
   "id": "thruster_core",
   "name": {
    "en": "Thruster Core",
@@ -4600,6 +4641,78 @@
   "color": "#56606c",
   "place": {
    "object": "oil_refinery"
+  },
+  "art": {
+   "shape": "object"
+  }
+ },
+ {
+  "id": "arc_smelter",
+  "name": {
+   "en": "Arc Smelter",
+   "ko": "아크 제련기"
+  },
+  "desc": {
+   "en": "Automatic arc furnace: silicon, titanium and steel by itself while powered (250 W).",
+   "ko": "전력(250W)으로 실리콘·티타늄·강철을 스스로 제련하는 자동 아크로."
+  },
+  "category": "placeable",
+  "material": "iron",
+  "stackSize": 5,
+  "weight": 40,
+  "volume": 16,
+  "value": 320,
+  "color": "#6a5048",
+  "place": {
+   "object": "arc_smelter"
+  },
+  "art": {
+   "shape": "object"
+  }
+ },
+ {
+  "id": "circuit_factory",
+  "name": {
+   "en": "Circuit Factory",
+   "ko": "회로 공장"
+  },
+  "desc": {
+   "en": "Makes electronics by itself while powered (200 W): circuits from wire, silicon and plastic, and more.",
+   "ko": "전력(200W)으로 전자 부품을 스스로 만듭니다. 구리선·실리콘·플라스틱으로 회로를 찍어 냅니다."
+  },
+  "category": "placeable",
+  "material": "iron",
+  "stackSize": 5,
+  "weight": 40,
+  "volume": 16,
+  "value": 380,
+  "color": "#3a6a58",
+  "place": {
+   "object": "circuit_factory"
+  },
+  "art": {
+   "shape": "object"
+  }
+ },
+ {
+  "id": "assembly_plant",
+  "name": {
+   "en": "Assembly Plant",
+   "ko": "조립 공장"
+  },
+  "desc": {
+   "en": "Assembles heavy parts by itself while powered (300 W): frames, motors' big brothers and rocket parts.",
+   "ko": "전력(300W)으로 무거운 부품을 스스로 조립합니다. 강철 뼈대와 로켓 부품까지 만듭니다."
+  },
+  "category": "placeable",
+  "material": "iron",
+  "stackSize": 5,
+  "weight": 60,
+  "volume": 16,
+  "value": 520,
+  "color": "#5a6270",
+  "place": {
+   "object": "assembly_plant"
   },
   "art": {
    "shape": "object"

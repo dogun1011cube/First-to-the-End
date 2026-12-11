@@ -423,6 +423,48 @@ const OBJ: Record<string, ObjPainter> = {
     if (f > 0) flame(b, W - 4, 2, 2, f, [p[0]!, hex('#ff8a2a'), hex('#ffc040'), hex('#fff0a0')]);
     b.set(4, H - 4, f > 0 ? p[3]! : shade(p[3]!, 0.4)); b.set(13, H - 4, f > 0 ? p[3]! : shade(p[3]!, 0.4));
   },
+  arcsmelter(b, p, f, W, H) {
+    // A squat brick hearth under a steel hood with three graphite electrodes; blue-white arcs dance
+    // between them while it runs.
+    b.rect(1, H - 10, W - 2, 10, p[1]!);
+    for (let y = H - 8; y < H - 1; y += 3) b.hline(1, W - 2, y, shade(p[1]!, 0.75));
+    b.hline(1, W - 2, H - 10, p[2]!); b.hline(0, W - 1, H - 1, p[0]!);
+    b.rect(3, 4, W - 6, H - 14, p[2]!); b.hline(3, W - 4, 4, mix(p[2]!, hex('#ffffff'), 0.25)); b.vline(W - 4, 4, H - 11, p[0]!);
+    for (const x of [7, 12, 17]) {
+      b.vline(x, 0, H - 11, hex('#3a3a3e')); b.set(x, 0, hex('#6a6a70'));
+      if (f > 0 && (x + f) % 2 === 0) { b.set(x - 1, H - 12, p[3]!); b.set(x + 1, H - 13, mix(p[3]!, hex('#ffffff'), 0.5)); }
+    }
+    b.rect(5, H - 7, W - 10, 3, f > 0 ? hex('#ff9a3a') : shade(hex('#ff9a3a'), 0.2));
+    if (f > 0) b.hline(6 + (f % 4), 9 + (f % 4), H - 6, hex('#fff0b0'));
+  },
+  circuitfab(b, p, f, W, H) {
+    // A clean-room cabinet: a window onto a board under a pick-and-place head that steps across,
+    // and a row of status lights.
+    b.rect(0, 1, W, H - 1, p[1]!);
+    b.hline(0, W - 1, 1, p[2]!); b.vline(0, 1, H - 1, p[2]!); b.hline(0, W - 1, H - 1, p[0]!); b.vline(W - 1, 1, H - 1, p[0]!);
+    b.rect(3, 4, W - 6, 11, shade(p[1]!, 0.45));
+    b.rect(5, 11, W - 10, 3, hex('#2e7a3a'));
+    for (let x = 6; x < W - 6; x += 3) b.set(x, 12, hex('#d8c070'));
+    const hx = 6 + ((f * 4) % (W - 13));
+    b.hline(4, W - 5, 6, p[2]!); b.rect(hx, 7, 3, 2, p[2]!); b.set(hx + 1, 9, f > 0 ? p[3]! : shade(p[3]!, 0.3));
+    for (let i = 0; i < 4; i++) b.set(4 + i * 3, H - 4, f > 0 && (i + f) % 4 !== 0 ? p[3]! : shade(p[3]!, 0.3));
+    b.rect(W - 7, H - 6, 4, 3, p[0]!);
+  },
+  assembly(b, p, f, W, H) {
+    // A gantry over a long work bed: two arms swing in turn over a part taking shape; hazard
+    // stripes along the base.
+    b.rect(0, H - 4, W, 4, p[0]!);
+    for (let x = 0; x < W; x += 4) { b.set(x, H - 3, p[3]!); b.set(x + 1, H - 3, p[3]!); }
+    b.rect(0, 0, 2, H - 4, p[1]!); b.rect(W - 2, 0, 2, H - 4, p[1]!); b.rect(0, 0, W, 2, p[2]!);
+    b.rect(3, H - 7, W - 6, 3, p[2]!); b.hline(3, W - 4, H - 7, mix(p[2]!, hex('#ffffff'), 0.2));
+    b.rect(12, H - 11, 8, 4, hex('#a7b2c0')); b.hline(12, 19, H - 11, hex('#d0d8e0'));
+    const arm = (x: number, phase: number) => {
+      const reach = [0, 2, 4, 2][(f + phase) % 4]!;
+      b.vline(x, 2, 6 + reach, p[2]!); b.hline(x - 1, x + 1, 7 + reach, p[3]!);
+    };
+    arm(9, 0); arm(22, 2);
+    b.rect(W - 6, 4, 2, 2, f > 0 ? hex('#5aff8a') : hex('#4a2a2a'));
+  },
   droneport(b, p, f, W, H) {
     // A landing pad on a squat housing with a mast light that blinks while drones are out.
     b.rect(1, 6, W - 2, H - 6, p[1]!); b.hline(1, W - 2, 6, p[2]!); b.vline(W - 2, 6, H - 1, p[0]!);
@@ -563,7 +605,7 @@ const OBJ_FRAMES: Record<string, { n: number; fps: number }> = {
   // Machines animate only while running (see the object renderer); frame 0 is "off".
   generator: { n: 4, fps: 0.15 }, elamp: { n: 2, fps: 0 }, belt: { n: 4, fps: 0.1 }, inserter: { n: 5, fps: 0.16 }, battery: { n: 5, fps: 0 }, efurnace: { n: 4, fps: 0.2 }, autocrafter: { n: 4, fps: 0.25 },
   // Pipes: one frame per set of joined sides. Outlets: closed/open. Pumps and sprinklers run like machines.
-  ramp: { n: 4, fps: 0.1 }, sorter: { n: 4, fps: 0.1 }, merger: { n: 4, fps: 0.1 }, steamengine: { n: 4, fps: 0.18 }, lavagen: { n: 4, fps: 0.3 }, pumpjack: { n: 4, fps: 0.22 }, droneport: { n: 2, fps: 0.5 }, refinery: { n: 4, fps: 0.2 }, fusebox: { n: 2, fps: 0 },
+  ramp: { n: 4, fps: 0.1 }, sorter: { n: 4, fps: 0.1 }, merger: { n: 4, fps: 0.1 }, steamengine: { n: 4, fps: 0.18 }, lavagen: { n: 4, fps: 0.3 }, pumpjack: { n: 4, fps: 0.22 }, droneport: { n: 2, fps: 0.5 }, refinery: { n: 4, fps: 0.2 }, fusebox: { n: 2, fps: 0 }, arcsmelter: { n: 4, fps: 0.12 }, circuitfab: { n: 4, fps: 0.25 }, assembly: { n: 4, fps: 0.3 },
   pipe: { n: 16, fps: 0 }, pump: { n: 3, fps: 0.15 }, outlet: { n: 2, fps: 0 }, sprinkler: { n: 3, fps: 0.2 },
 };
 

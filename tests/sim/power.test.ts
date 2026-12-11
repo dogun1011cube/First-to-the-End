@@ -350,4 +350,39 @@ describe('power and machines', () => {
     r.sim.advance(10);
     expect(Number(r.gen.state.heat)).toBeGreaterThan(0);
   });
+  it('arc smelter, circuit factory and assembly plant run the late chain; rocket parts are machine-only', () => {
+    const line = (machine: string, items: Record<string, number>) => {
+      const r = setup();
+      grant(r.sim, r.p, 'electronics', 'rocketry', 'automation_tech', 'industrialization', 'petrochemistry');
+      r.p.location.x = r.x + 6;
+      const gens = [0, 2, 4].map((dx) => r.put('burner_generator', dx));
+      for (const g of gens) r.fill(g, { coal: 20 });
+      const m = r.put(machine, 6);
+      const w = r.sim.ctx.content.object(machine).size[0];
+      const chest = r.put('chest', 6 + w);
+      r.put('power_pole', 7 + w); // a wide machine's centre is too far to touch the last generator
+      r.fill(chest, items);
+      expect(networkOf(r.sim.ctx, m.id)).toBe(networkOf(r.sim.ctx, gens[0]!.id));
+      return { ...r, m, chest };
+    };
+    const arc = line('arc_smelter', { quartz: 4, coal: 4 });
+    expect(arc.sim.command(arc.p.id, { type: 'setRecipe', objectId: arc.m.id, recipe: 'silicon' }).ok).toBe(true);
+    arc.sim.advance(36);
+    expect(arc.has(arc.chest, 'silicon')).toBe(2);
+
+    const fab = line('circuit_factory', { wire: 9, silicon: 3, plastic: 3 });
+    expect(fab.sim.command(fab.p.id, { type: 'setRecipe', objectId: fab.m.id, recipe: 'iron_ingot' }).error).toBe('wrong_machine');
+    expect(fab.sim.command(fab.p.id, { type: 'setRecipe', objectId: fab.m.id, recipe: 'circuit' }).ok).toBe(true);
+    fab.sim.advance(16);
+    expect(fab.has(fab.chest, 'circuit')).toBe(1); // 18 s at speed 1.25
+    expect(networkOf(fab.sim.ctx, fab.m.id)!.overload).toBe(1);
+
+    const plant = line('assembly_plant', { hull_plate: 2, processor: 1, rocket_fuel: 2, steel_frame: 1 });
+    expect(plant.sim.command(plant.p.id, { type: 'setRecipe', objectId: plant.m.id, recipe: 'rocket_part' }).ok).toBe(true);
+    plant.sim.advance(32);
+    expect(plant.has(plant.chest, 'rocket_part')).toBe(1);
+    // By hand, at an assembler, a rocket part cannot be made.
+    const rp = plant.sim.ctx.content.maps.recipes.get('rocket_part')!;
+    expect(rp.industrial).toBe(true);
+  });
 });

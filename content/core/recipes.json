@@ -2393,6 +2393,43 @@
   }
  },
  {
+  "id": "rocket_part",
+  "category": "space",
+  "inputs": [
+   {
+    "item": "hull_plate",
+    "count": 2
+   },
+   {
+    "item": "processor",
+    "count": 1
+   },
+   {
+    "item": "rocket_fuel",
+    "count": 2
+   },
+   {
+    "item": "steel_frame",
+    "count": 1
+   }
+  ],
+  "outputs": [
+   {
+    "item": "rocket_part",
+    "count": 1
+   }
+  ],
+  "time": 30,
+  "xp": 24,
+  "station": "assembler",
+  "industrial": true,
+  "requires": {
+   "techs": [
+    "rocketry"
+   ]
+  }
+ },
+ {
   "id": "life_support_unit",
   "category": "space",
   "inputs": [
@@ -4283,6 +4320,114 @@
   }
  },
  {
+  "id": "arc_smelter",
+  "category": "power",
+  "inputs": [
+   {
+    "item": "steel_frame",
+    "count": 1
+   },
+   {
+    "item": "stone_brick",
+    "count": 12
+   },
+   {
+    "item": "wire",
+    "count": 10
+   },
+   {
+    "item": "circuit",
+    "count": 2
+   }
+  ],
+  "outputs": [
+   {
+    "item": "arc_smelter",
+    "count": 1
+   }
+  ],
+  "time": 14,
+  "xp": 14,
+  "station": "assembler",
+  "requires": {
+   "techs": [
+    "electronics"
+   ]
+  }
+ },
+ {
+  "id": "circuit_factory",
+  "category": "power",
+  "inputs": [
+   {
+    "item": "steel_frame",
+    "count": 1
+   },
+   {
+    "item": "motor",
+    "count": 2
+   },
+   {
+    "item": "circuit",
+    "count": 2
+   },
+   {
+    "item": "glass",
+    "count": 4
+   }
+  ],
+  "outputs": [
+   {
+    "item": "circuit_factory",
+    "count": 1
+   }
+  ],
+  "time": 16,
+  "xp": 16,
+  "station": "assembler",
+  "requires": {
+   "techs": [
+    "electronics"
+   ]
+  }
+ },
+ {
+  "id": "assembly_plant",
+  "category": "power",
+  "inputs": [
+   {
+    "item": "steel_frame",
+    "count": 3
+   },
+   {
+    "item": "motor",
+    "count": 4
+   },
+   {
+    "item": "processor",
+    "count": 2
+   },
+   {
+    "item": "circuit",
+    "count": 4
+   }
+  ],
+  "outputs": [
+   {
+    "item": "assembly_plant",
+    "count": 1
+   }
+  ],
+  "time": 20,
+  "xp": 20,
+  "station": "assembler",
+  "requires": {
+   "techs": [
+    "automation_tech"
+   ]
+  }
+ },
+ {
   "id": "refine_plastic",
   "category": "chemistry",
   "inputs": [],
@@ -4339,6 +4484,37 @@
   "requires": {
    "techs": [
     "petrochemistry"
+   ]
+  }
+ },
+ {
+  "id": "refine_rocket_fuel",
+  "category": "chemistry",
+  "inputs": [
+   {
+    "item": "solid_fuel",
+    "count": 2
+   }
+  ],
+  "outputs": [
+   {
+    "item": "rocket_fuel",
+    "count": 1
+   }
+  ],
+  "time": 12,
+  "xp": 8,
+  "station": "oil_refinery",
+  "industrial": true,
+  "fluids": [
+   {
+    "liquid": "oil",
+    "amount": 150
+   }
+  ],
+  "requires": {
+   "techs": [
+    "rocketry"
    ]
   }
  },
