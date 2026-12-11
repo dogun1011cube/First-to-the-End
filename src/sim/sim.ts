@@ -31,6 +31,7 @@ import { randomTicks, updatePlants } from './world/growth';
 import { applyEffect } from './actor/effects';
 import { disturbHabitat, ecologyDay, updateCreatures, updateSpawning } from './ecology/creatures';
 import { marketsDay, registerMarketListeners } from './economy/market';
+import { updateRoutes } from './economy/routes';
 import { registerPowerListeners, updatePower } from './industry/power';
 import { registerFluidListeners, updateFluids } from './industry/fluids';
 import { registerLogisticsListeners, updateBelts, updateInserters } from './industry/logistics';
@@ -140,6 +141,7 @@ export class Simulation {
     this.system({ id: 'factoryStats', tier: 'medium', dependsOn: ['power'], update: (c) => sampleFactory(c) });
     this.system({ id: 'spoilage', tier: 'slow', update: (c, dt) => updateSpoilage(c, dt) });
     this.system({ id: 'doors.mend', tier: 'slow', update: (c) => { if (c.authority) mendDoors(c); } });
+    this.system({ id: 'routes', tier: 'slow', update: (c) => updateRoutes(c) });
     this.system({ id: 'chunks.unload', tier: 'slow', update: () => this.unloadChunks() });
     ctx.events.on('day.started', () => {
       resetDailyWeather(ctx);

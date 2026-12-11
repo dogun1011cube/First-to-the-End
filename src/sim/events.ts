@@ -47,6 +47,9 @@ export interface GameEvents {
   'creature.spawned': { creatureId: string; species: string; x: number; y: number };
   'trade.completed': { marketId: string; buyer: string; seller: string; item: string; count: number; unitPrice: number; total: number; tax: number };
   'price.changed': { marketId: string; item: string; price: number; previous: number };
+  'route.opened': { routeId: string; from: string; to: string; by: string };
+  'route.closed': { routeId: string };
+  'caravan.arrived': { routeId: string; marketId: string; sold: number; coin: number; loaded: number };
   'effect.applied': { targetId: string; effect: string; stacks: number };
   'effect.expired': { targetId: string; effect: string };
   'vitals.critical': { playerId: string; vital: string };

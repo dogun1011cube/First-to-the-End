@@ -12,6 +12,7 @@ import { EQUIP_SLOTS, type AttrId, type EquipSlot } from './content/types';
 import { equipFromSlot, unequip, repairEquipped } from './actor/equipment';
 import { moveSlot, splitStack, sortInventory, Transaction, getInventory, makeStack } from './actor/inventory';
 import { buyFromMarket, sellToMarket, burn } from './economy/market';
+import { closeRoute, openRoute } from './economy/routes';
 import { startResearch, analyzeItem } from './research/research';
 import { spendAttributePoint, unlockSkill, respecSkills, respecCost } from './actor/progression';
 import { respawnPlayer } from './combat/damage';
@@ -189,6 +190,14 @@ registerCommand('rotate', { schema: S.obj({ type: str, objectId: str }), run: (c
 registerCommand('fluidToggle', { schema: S.obj({ type: str, objectId: str }), run: (ctx, p, c) => toggleFluid(ctx, p, c.objectId) });
 registerCommand('setFilter', { schema: S.obj({ type: str, objectId: str, item: S.opt(S.str()) }), run: (ctx, p, c) => setInserterFilter(ctx, p, c.objectId, c.item ?? null) });
 registerCommand('buy', { schema: S.obj({ type: str, market: str, item: str, count: int }), run: (ctx, p, c) => buyFromMarket(ctx, p, c.market, c.item, c.count) });
+registerCommand('openTradeRoute', {
+  schema: S.obj({ type: str, post: str, to: str }),
+  run: (ctx, p, c) => {
+    const r = openRoute(ctx, p, c.post, c.to);
+    return typeof r === 'string' ? r : { data: { routeId: r.id } };
+  },
+});
+registerCommand('closeTradeRoute', { schema: S.obj({ type: str, route: str }), run: (ctx, p, c) => closeRoute(ctx, p, c.route) });
 registerCommand('sell', { schema: S.obj({ type: str, market: str, item: str, count: int }), run: (ctx, p, c) => sellToMarket(ctx, p, c.market, c.item, c.count) });
 registerCommand('research', { schema: S.obj({ type: str, tech: str }), run: (ctx, p, c) => startResearch(ctx, p, c.tech) });
 registerCommand('analyze', { schema: S.obj({ type: str, slot: int }), run: (ctx, p, c) => analyzeItem(ctx, p, c.slot) });

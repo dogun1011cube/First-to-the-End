@@ -13,7 +13,9 @@ import { bindItemTip } from '../tooltip';
 import { iconUrl } from '../../render/art';
 import { audio } from '../../audio';
 import { marketAccess, marketIdFor, quoteBuy, quoteSell, wantMult } from '../../../sim/economy/market';
-import type { MarketState } from '../../../sim/state';
+import { DAY, type MarketState } from '../../../sim/state';
+import { MAX_ROUTES, routesOf, routeTargets, type TradeRoute } from '../../../sim/economy/routes';
+import { wrapDx } from '../../../sim/world/constants';
 import { npcName, type SettlementState } from '../../../sim/settlement/state';
 
 export class TradePanel extends Panel {
@@ -49,7 +51,61 @@ export class TradePanel extends Panel {
       return 'closed';
     }
     const goods = Object.entries(m.goods).map(([k, g]) => `${k}:${g.stock}`).join(',');
-    return `${p.wallet}|${m.treasury}|${goods}|${invSig(this.session.sim.state.inventories[p.inventoryId]?.slots)}|${this.search}`;
+    const routes = routesOf(this.session.sim.ctx, m.id).map((r) => `${r.id}:${r.trips}:${r.to}:${Math.ceil((r.next - this.session.sim.ctx.now) / (DAY / 24))}`).join(',');
+    return `${p.wallet}|${m.treasury}|${goods}|${invSig(this.session.sim.state.inventories[p.inventoryId]?.slots)}|${this.search}|${routes}`;
+  }
+
+  /** Where another market lies from this one: its name, direction and distance. */
+  private placeText(from: MarketState, to: MarketState | undefined): string {
+    if (!to) return '?';
+    const o = to.objectId ? this.session.sim.state.objects[to.objectId] : undefined;
+    const dx = wrapDx(from.x ?? 0, to.x ?? 0, this.session.sim.world.width);
+    return t('route.place', { name: o ? objectName(this.content, o.def) : to.name, dir: t(dx >= 0 ? 'route.east' : 'route.west'), n: Math.round(Math.abs(dx)) });
+  }
+
+  /** Trade routes from (or to) this market; at the player's own post, open and close them. */
+  private routesSection(m: MarketState): HTMLElement | null {
+    const ctx = this.session.sim.ctx, p = this.player;
+    const o = m.objectId ? this.session.sim.state.objects[m.objectId] : undefined;
+    const mine = !!p && !!o && (o.owner === p.id || p.social.factions.includes(o.owner));
+    const list = routesOf(ctx, m.id);
+    if (!mine && !list.length) return null;
+    const box = h('div.trade-routes', null, h('div.section-title', null, t('route.title', { n: list.length, m: MAX_ROUTES })));
+    const markets = this.session.sim.state.markets;
+    for (const r of list) {
+      const other = markets[r.a === m.id ? r.b : r.a];
+      const toward = markets[r.to === 'a' ? r.a : r.b];
+      const hours = Math.max(1, Math.ceil((r.next - ctx.now) / (DAY / 24)));
+      const carried = Object.values(r.cargo).reduce((a, n) => a + n, 0);
+      const lines: Array<HTMLElement | null> = [
+        h('div', null, `⇄ ${this.placeText(m, other)} · ${t('route.leg', { h: Math.round(r.leg / (DAY / 24)) })}`),
+        h('div.dim', null, t(toward?.id === m.id ? 'route.coming' : 'route.going', { h: hours, n: carried })),
+        r.last ? h('div.dim', null, t('route.last', { place: r.last.at === m.id ? t('route.here') : this.placeText(m, markets[r.last.at]), sold: r.last.sold, coin: fmt(r.last.coin, 0), loaded: r.last.loaded })) : null,
+      ];
+      const close = mine && r.a === m.id ? button(t('route.close'), () => this.routeCmd({ type: 'closeTradeRoute', route: r.id }), 'small') : null;
+      box.appendChild(h('div.route-row', null, h('div.route-text', null, ...lines.filter((x): x is HTMLElement => !!x)), close ?? ''));
+    }
+    if (mine && o) {
+      const own = list.filter((r: TradeRoute) => r.a === m.id || r.b === m.id).length;
+      const targets = routeTargets(ctx, m);
+      if (own >= MAX_ROUTES) box.appendChild(h('div.dim', null, t('route.full')));
+      else if (!targets.length) box.appendChild(h('div.dim', null, t('route.none')));
+      else {
+        const sel = h('select', null, ...targets.map((x) => h('option', { value: x.market.id }, this.placeText(m, x.market))));
+        const open = button(t('route.open'), () => this.routeCmd({ type: 'openTradeRoute', post: o.id, to: (sel as HTMLSelectElement).value }), 'small');
+        box.appendChild(h('div.row', null, sel, open));
+      }
+      box.appendChild(h('div.hint', null, t('route.hint')));
+    }
+    return box;
+  }
+
+  private routeCmd(c: { type: 'openTradeRoute'; post: string; to: string } | { type: 'closeTradeRoute'; route: string }): void {
+    const r = this.cmd(c);
+    if (r.ok) audio.play('craft');
+    else this.host.toast(errorText(r.error ?? 'failed'), 'warn');
+    this.invalidate();
+    this.update(0);
   }
 
   private trade(kind: 'buy' | 'sell', item: string, count: number): void {
@@ -175,6 +231,8 @@ export class TradePanel extends Panel {
       h('div.hint', null, t(merchant ? 'trade.hintMerchant' : 'trade.hint')),
     );
     if (leaning.childElementCount) this.body.insertBefore(leaning, this.body.querySelector('.trade-cols'));
+    const routes = this.routesSection(m);
+    if (routes) this.body.insertBefore(routes, this.body.querySelector('.hint'));
     // Keep each list where it was scrolled (a purchase rebuilds the rows).
     this.lists = [buyList, sellList];
     this.lists.forEach((l, i) => { l.scrollTop = scrolls[i] ?? 0; });

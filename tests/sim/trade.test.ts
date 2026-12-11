@@ -8,7 +8,9 @@ import { describe, expect, it } from 'vitest';
 import { makeSim, makePlayer, give, count } from '../helpers';
 import type { Simulation } from '../../src/sim/sim';
 import type { ObjectState, PlayerState } from '../../src/sim/state';
-import { BID_CAP, burn, ledger, marketIdFor, marketsDay, mint, moneySupply, quoteBuy, quoteSell, RESTOCK_RATE, TREASURY_REFILL } from '../../src/sim/economy/market';
+import { BID_CAP, burn, ensureGood, refreshPrice, ledger, marketIdFor, marketsDay, mint, moneySupply, quoteBuy, quoteSell, RESTOCK_RATE, TREASURY_REFILL } from '../../src/sim/economy/market';
+import { LEG_MIN, routeList, routeTargets, tradeState } from '../../src/sim/economy/routes';
+import { DAY } from '../../src/sim/state';
 import { placeObject, removeObject } from '../../src/sim/world/objects';
 import { planTraderCamp } from '../../src/sim/world/structures';
 import { META_PLACED } from '../../src/sim/world/constants';
@@ -170,5 +172,62 @@ describe('trading', () => {
       expect(sim.world.solidAt(stall!.x + 1, stall!.y + 1), seed).toBe(true);
       expect(sim.world.solidAt(stall!.x + 1, stall!.y - 1), seed).toBe(false);
     }
+  });
+
+  it('a trade route carries a glut from the post to the camp, which pays for it; coin and goods are conserved', () => {
+    const sim = makeSim({ seed: 'test-seed' });
+    const p = makePlayer(sim);
+    sim.advance(0.5);
+    const { ctx } = sim;
+    const base = unaccounted(sim);
+    const post = placePost(sim, p);
+    const home = sim.state.markets[marketIdFor(post.id)]!;
+    // Generate the trader camp so its stall and market exist.
+    const camp = sim.world.gen.structures.find((s) => s.kind === 'trader_camp')!;
+    for (let x = camp.x; x < camp.x + camp.w; x += 8) for (let y = camp.y; y < camp.y + camp.h; y += 8) sim.world.tiles.fg(x, y);
+    const stall = Object.values(sim.state.objects).find((o) => o.def === 'trader_stall')!;
+    const far = sim.state.markets[marketIdFor(stall.id)]!;
+    expect(routeTargets(ctx, home).map((t) => t.market.id)).toContain(far.id);
+    // Start just after a day began (no daily caravans in the middle), with a glut of ore at the post.
+    sim.state.meta.time = Math.ceil(sim.state.meta.time / DAY) * DAY + DAY * 0.02;
+    sim.advance(2);
+    ensureGood(ctx, home, 'iron_ore')!.stock = 90;
+    refreshPrice(ctx, home, 'iron_ore');
+    const oreTotal = () => {
+      const r = routeList(ctx)[0];
+      return (home.goods.iron_ore?.stock ?? 0) + (far.goods.iron_ore?.stock ?? 0) + (r?.cargo.iron_ore ?? 0) + (r?.back.iron_ore ?? 0);
+    };
+    const ore0 = oreTotal();
+    const gluttedPrice = home.goods.iron_ore!.price;
+    const res = sim.command(p.id, { type: 'openTradeRoute', post: post.id, to: far.id });
+    expect(res.ok).toBe(true);
+    const route = tradeState(ctx).routes[(res.data as { routeId: string }).routeId]!;
+    expect(route.cargo.iron_ore).toBeGreaterThan(0);
+    expect(route.leg).toBeGreaterThanOrEqual(LEG_MIN * DAY);
+    expect(oreTotal()).toBe(ore0);
+    // Ore left the post's shelves: its price climbs back.
+    expect(home.goods.iron_ore!.price).toBeGreaterThan(gluttedPrice);
+    expect(sim.command(p.id, { type: 'openTradeRoute', post: post.id, to: far.id }).error).toBe('route_exists');
+    const other = sim.addPlayer({ name: 'Other', background: 'survivor', mode: 'survival' });
+    expect(sim.command(other.id, { type: 'openTradeRoute', post: post.id, to: far.id }).error).toBe('not_owner');
+    // The caravan reaches the camp: the camp pays the post for what it takes.
+    const homeTill = home.treasury, farTill = far.treasury;
+    const farOrePrice = far.goods.iron_ore ? far.goods.iron_ore.price : Infinity;
+    for (let i = 0; i < 400 && route.trips === 0; i++) sim.advance(11);
+    expect(route.trips).toBe(1);
+    expect(route.last!.at).toBe(far.id);
+    expect(route.last!.sold).toBeGreaterThan(0);
+    expect(route.last!.coin).toBeGreaterThan(0);
+    expect(home.treasury).toBeCloseTo(homeTill + route.last!.coin, 2);
+    expect(far.treasury).toBeCloseTo(farTill - route.last!.coin, 2);
+    expect(far.goods.iron_ore!.price).toBeLessThan(farOrePrice);
+    expect(oreTotal()).toBe(ore0);
+    expect(route.to).toBe('a');
+    expect(unaccounted(sim)).toBe(base);
+    // Closed, whatever it carries goes back on the shelves it came from.
+    expect(sim.command(p.id, { type: 'closeTradeRoute', route: route.id }).ok).toBe(true);
+    expect(routeList(ctx)).toHaveLength(0);
+    expect(oreTotal()).toBe(ore0);
+    expect(unaccounted(sim)).toBe(base);
   });
 });
