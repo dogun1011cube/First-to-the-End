@@ -156,7 +156,7 @@ export class TradePanel extends Panel {
         h('div.trade-col', null, h('div.section-title', null, t('trade.buy')), buyList),
         h('div.trade-col', null, h('div.section-title', null, t('trade.sell')), sellList),
       ),
-      h('div.hint', null, t('trade.hint')),
+      h('div.hint', null, t(merchant ? 'trade.hintMerchant' : 'trade.hint')),
     );
     // Keep each list where it was scrolled (a purchase rebuilds the rows).
     this.lists = [buyList, sellList];

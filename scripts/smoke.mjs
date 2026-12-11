@@ -457,6 +457,139 @@ try {
     if (await page.locator('.panel-factory.open').count()) throw new Error('F did not close the factory panel');
   });
 
+  await step('drones carry stone between marked chests; a machine priority from its panel', async () => {
+    const stallX = await page.evaluate(() => Object.values(window.__ftte.scene.session.sim.state.objects).find((o) => o.def === 'trader_stall').x);
+    await page.evaluate((x) => { window.__ftte.debug.teleport(x + 150); window.__ftte.debug.timeOfDay(0.45); }, stallX);
+    await page.waitForTimeout(500);
+    await page.evaluate(() => window.__ftte.debug.clearCreatures(90));
+    const ids = await page.evaluate(() => {
+      const d = window.__ftte.debug;
+      d.tech('electronics');
+      d.give('stone', 2);
+      const gen = d.place('burner_generator', 2), port = d.place('drone_port', 4), a = d.place('chest', 7), b = d.place('chest', 16);
+      if (!gen || !port || !a || !b) return null;
+      d.fill(gen, 'coal', 8); d.fill(a, 'stone', 30);
+      return { gen, port, a, b };
+    });
+    if (!ids) throw new Error('could not place the drone test');
+    const objAt = (id) => page.evaluate((id) => { const o = window.__ftte.scene.session.sim.state.objects[id]; return { x: o.x, y: o.y }; }, id);
+    const open = async (id, side = -1) => {
+      const o = await objAt(id);
+      // Stand beside it (things further than arm's reach do not open).
+      await page.evaluate(([o, side]) => window.__ftte.debug.teleport(o.x + side, o.y + 1), [o, side]);
+      await page.waitForTimeout(300);
+      const pos = await tileScreen(o.x + 0.5, o.y - 0.5);
+      await page.mouse.click(pos.x, pos.y, { button: 'right' });
+      await page.waitForSelector('.panel.open', { timeout: 3000 });
+      await page.waitForTimeout(200);
+    };
+    // The source chest: a provider, from its panel.
+    await open(ids.a);
+    await page.locator('.panel.open').getByRole('button', { name: /^(공급|Provider)$/ }).click();
+    await page.waitForTimeout(200);
+    await page.keyboard.press('Escape');
+    // The far chest asks for 12 stone.
+    await open(ids.b);
+    await page.selectOption('.panel.open select.logi-input', 'stone');
+    await page.fill('.panel.open input.logi-input', '12');
+    await page.locator('.panel.open').getByRole('button', { name: /^(요청 정하기|Set request)$/ }).click();
+    await page.waitForTimeout(300);
+    await shot('08n-logistics-chest');
+    await page.keyboard.press('Escape');
+    const st = await page.evaluate((ids) => { const s = window.__ftte.scene.session.sim.state; return [s.objects[ids.a].state.logi, s.objects[ids.b].state.logi, s.objects[ids.b].state.reqItem, s.objects[ids.b].state.reqCount]; }, ids);
+    if (st.join() !== 'provide,request,stone,12') throw new Error(`chest marks not set from their panels: ${st.join()}`);
+    const stone = () => page.evaluate((id) => {
+      const s = window.__ftte.scene.session.sim.state;
+      return s.inventories[s.objects[id].inventoryId].slots.reduce((n, x) => n + (x?.item === 'stone' ? x.count : 0), 0);
+    }, ids.b);
+    const t0 = Date.now();
+    let flying = false;
+    while ((await stone()) < 12 && Date.now() - t0 < 20000) {
+      await page.waitForTimeout(300);
+      if (!flying && await page.evaluate((id) => (window.__ftte.scene.session.sim.state.ext.drones?.[id] ?? []).some((d) => d.s === 'deliver'), ids.port)) {
+        flying = true;
+        await shot('08o-drones');
+      }
+    }
+    console.log(`   requester holds ${await stone()} stone`);
+    if ((await stone()) !== 12) throw new Error(`drones delivered ${await stone()}/12`);
+    // The port's panel: its fleet, and a priority set from the buttons.
+    await open(ids.port, 2);
+    await page.locator('.panel.open').getByRole('button', { name: /^(높음|High)$/ }).click();
+    await page.waitForTimeout(300);
+    await shot('08p-droneport');
+    const prio = await page.evaluate((id) => window.__ftte.scene.session.sim.state.objects[id].state.prio, ids.port);
+    if (prio !== 1) throw new Error(`priority not set from the panel (${prio})`);
+    await page.keyboard.press('Escape');
+  });
+
+  await step('a pump jack on an oil field fills its tank; the oil refinery offers its recipes', async () => {
+    // Opening a pump jack's panel works out the oil fields; then go to the nearest one.
+    await page.evaluate(() => window.__ftte.debug.tech('petrochemistry'));
+    const probe = await page.evaluate(() => window.__ftte.debug.place('pump_jack', -8));
+    if (!probe) throw new Error('could not place a pump jack');
+    const po = await page.evaluate((id) => { const o = window.__ftte.scene.session.sim.state.objects[id]; return { x: o.x, y: o.y }; }, probe);
+    await page.evaluate((o) => window.__ftte.debug.teleport(o.x + 4, o.y + 1), po);
+    await page.waitForTimeout(300);
+    const pp = await tileScreen(po.x + 1, po.y - 1);
+    await page.mouse.click(pp.x, pp.y, { button: 'right' });
+    await page.waitForSelector('.panel.open', { timeout: 3000 });
+    await page.keyboard.press('Escape');
+    const field = await page.evaluate(() => {
+      const c = window.__ftte.scene.session.sim.ctx, me = window.__ftte.scene.session.player.location.x, W = c.world.width;
+      const fields = c.transient.caches.get('oil.fields') ?? [];
+      const d = (x) => { const a = ((x - me) % W + W) % W; return Math.min(a, W - a); };
+      return fields.slice().sort((a, b) => d(a.x) - d(b.x))[0] ?? null;
+    });
+    if (!field) throw new Error('no oil fields worked out');
+    await page.evaluate((x) => { window.__ftte.debug.teleport(Math.floor(x) - 1); window.__ftte.debug.timeOfDay(0.45); }, field.x);
+    await page.waitForTimeout(600);
+    await page.evaluate(() => window.__ftte.debug.clearCreatures(90));
+    const ids = await page.evaluate(() => {
+      const d = window.__ftte.debug;
+      const jack = d.place('pump_jack', 0), tank = d.place('fluid_tank', 3), gen = d.place('burner_generator', -2), ref = d.place('oil_refinery', 6);
+      if (!jack || !tank || !gen || !ref) return null;
+      d.fill(gen, 'coal', 8);
+      return { jack, tank, ref };
+    });
+    if (!ids) throw new Error('could not place the oil rig');
+    const oil = () => page.evaluate((id) => Number(window.__ftte.scene.session.sim.state.objects[id].state.liq ?? 0), ids.tank);
+    const t0 = Date.now();
+    while ((await oil()) < 40 && Date.now() - t0 < 20000) await page.waitForTimeout(400);
+    const jo = await page.evaluate((id) => { const o = window.__ftte.scene.session.sim.state.objects[id]; return { x: o.x, y: o.y, st: o.state }; }, ids.jack);
+    await page.evaluate((o) => window.__ftte.debug.teleport(o.x - 1, o.y + 1), jo);
+    await page.waitForTimeout(300);
+    const jp = await tileScreen(jo.x + 1, jo.y - 1);
+    await page.mouse.click(jp.x, jp.y, { button: 'right' });
+    await page.waitForSelector('.panel.open', { timeout: 3000 });
+    await page.waitForTimeout(300);
+    await shot('08q-pumpjack');
+    const panel = await page.textContent('.panel.open');
+    await page.keyboard.press('Escape');
+    console.log(`   pump jack ${jo.st.status}, tank holds ${await oil()} oil (field at ${field.x}, peak ${field.peak})`);
+    if ((await oil()) < 40) throw new Error(`the pump jack did not fill its tank (${jo.st.status})`);
+    if (!/유전 풍부도 \d+%|Oil field richness \d+%/i.test(panel ?? '')) throw new Error('the pump jack panel does not show the field');
+    const ro = await page.evaluate((id) => { const o = window.__ftte.scene.session.sim.state.objects[id]; return { x: o.x, y: o.y }; }, ids.ref);
+    await page.evaluate((o) => window.__ftte.debug.teleport(o.x + 4, o.y + 1), ro);
+    await page.waitForTimeout(300);
+    const rp = await tileScreen(ro.x + 2, ro.y - 1);
+    await page.mouse.click(rp.x, rp.y, { button: 'right' });
+    await page.waitForSelector('.panel.open select.machine-recipe', { timeout: 3000 });
+    const value = await page.$$eval('select.machine-recipe option', (os) => os.find((o) => /(플라스틱|Plastic)/.test(o.textContent))?.value);
+    if (!value) throw new Error('the oil refinery does not offer plastic');
+    await page.selectOption('select.machine-recipe', value);
+    await page.waitForTimeout(400);
+    await shot('08r-refinery');
+    await page.keyboard.press('Escape');
+    // The map marks the field.
+    await page.keyboard.press('KeyM');
+    await page.waitForSelector('.panel-map.open', { timeout: 3000 });
+    await page.waitForTimeout(500);
+    await shot('08s-map-oil');
+    await page.keyboard.press('KeyM');
+    await page.waitForTimeout(200);
+  });
+
   await step('a settler moves into a house; talk, village panel and the walking merchant', async () => {
     // Build away from the camp and the machines, at midday.
     const stallX = await page.evaluate(() => Object.values(window.__ftte.scene.session.sim.state.objects).find((o) => o.def === 'trader_stall').x);
@@ -572,12 +705,61 @@ try {
     const mp = await tileScreen(Math.floor(m.x), Math.floor(m.y - 1.5));
     await page.mouse.click(mp.x, mp.y, { button: 'right' });
     await page.waitForSelector('.panel-market.open', { timeout: 3000 });
-    const breads = (await items()).bread ?? 0;
-    await page.locator('.panel-market .trade-row', { hasText: /빵|Bread/ }).first().getByRole('button', { name: /^(1개 사기|Buy 1)$/ }).click();
+    // Every merchant follows a trade now (peddler, smith, herbalist…): it names the window, and
+    // the stall holds that trade's wares. Buy one of the first thing they sell.
+    const trade = await page.evaluate((mid) => window.__ftte.scene.session.sim.state.ext.settlement.npcs[mid].trade, mid);
+    const title = await page.textContent('.panel-market .panel-title');
+    console.log(`   merchant trade ${trade}: "${title}"`);
+    if (!trade || !/—/.test(title ?? '')) throw new Error(`the merchant has no trade in the window title (${trade}, ${title})`);
+    const wares = await page.evaluate((mid) => { const st = window.__ftte.scene.session.sim.state; return Object.keys(st.markets[st.ext.settlement.npcs[mid].marketId].goods); }, mid);
+    const before = await items();
+    await page.evaluate(() => { window.__ftte.scene.session.player.wallet += 500; });
     await page.waitForTimeout(300);
-    if (((await items()).bread ?? 0) !== breads + 1) throw new Error('could not buy from the merchant');
+    await page.locator('.panel-market .trade-row').first().getByRole('button', { name: /^(1개 사기|Buy 1)$/ }).click();
+    await page.waitForTimeout(300);
+    const after = await items();
+    const bought = wares.filter((w) => (after[w] ?? 0) === (before[w] ?? 0) + 1);
+    if (!bought.length) throw new Error(`could not buy from the merchant (${wares.join(', ')})`);
     await shot('08i-merchant');
     await page.keyboard.press('Escape');
+  });
+
+  await step('village defenses: a palisade with a gate, and a guard post the guards rally to', async () => {
+    const door = await page.evaluate(() => {
+      const st = window.__ftte.scene.session.sim.state;
+      const h = Object.values(st.ext.settlement.houses).find((h) => h.ok && h.doors?.length);
+      const o = h && st.objects[h.doors[0]];
+      return o ? { x: o.x, y: o.y } : null;
+    });
+    if (!door) throw new Error('no house door to build beside');
+    await page.evaluate((door) => { window.__ftte.debug.teleport(door.x + 6); window.__ftte.debug.clearCreatures(60); }, door);
+    await page.waitForTimeout(400);
+    const ids = await page.evaluate(() => {
+      const d = window.__ftte.debug;
+      const post = d.place('guard_post', 1), p1 = d.place('palisade', 4), gate = d.place('gate', 5), p2 = d.place('palisade', 6);
+      return post && p1 && gate && p2 ? { post, gate } : null;
+    });
+    if (!ids) throw new Error('could not place the defenses');
+    await page.waitForTimeout(400);
+    await shot('08t-palisade-gate');
+    // A raid announced from the east: the guards' post is where they gather.
+    await page.evaluate(() => {
+      const s = window.__ftte.scene.session.sim.state.ext.settlement;
+      s.director.pending = { kind: 'raid', at: window.__ftte.scene.session.sim.state.meta.time + 600, side: 1, warned: true };
+    });
+    await page.keyboard.press('KeyN');
+    await page.waitForSelector('.panel-village.open', { timeout: 3000 });
+    await page.waitForTimeout(1200);
+    const text = await page.textContent('.panel-village');
+    const at = text.search(/경비 초소에|at the (east|west) guard post/i);
+    const where = at >= 0 ? text.slice(Math.max(0, at - 6), at + 40) : null;
+    console.log(`   …${where}…`);
+    if (!where) throw new Error('the village panel does not send the guards to the guard post');
+    if (!/(오는 상인|Merchants who come)/.test(text)) throw new Error('the village panel does not list the merchant trades');
+    await shot('08u-village-defense');
+    await page.keyboard.press('KeyN');
+    await page.waitForTimeout(200);
+    await page.evaluate(() => { delete window.__ftte.scene.session.sim.state.ext.settlement.director.pending; });
   });
 
   await step('save, quit to title, continue', async () => {

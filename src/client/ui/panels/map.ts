@@ -191,7 +191,8 @@ export class MapPanel extends Panel {
       const px = (near(f.x - f.half) - x0) * s, py = (sy - y0) * s;
       g.fillStyle = 'rgba(20, 14, 10, 0.85)';
       g.fillRect(Math.floor(px), Math.floor(py) + 2, Math.max(2, Math.ceil((f.half * 2 + 1) * s)), Math.max(3, Math.ceil(2 * s)));
-      mark(f.x, sy + 3, '#8a6a3a', t('map.oil', { p: Math.round(f.peak * 100) }), 2.5);
+      // Well below the surface (at least 18 px at any zoom), clear of the surface marks (you, your bed).
+      mark(f.x, sy + Math.max(3, 18 / s), '#8a6a3a', t('map.oil', { p: Math.round(f.peak * 100) }), 2.5);
     }
     const spawn = sim.state.world.spawn;
     mark(spawn.x, spawn.y - 1, '#ffd060', t('map.spawn'), 3.5);
