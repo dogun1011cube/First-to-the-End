@@ -29,6 +29,25 @@ import { TALK_RANGE } from '../../../sim/settlement/commands';
 import { raidAlarm } from '../../../sim/settlement/director';
 import { merchantKind, merchantKinds } from '../../../sim/settlement/merchant';
 import { wrapDx } from '../../../sim/world/constants';
+import { paintPlayer, PLAYER_FW, type Appearance } from '../../art/sprites';
+import { bufToCanvas } from '../../render/art';
+
+/** A settler's face and shoulders (the idle frame's top 16 rows), as an image URL, kept per look. */
+const portraits = new Map<string, string>();
+function portraitUrl(a: Appearance): string {
+  const key = JSON.stringify(a);
+  let url = portraits.get(key);
+  if (!url) {
+    const sheet = bufToCanvas(paintPlayer(a));
+    const c = document.createElement('canvas');
+    c.width = PLAYER_FW;
+    c.height = 16;
+    c.getContext('2d')!.drawImage(sheet, 0, 0, PLAYER_FW, 16, 0, 0, PLAYER_FW, 16);
+    url = c.toDataURL();
+    portraits.set(key, url);
+  }
+  return url;
+}
 
 const MOOD_COLOR: Record<string, string> = { happy: '#6ad04a', content: '#a0d050', okay: '#e0c040', unhappy: '#e08040', miserable: '#e04040' };
 
@@ -115,7 +134,7 @@ export class SettlerPanel extends Panel {
     setBar(hpBar, n.hp, n.maxHp, t('settler.hp', { n: Math.ceil(n.hp), m: n.maxHp }));
     const day = Math.floor(n.arrivedAt / DAY) + 1;
     const head = h('div.char-head', null,
-      h('div.char-name', null, npcName(n, lang)),
+      h('div.char-title', null, h('img.portrait', { src: portraitUrl(n.appearance), alt: '' }), h('div.char-name', null, npcName(n, lang))),
       h('div.dim', null, `${visitor ? t('settler.visitor', { when: clockText(n.departAt ?? ctx.now) }) : t('settler.arrived', { d: day })} · ${t('settler.doing', { task: t(`task.${n.task.kind}`) })}`),
       h('div.section-title', null, t('settler.traits')), traits,
       moodBar.root, hpBar.root,

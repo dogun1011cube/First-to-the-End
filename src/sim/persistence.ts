@@ -4,12 +4,13 @@
  * JSON export) wrap these pure functions.
  *
  * Version history: v1 = 3D prototype (incompatible world model: such saves are reported, never
- * deleted), v2 = 2D tile world.
+ * deleted), v2 = 2D tile world, v3 = settlers' later looks (beard, hat, trim, grey).
  */
 import { MigrationRegistry, makeEnvelope, openEnvelope, type LoadResult, type SaveEnvelope } from '../core/serialize';
 import type { ContentDB } from './content/loader';
 import { GAME_VERSION } from './content/loader';
-import { SAVE_VERSION, type GameState } from './state';
+import { SAVE_VERSION, type Appearance, type GameState } from './state';
+import { fillLooks } from './settlement/looks';
 import type { SavedChunks } from './world/chunks';
 
 export const migrations = new MigrationRegistry();
@@ -21,6 +22,12 @@ migrations.add(0, (s) => {
 });
 migrations.add(1, () => {
   throw new Error('incompatible_3d_save');
+});
+migrations.add(2, (s) => {
+  // v3: settlers get beards, hats, trims and grey hair (rolled from their id).
+  const st = s as { ext?: { settlement?: { npcs?: Record<string, { id: string; appearance?: Appearance }> } } };
+  for (const n of Object.values(st.ext?.settlement?.npcs ?? {})) if (n.appearance) fillLooks(n.appearance, n.id);
+  return st;
 });
 
 export interface SaveBundle {

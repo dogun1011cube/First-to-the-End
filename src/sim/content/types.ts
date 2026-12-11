@@ -477,6 +477,12 @@ export interface CultureDef {
   skins: string[];
   hairs: string[];
   outfits: string[];
+  /** Belt and collar colours (a default set when absent). */
+  trims?: string[];
+  /** Hats worn, one picked per person (0 none, 1 cap, 2 headscarf, 3 straw hat, 4 hood; repeat to weight). */
+  hats?: number[];
+  /** Chance of a beard (0..1). */
+  beards?: number;
   /** The trades its walking merchants follow (one is picked per visit; see settlement/merchant). */
   merchants?: MerchantKindDef[];
 }

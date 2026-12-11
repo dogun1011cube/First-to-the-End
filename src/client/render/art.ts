@@ -98,7 +98,7 @@ export class ArtLibrary {
   }
 
   playerTexture(a: Appearance): string {
-    const key = `player:${a.body}:${a.skin}:${a.hair}:${a.outfit}:${a.hairStyle ?? 0}`;
+    const key = `player:${a.body}:${a.skin}:${a.hair}:${a.outfit}:${a.hairStyle ?? 0}:${a.beard ?? 0}:${a.hat ?? 0}:${a.hatColor ?? ''}:${a.trim ?? ''}:${a.grey ?? 0}`;
     if (!this.scene.textures.exists(key)) {
       const sheet = paintPlayer(a);
       const tex = this.scene.textures.addCanvas(key, bufToCanvas(sheet))!;

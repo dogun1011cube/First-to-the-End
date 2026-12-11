@@ -9,7 +9,7 @@ import type { PlanetParams } from './world/geography';
 import type { WorldSize } from './world/constants';
 
 /** v1 = 3D prototype (incompatible world model), v2 = 2D tile world. */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 /** Simulated seconds per in-game day. */
 export const DAY = 1200;
 export const SEASON_DAYS = 8;
@@ -70,12 +70,34 @@ export interface Vitals {
   oxygen: number;
 }
 
+/**
+ * How a person (player or settler) looks. The first five are set for everyone; the rest were added
+ * later (absent = none: no beard, no hat, the plain belt, no grey).
+ */
+export interface Appearance {
+  body: number;
+  skin: string;
+  hair: string;
+  outfit: string;
+  /** 0 short, 1 long, 2 spiky, 3 buzzed, 4 ponytail, 5 bun, 6 bald. */
+  hairStyle?: number;
+  /** 0 none, 1 stubble, 2 short beard, 3 full beard. */
+  beard?: number;
+  /** 0 none, 1 cap, 2 headscarf, 3 straw hat, 4 hood. */
+  hat?: number;
+  hatColor?: string;
+  /** Belt, collar and buckle colour. */
+  trim?: string;
+  /** 0..1: how grey the hair has gone. */
+  grey?: number;
+}
+
 export interface PlayerState {
   id: string;
   identity: {
     name: string;
     accountId?: string;
-    appearance: { body: number; skin: string; hair: string; outfit: string; hairStyle?: number };
+    appearance: Appearance;
     createdAt: number;
     background: string;
   };

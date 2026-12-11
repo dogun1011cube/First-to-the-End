@@ -285,6 +285,8 @@ details.advanced summary { cursor: pointer; color: var(--dim); }
 
 .char-head { margin-bottom: 6px; }
 .char-name { font-size: 20px; font-weight: 800; }
+.char-title { display: flex; align-items: center; gap: 10px; }
+.portrait { width: 48px; height: 48px; image-rendering: pixelated; background: radial-gradient(#3a4a66, #1a2030); border: 1px solid var(--line); border-radius: 6px; object-fit: contain; }
 .char-head .bar { margin-top: 8px; max-width: 420px; }
 .char-layout { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
 .char-col .kv { font-size: 13px; }

@@ -39,6 +39,8 @@ export interface MenuHost {
 const SKINS = ['#f2d0b0', '#e8b890', '#d09a70', '#b07850', '#8a5a3a', '#5e3c26'];
 const HAIRS = ['#2a1e16', '#5a3a22', '#8a5a2a', '#c89a50', '#e8d090', '#b0402a', '#d0d0d8', '#3a4a8a', '#4a8a4a'];
 const OUTFITS = ['#3e6ea8', '#a84040', '#4a8a4a', '#8a6a3a', '#6a4a8a', '#c8a040', '#3a3a44', '#d07040', '#40a0a0'];
+/** Belt and collar (also the hat's colour). */
+const TRIMS = ['#c8a040', '#8a5a2a', '#3a2a1c', '#d0d0d8', '#a84040', '#40a0a0', '#e8d090'];
 
 function screen(cls: string, ...children: Array<HTMLElement | null>): HTMLElement {
   return h('div', { class: `screen ${cls}` }, h('div.screen-card', null, ...children));
@@ -184,7 +186,7 @@ export function characterScreen(host: MenuHost, world: CreateWorldOptions): HTML
   const name = h('input#cc-name', { type: 'text', maxLength: 24, value: t('char.defaultName') });
   const backgrounds = content.list('backgrounds');
   let bgId = backgrounds.find((b) => b.id === 'survivor')?.id ?? backgrounds[0]?.id ?? '';
-  const ap: Appearance = { body: 0, skin: SKINS[1]!, hair: HAIRS[1]!, outfit: OUTFITS[0]!, hairStyle: 0 };
+  const ap: Appearance = { body: 0, skin: SKINS[1]!, hair: HAIRS[1]!, outfit: OUTFITS[0]!, hairStyle: 0, beard: 0, hat: 0, trim: TRIMS[0]!, hatColor: TRIMS[0]! };
   const alloc: Partial<Record<AttrId, number>> = {};
   // Preview canvas (animated walk cycle).
   const preview = h('canvas.char-preview', { width: PLAYER_FW * 6, height: PLAYER_FH * 6 });
@@ -203,19 +205,25 @@ export function characterScreen(host: MenuHost, world: CreateWorldOptions): HTML
     drawPreview();
   }, 120);
   const repaint = () => { sheet = bufToCanvas(paintPlayer(ap)); drawPreview(); };
-  const swatches = (list: string[], key: 'skin' | 'hair' | 'outfit') => {
+  const swatches = (list: string[], key: 'skin' | 'hair' | 'outfit' | 'trim') => {
     const row = h('div.swatches');
     for (const c of list) {
-      const b = h('button', { class: `swatch ${ap[key] === c ? 'on' : ''}`, style: `background:${c}`, onclick: () => { ap[key] = c; row.querySelectorAll('.swatch').forEach((x) => x.classList.toggle('on', x === b)); repaint(); } });
+      const b = h('button', { class: `swatch ${ap[key] === c ? 'on' : ''}`, style: `background:${c}`, onclick: () => { ap[key] = c; if (key === 'trim') ap.hatColor = c; row.querySelectorAll('.swatch').forEach((x) => x.classList.toggle('on', x === b)); repaint(); } });
       row.appendChild(b);
     }
     return row;
   };
-  const styleSel = h('select', { onchange: (e: Event) => { ap.hairStyle = Number((e.target as HTMLSelectElement).value); repaint(); } }, ...[0, 1, 2, 3, 4].map((i) => h('option', { value: i }, t(`hair.${i}`))));
-  const bodySel = h('select', { onchange: (e: Event) => { ap.body = Number((e.target as HTMLSelectElement).value); repaint(); } }, ...[0, 1].map((i) => h('option', { value: i }, t(`body.${i}`))));
+  const select = (key: 'hairStyle' | 'body' | 'beard' | 'hat', count: number, label: string) => h('select', { onchange: (e: Event) => { ap[key] = Number((e.target as HTMLSelectElement).value); repaint(); } },
+    ...Array.from({ length: count }, (_, i) => h('option', { value: i }, t(`${label}.${i}`))));
+  const styleSel = select('hairStyle', 7, 'hair');
+  const bodySel = select('body', 2, 'body');
+  const beardSel = select('beard', 4, 'beard');
+  const hatSel = select('hat', 5, 'hat');
   const appearanceBox = h('div.appearance', null,
     field(t('char.skin'), swatches(SKINS, 'skin')), field(t('char.hair'), swatches(HAIRS, 'hair')), field(t('char.outfit'), swatches(OUTFITS, 'outfit')),
+    field(t('char.trim'), swatches(TRIMS, 'trim')),
     h('div.row', null, field(t('char.hairStyle'), styleSel), field(t('char.body'), bodySel)),
+    h('div.row', null, field(t('char.beard'), beardSel), field(t('char.hat'), hatSel)),
   );
   // Background list + details.
   const bgList = h('div.bg-list');
@@ -280,11 +288,17 @@ export function characterScreen(host: MenuHost, world: CreateWorldOptions): HTML
 
   function randomizeInPlace(): void {
     const pick = <T,>(l: T[]) => l[Math.floor(Math.random() * l.length)]!;
-    ap.skin = pick(SKINS); ap.hair = pick(HAIRS); ap.outfit = pick(OUTFITS); ap.hairStyle = Math.floor(Math.random() * 5); ap.body = Math.random() < 0.3 ? 1 : 0;
+    ap.skin = pick(SKINS); ap.hair = pick(HAIRS); ap.outfit = pick(OUTFITS); ap.hairStyle = Math.floor(Math.random() * 7); ap.body = Math.random() < 0.3 ? 1 : 0;
+    ap.beard = Math.random() < 0.3 ? 1 + Math.floor(Math.random() * 3) : 0;
+    ap.hat = Math.random() < 0.4 ? 1 + Math.floor(Math.random() * 4) : 0;
+    ap.trim = ap.hatColor = pick(TRIMS);
     styleSel.value = String(ap.hairStyle);
     bodySel.value = String(ap.body);
-    for (const [key, list] of [['skin', SKINS], ['hair', HAIRS], ['outfit', OUTFITS]] as const) {
-      const row = appearanceBox.querySelectorAll('.swatches')[key === 'skin' ? 0 : key === 'hair' ? 1 : 2];
+    beardSel.value = String(ap.beard);
+    hatSel.value = String(ap.hat);
+    const rows = [['skin', SKINS], ['hair', HAIRS], ['outfit', OUTFITS], ['trim', TRIMS]] as const;
+    for (const [i, [key, list]] of rows.entries()) {
+      const row = appearanceBox.querySelectorAll('.swatches')[i];
       row?.querySelectorAll('.swatch').forEach((x, i) => x.classList.toggle('on', list[i] === ap[key]));
     }
     repaint();

@@ -8,6 +8,7 @@
  * Everything here is deterministic (ctx.rng streams) and stored as plain JSON in the settlement
  * state, so a saved village loads exactly as it was.
  */
+import { rollLooks } from './looks';
 import { cache, fx, newId, notify, type SimContext } from '../context';
 import type { CultureDef, ItemDef, TraitDef } from '../content/types';
 import type { CreatureState, ItemStack } from '../state';
@@ -196,6 +197,8 @@ export function createNpc(ctx: SimContext, opts: NpcSpawn): NpcState {
   };
   // Drawn last so that names, looks and the other skills stay what they were before building existed.
   n.skills.building = Math.min(10, n.skills.building + rng.int(0, 2));
+  // The later looks (all hair styles, beard, hat, trim, grey) from a stream of their own.
+  Object.assign(n.appearance, rollLooks(ctx.rng(`npclook:${id}`), culture));
   if (opts.role === 'settler' && !opts.job) n.job = bestJob(n);
   s.npcs[id] = n;
   return n;

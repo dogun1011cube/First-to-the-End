@@ -38,7 +38,9 @@ import { damageCreature } from '../../src/sim/combat/combat';
 import { AMMO_KEEP, AMMO_LOW, isArcher, towerUnder } from '../../src/sim/settlement/archery';
 import { damageDoor, doorHp, doorMaxHp, MEND_AFTER } from '../../src/sim/world/doors';
 import { chooseGoal, FIRST_GOAL_AFTER, goalProgress, measure, NEXT_GOAL_AFTER, updateGoals } from '../../src/sim/settlement/goals';
-import { FRIEND_AT, RIVAL_AT, settlement, workOrder, workPriority, type NpcState } from '../../src/sim/settlement/state';
+import { FRIEND_AT, RIVAL_AT, settlement, workOrder, workPriority, type NpcState, type SettlementState } from '../../src/sim/settlement/state';
+import { BEARDS, HAIR_STYLES } from '../../src/sim/settlement/looks';
+import { checksum } from '../../src/core/serialize';
 
 const unaccounted = (sim: Simulation) => {
   const l = ledger(sim.ctx);
@@ -1645,6 +1647,57 @@ describe('settlement persistence', () => {
     expect(settlement(sim2.ctx).houses[v.bed.id]?.owner).toBe(n.id);
     sim2.advance(10);
     expect(settlement(sim2.ctx).npcs[n.id]).toBeDefined();
+  });
+
+  it('settlers look different: hair styles, beards, hats, trims and grey hair from their culture', () => {
+    const v = village();
+    const { ctx } = v.sim;
+    const people = Array.from({ length: 40 }, (_, i) => createNpc(ctx, { role: 'settler', x: v.x + 3.5, y: v.gy + 1, culture: i % 2 ? 'wanderer' : 'frontier' }));
+    for (const n of people) {
+      const a = n.appearance;
+      const culture = ctx.content.maps.cultures.get(n.culture)!;
+      expect(a.hairStyle).toBeGreaterThanOrEqual(0);
+      expect(a.hairStyle).toBeLessThan(HAIR_STYLES);
+      expect(a.beard).toBeGreaterThanOrEqual(0);
+      expect(a.beard).toBeLessThan(BEARDS);
+      expect(culture.hats).toContain(a.hat);
+      expect(culture.trims).toContain(a.trim);
+      expect(a.grey).toBeGreaterThanOrEqual(0);
+      expect(a.grey).toBeLessThanOrEqual(1);
+    }
+    // Enough variety that faces in a crowd differ.
+    const looks = new Set(people.map((n) => JSON.stringify(n.appearance)));
+    expect(looks.size).toBeGreaterThan(35);
+    for (const key of ['hairStyle', 'beard', 'hat', 'trim'] as const) expect(new Set(people.map((n) => n.appearance[key])).size).toBeGreaterThan(2);
+    expect(people.some((n) => (n.appearance.grey ?? 0) > 0)).toBe(true);
+  });
+
+  it('settlers from a v2 save get their later looks on load, the same each time', async () => {
+    const v = village({ settler: true });
+    const { sim } = v;
+    const n = v.n!;
+    const { makeBundle, loadGame } = await import('../../src/sim/persistence');
+    const exported = sim.world.tiles.exportChunks();
+    const old = () => {
+      const b = JSON.parse(JSON.stringify(makeBundle(sim.state, { palette: exported.palette, chunks: exported.chunks }, 'test')));
+      const a = b.envelope.state.ext.settlement.npcs[n.id].appearance;
+      for (const k of ['beard', 'hat', 'hatColor', 'trim', 'grey']) delete a[k];
+      a.hairStyle = 1;
+      b.envelope.version = 2;
+      b.envelope.checksum = checksum(JSON.stringify(b.envelope.state));
+      return b;
+    };
+    const load = () => {
+      const r = loadGame(old().envelope, sim.ctx.content);
+      expect(r.ok).toBe(true);
+      return (r.state!.ext.settlement as SettlementState).npcs[n.id]!.appearance;
+    };
+    const a = load();
+    expect(a.hairStyle).toBe(1); // kept
+    expect(a.trim).toMatch(/^#[0-9a-f]{6}$/);
+    expect(a.beard).toBeGreaterThanOrEqual(0);
+    expect(a.hat).toBeGreaterThanOrEqual(0);
+    expect(load()).toEqual(a);
   });
 
   it('runs the same way twice', () => {

@@ -4,6 +4,7 @@
  * Kept dependency-free so markets, interaction and the renderer can read it without import cycles.
  */
 import { ext, type SimContext } from '../context';
+import type { Appearance } from '../state';
 
 export type NpcRole = 'settler' | 'merchant' | 'visitor';
 export type NpcJob = 'idle' | 'farmer' | 'hauler' | 'builder' | 'guard';
@@ -46,7 +47,7 @@ export interface NpcState {
   role: NpcRole;
   name: { ko: string; en: string };
   culture: string;
-  appearance: { body: number; skin: string; hair: string; outfit: string; hairStyle: number };
+  appearance: Appearance & { hairStyle: number };
   traits: string[];
   x: number;
   y: number;
