@@ -18,7 +18,7 @@ import type { CreatureState, PlayerState, RegionState } from '../state';
 import { DAY, REGION_W } from '../state';
 import { ABYSS_TOP, CAVERN_TOP, LIQ_WATER, TILE_METERS, WORLD_HEIGHT, wrapDx, zoneAt, type Zone } from '../world/constants';
 import { moveBody, type Body } from '../actor/physics';
-import { closedDoorAhead, damageDoor } from '../world/doors';
+import { closedDoorAhead, damageDoor, shutBetween } from '../world/doors';
 import { canStand } from '../world/spawn';
 import { sunElevation } from '../world/weather';
 import { creatureAttack } from '../combat/combat';
@@ -389,7 +389,9 @@ export function updateCreatures(ctx: SimContext, dt: number): void {
       const dx = Math.abs(wrapDx(c.x, target.x, w.width));
       const dy = Math.abs(target.y - 1.3 - (c.y - sp.body.h / 2));
       const next = c.ai.nextAttack ?? 0;
-      if (dx < reach && dy < sp.body.h / 2 + 1.8 && ctx.now >= next) {
+      // No bite through a shut door or palisade: they batter it instead (above).
+      const shut = dx < reach && shutBetween(ctx, c.x, c.y, sp.body.h, wrapDx(c.x, target.x, w.width));
+      if (!shut && dx < reach && dy < sp.body.h / 2 + 1.8 && ctx.now >= next) {
         if (target.player) creatureAttack(ctx, c, target.player);
         else attackOther(ctx, c, sp, c.ai.target!);
         c.ai.nextAttack = ctx.now + (sp.attackCooldown ?? 1.4) / (c.boss ? 1 + (c.ai.phase ?? 0) * 0.3 : 1);

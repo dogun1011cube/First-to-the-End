@@ -200,23 +200,33 @@ export const RALLY_OUT = 12;
 /** Guards stand this far outside the outermost door, or the outermost house, on the raid side. */
 export const RALLY_DOOR_OUT = 2.5;
 export const RALLY_HOUSE_OUT = 5;
+/** Guards stand this far inside a gate (on the village side), close enough to strike through it. */
+export const RALLY_GATE_IN = 1.6;
 /** Houses further than this from the village centre are not part of its edge. */
 export const VILLAGE_EDGE_R = 64;
+/** Gates (doors of no house) and guard posts this far from the centre still belong to the village. */
+export const VILLAGE_WALL_R = 96;
 
 export interface RaidAlarm {
   x: number;
   y: number;
   side: number;
-  /** What the guards hold: the outermost door on that side, the outermost house, or a spot out from the centre. */
-  at: 'door' | 'house' | 'centre';
+  /**
+   * What the guards hold: a guard post on that side, the outermost gate there (from inside), the
+   * outermost house door, the outermost house, or a spot out from the centre.
+   */
+  at: 'post' | 'gate' | 'door' | 'house' | 'centre';
   door?: string;
+  /** The guard post or gate held. */
+  object?: string;
 }
 
 /**
- * The village is on alert (a raid announced or under way): where guards should gather — just
- * outside the outermost house door on the side the raiders come from (the village's entrance
- * there), else beyond the outermost house on that side, else a fixed way out from the centre —
- * or null when all is calm.
+ * The village is on alert (a raid announced or under way): where guards should gather — at the
+ * outermost guard post on the side the raiders come from; else just inside the outermost gate
+ * there (a door that belongs to no house, set in a palisade or wall); else just outside the
+ * outermost house door on that side (the village's entrance there); else beyond the outermost
+ * house; else a fixed way out from the centre — or null when all is calm.
  */
 export function raidAlarm(ctx: SimContext): RaidAlarm | null {
   const d = settlement(ctx).director;
@@ -238,6 +248,27 @@ function rallyPoint(ctx: SimContext, centre: { x: number; y: number }, side: num
   let door: { o: ObjectState; out: number } | null = null;
   let house: { x: number; y: number; out: number } | null = null;
   const houses = settlement(ctx).houses;
+  // Guard posts and gates: placed by hand to say where the village is held.
+  const houseDoors = new Set<string>();
+  for (const h of Object.values(houses)) for (const d of h.doors ?? []) houseDoors.add(d);
+  let post: { o: ObjectState; out: number } | null = null;
+  let gate: { o: ObjectState; out: number } | null = null;
+  for (const id of Object.keys(ctx.state.objects).sort()) {
+    const o = ctx.state.objects[id]!;
+    const fns = ctx.content.maps.objects.get(o.def)?.functions;
+    if (!fns) continue;
+    const isPost = fns.some((f) => f.type === 'guardpost');
+    const isGate = !isPost && !houseDoors.has(o.id) && fns.some((f) => f.type === 'door');
+    if (!isPost && !isGate) continue;
+    const dx = wrapDx(centre.x, o.x + (isPost ? 1 : 0.5), W);
+    if (Math.abs(dx) > VILLAGE_WALL_R || Math.abs(o.y - centre.y) > 40) continue;
+    const out = side * dx;
+    if (out < 0) continue;
+    if (isPost && (!post || out > post.out)) post = { o, out };
+    if (isGate && (!gate || out > gate.out)) gate = { o, out };
+  }
+  if (post) return { x: ctx.world.wrap(post.o.x + 1), y: post.o.y + 1, side, at: 'post', object: post.o.id };
+  if (gate) return { x: ctx.world.wrap(gate.o.x + 0.5 - side * RALLY_GATE_IN), y: gate.o.y + 1, side, at: 'gate', object: gate.o.id, door: gate.o.id };
   for (const id of Object.keys(houses).sort()) {
     const h = houses[id]!;
     const bed = ctx.state.objects[h.bed];

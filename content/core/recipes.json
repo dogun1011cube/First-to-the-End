@@ -3144,6 +3144,75 @@
   "station": "anvil"
  },
  {
+  "id": "palisade",
+  "category": "furniture",
+  "inputs": [
+   {
+    "item": "log",
+    "count": 3
+   }
+  ],
+  "outputs": [
+   {
+    "item": "palisade",
+    "count": 2
+   }
+  ],
+  "time": 2,
+  "xp": 2,
+  "station": "workbench"
+ },
+ {
+  "id": "gate",
+  "category": "furniture",
+  "inputs": [
+   {
+    "item": "plank",
+    "count": 10
+   },
+   {
+    "item": "iron_ingot",
+    "count": 4
+   }
+  ],
+  "outputs": [
+   {
+    "item": "gate",
+    "count": 1
+   }
+  ],
+  "time": 5,
+  "xp": 8,
+  "station": "anvil"
+ },
+ {
+  "id": "guard_post",
+  "category": "furniture",
+  "inputs": [
+   {
+    "item": "plank",
+    "count": 6
+   },
+   {
+    "item": "cloth",
+    "count": 2
+   },
+   {
+    "item": "rope",
+    "count": 1
+   }
+  ],
+  "outputs": [
+   {
+    "item": "guard_post",
+    "count": 1
+   }
+  ],
+  "time": 3,
+  "xp": 4,
+  "station": "workbench"
+ },
+ {
   "id": "bed",
   "category": "furniture",
   "inputs": [

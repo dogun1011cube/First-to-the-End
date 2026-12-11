@@ -136,6 +136,50 @@ const OBJ: Record<string, ObjPainter> = {
     b.vline(3, 1, H - 2, mix(p[2]!, p[1]!, 0.5));
     b.set(W - 2, H / 2, p[3]!); b.set(W - 2, H / 2 + 1, shade(p[3]!, 0.7));
   },
+  palisade(b, p, _f, W, H) {
+    // Two sharpened logs lashed together with rope.
+    for (const [x0, top] of [[0, 0], [4, 2]] as const) {
+      for (let x = 0; x < 4; x++) {
+        const tip = top + Math.round(Math.abs(x - 1.5) * 1.4);
+        b.vline(x0 + x, tip, H - 1, x === 0 ? p[0]! : x === 3 ? p[1]! : p[2]!);
+      }
+      b.set(x0 + 1, top + 2, p[3]!); b.set(x0 + 2, top + 1, p[3]!);
+      for (let y = top + 6; y < H - 2; y += 7) b.set(x0 + 1 + (y % 2), y, mix(p[1]!, p[0]!, 0.5));
+    }
+    for (const y of [11, 23]) { b.hline(0, W - 1, y, p[0]!); b.hline(0, W - 1, y + 1, p[3]!); }
+  },
+  gate(b, p, f, W, H) {
+    // An iron-banded door: open, only its edge shows (like a door's).
+    if (f === 1) {
+      b.rect(0, 0, 3, H, p[2]!); b.vline(0, 0, H - 1, p[0]!); b.vline(2, 0, H - 1, p[1]!);
+      for (const y of [4, 15, 26]) b.hline(0, 2, y, p[3]!);
+      return;
+    }
+    b.rect(0, 0, W, H, p[2]!);
+    b.vline(0, 0, H - 1, p[0]!); b.vline(W - 1, 0, H - 1, p[0]!); b.hline(0, W - 1, 0, p[0]!);
+    b.vline(3, 1, H - 2, p[1]!); b.vline(5, 1, H - 2, mix(p[2]!, p[1]!, 0.5));
+    // A barred spy-hole near the top, where guards strike through.
+    b.rect(2, 7, 4, 4, p[0]!); b.vline(3, 7, 10, p[3]!); b.vline(5, 7, 10, p[3]!);
+    for (const y of [4, 15, 26]) {
+      b.hline(0, W - 1, y, p[3]!); b.hline(0, W - 1, y + 1, shade(p[3]!, 0.6));
+      b.set(1, y, mix(p[3]!, hex('#ffffff'), 0.4)); b.set(W - 2, y, mix(p[3]!, hex('#ffffff'), 0.4));
+    }
+  },
+  guardpost(b, p, f, W, H) {
+    // A banner pole beside a lookout step with a ladder; the banner flaps.
+    b.rect(3, 1, 2, H - 1, p[1]!); b.vline(3, 1, H - 1, p[0]!);
+    b.set(3, 0, p[3]!); b.set(4, 0, p[3]!);
+    for (let y = 2; y < 12; y++) {
+      const len = y < 9 ? 7 : 7 - (y - 8) * 2;
+      const wave = (y + f) % 4 < 2 ? 0 : 1;
+      b.hline(5, 5 + len + wave, y, y === 2 ? mix(p[2]!, hex('#ffffff'), 0.25) : p[2]!);
+    }
+    b.rect(8, 5, 2, 3, p[3]!);
+    const deck = H - 12;
+    b.rect(6, deck, W - 6, 2, mix(p[1]!, p[3]!, 0.25)); b.hline(6, W - 1, deck + 2, p[0]!);
+    b.vline(7, deck + 2, H - 1, p[0]!); b.vline(W - 2, deck + 2, H - 1, p[0]!);
+    for (let y = deck + 4; y < H - 1; y += 3) b.hline(8, W - 3, y, p[1]!);
+  },
   bed(b, p, _f, W, H) {
     b.rect(0, H - 9, 3, 9, p[1]!); b.hline(0, 2, H - 9, p[2]!);
     b.rect(W - 2, H - 6, 2, 6, p[1]!);
@@ -502,7 +546,7 @@ const OBJ: Record<string, ObjPainter> = {
 const OBJ_FRAMES: Record<string, { n: number; fps: number }> = {
   campfire: { n: 3, fps: 0.12 }, torch: { n: 3, fps: 0.12 }, furnace: { n: 2, fps: 0.25 }, pot: { n: 3, fps: 0.18 },
   machine: { n: 3, fps: 0.35 }, terminal: { n: 2, fps: 0.5 }, lamp: { n: 1, fps: 0 }, bench_tech: { n: 2, fps: 0.5 }, lab: { n: 2, fps: 0.6 },
-  chest: { n: 2, fps: 0 }, storehouse: { n: 2, fps: 0 }, door: { n: 2, fps: 0 },
+  chest: { n: 2, fps: 0 }, storehouse: { n: 2, fps: 0 }, door: { n: 2, fps: 0 }, gate: { n: 2, fps: 0 }, guardpost: { n: 2, fps: 0.6 },
   // Machines animate only while running (see the object renderer); frame 0 is "off".
   generator: { n: 4, fps: 0.15 }, elamp: { n: 2, fps: 0 }, belt: { n: 4, fps: 0.1 }, inserter: { n: 5, fps: 0.16 }, battery: { n: 5, fps: 0 }, efurnace: { n: 4, fps: 0.2 }, autocrafter: { n: 4, fps: 0.25 },
   // Pipes: one frame per set of joined sides. Outlets: closed/open. Pumps and sprinklers run like machines.

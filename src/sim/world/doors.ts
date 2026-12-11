@@ -6,10 +6,14 @@
  * (removed, nothing dropped) and every player is told. A damaged door left alone for a minute is
  * mended a little every slow tick (5 % of its hit points per 10 s): a simplification standing in
  * for whoever lives behind it fixing the hinges.
+ *
+ * Barriers (a palisade: function `barrier`) take blows and mend the same way, but never open:
+ * a hostile meeting one on its way to prey batters it instead of vaulting it.
  */
 import { fx, notify, type SimContext } from '../context';
 import type { ObjectState } from '../state';
 import { removeObject } from './objects';
+import { wrapDx } from './constants';
 
 export const DOOR_HP = 60;
 /** Seconds without a blow before a damaged door starts to mend. */
@@ -19,8 +23,13 @@ export function isDoor(ctx: SimContext, o: ObjectState): boolean {
   return !!ctx.content.maps.objects.get(o.def)?.functions?.some((f) => f.type === 'door');
 }
 
+/** A door or a barrier: something hostiles batter down. */
+export function isBreakable(ctx: SimContext, o: ObjectState): boolean {
+  return !!ctx.content.maps.objects.get(o.def)?.functions?.some((f) => f.type === 'door' || f.type === 'barrier');
+}
+
 export function doorMaxHp(ctx: SimContext, o: ObjectState): number {
-  const f = ctx.content.maps.objects.get(o.def)?.functions?.find((fn) => fn.type === 'door') as { hp?: number } | undefined;
+  const f = ctx.content.maps.objects.get(o.def)?.functions?.find((fn) => fn.type === 'door' || fn.type === 'barrier') as { hp?: number } | undefined;
   return f?.hp ?? DOOR_HP;
 }
 
@@ -28,12 +37,33 @@ export function doorHp(ctx: SimContext, o: ObjectState): number {
   return typeof o.state.doorHp === 'number' ? o.state.doorHp : doorMaxHp(ctx, o);
 }
 
-/** A closed door in the column just ahead of a body (feet at footY), if any. */
+/** A closed door, or a barrier, in the column just ahead of a body (feet at footY), if any. */
 export function closedDoorAhead(ctx: SimContext, x: number, footY: number, w: number, h: number, dir: number): ObjectState | null {
   const tx = Math.floor(x + dir * (w / 2 + 0.3));
   for (let ty = Math.floor(footY - 0.5); ty >= Math.floor(footY - h + 0.2); ty--) {
     const o = ctx.world.objectAt(tx, ty);
-    if (o && !o.state.open && isDoor(ctx, o)) return o;
+    if (o && !o.state.open && isBreakable(ctx, o)) return o;
+  }
+  return null;
+}
+
+/**
+ * The nearest closed door or barrier between x and x + dx, at the height of a body (feet at
+ * footY, h tall), if any. Nobody bites or strikes through one, save guards' spears (see
+ * settlement/ai THROUGH_REACH).
+ */
+export function shutBetween(ctx: SimContext, x: number, footY: number, h: number, dx: number): ObjectState | null {
+  const dir = Math.sign(dx);
+  if (!dir) return null;
+  const W = ctx.world.width;
+  for (let step = 0; step <= Math.ceil(Math.abs(dx)); step++) {
+    const tx = Math.floor(ctx.world.wrap(x + dir * step));
+    for (let ty = Math.floor(footY - 0.5); ty >= Math.floor(footY - h + 0.2); ty--) {
+      const o = ctx.world.objectAt(tx, ty);
+      if (!o || o.state.open || !isBreakable(ctx, o)) continue;
+      const ox = dir * wrapDx(x, o.x + 0.5, W);
+      if (ox > 0 && ox < Math.abs(dx)) return o;
+    }
   }
   return null;
 }

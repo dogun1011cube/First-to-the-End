@@ -27,6 +27,7 @@ import { dayFraction } from '../world/weather';
 import { findStandSpot, nearestStandSpot } from '../world/spawn';
 import { rollStacks, spawnDrop } from '../world/drops';
 import { breakTile, placeTile, tileDropDefs } from '../world/terrain';
+import { shutBetween } from '../world/doors';
 import { anchorOf, does, settlement, workOrder, type NpcState, type NpcTask, type PlanState } from './state';
 import { buildPlan, inBuildReach, materialsNeeded, planDone, planError, planObject, plans, plansNear, planWork, standsInPlan } from './construction';
 import { chests, distTo, heldTool, isStorehouse, keptToolSlots, mendTool, repairNeed, repairSource, repairStation, REPAIR_TIME, servesNpc, storedTool, storesOf, takeTool, toolUsesOf, wearTool, type ToolUse } from './stores';
@@ -34,7 +35,7 @@ export { anchorOf } from './state';
 export { CHEST_R } from './stores';
 import { findRoute, SPAN, type Waypoint } from './path';
 import { brawlFoe, brawlStep, chatPartner, finishChat, startBrawl } from './social';
-import { attend, festivalOn, raidAlarm } from './director';
+import { attend, festivalOn, raidAlarm, type RaidAlarm } from './director';
 import {
   eatFromSlot, feed, foodValue, isBrave, killNpc, NPC_H, NPC_W, practise, remember, removeNpc, workSpeed,
 } from './npcs';
@@ -46,6 +47,8 @@ export const WORK_R = 32;
 /** Hostile creatures this close make settlers react. */
 export const THREAT_R = 10;
 export const GUARD_R = 16;
+/** Extra reach for a blow through a shut gate or over a palisade (the barrier's thickness and a spear's length). */
+export const THROUGH_REACH = 1.6;
 const DECIDE_EVERY = 30; // ticks (0.5 s)
 const DELIVER_AT = 8;
 const SEEDS_KEPT = 10;
@@ -601,8 +604,11 @@ function wander(ctx: SimContext, n: NpcState, range: number, m?: NpcMotion): voi
   setTask(ctx, n, { kind: 'wander', x, y: n.y, until: ctx.now + rng.range(3, 8) });
 }
 
-/** Stand watch near the rally point on the raid side, a few steps either way (or near home if there is no way there). */
-function rally(ctx: SimContext, n: NpcState, m: NpcMotion, at: { x: number; y: number }): void {
+/**
+ * Stand watch near the rally point on the raid side, a few steps either way — at a gate only on
+ * its village side, at a guard post close by — or near home if there is no way there.
+ */
+function rally(ctx: SimContext, n: NpcState, m: NpcMotion, at: RaidAlarm): void {
   const t = n.task;
   if (routeFailed(ctx, n, m, at.x, at.y) || routeFailed(ctx, n, m, t.x, t.y) && Math.abs(wrapDx(t.x, at.x, ctx.world.width)) < 5) {
     patrol(ctx, n, 12);
@@ -611,7 +617,8 @@ function rally(ctx: SimContext, n: NpcState, m: NpcMotion, at: { x: number; y: n
   const near = Math.abs(wrapDx(t.x, at.x, ctx.world.width)) < 5;
   if (t.kind === 'guard' && !t.target && near && (t.until ?? 0) > ctx.now) return;
   const rng = ctx.rng(`npcrally:${n.id}`);
-  setTask(ctx, n, { kind: 'guard', x: ctx.world.wrap(at.x + rng.range(-4, 4)), y: at.y, until: ctx.now + rng.range(4, 8) });
+  const off = at.at === 'gate' ? -at.side * rng.range(0, 3) : at.at === 'post' ? rng.range(-2, 2) : rng.range(-4, 4);
+  setTask(ctx, n, { kind: 'guard', x: ctx.world.wrap(at.x + off), y: at.y, until: ctx.now + rng.range(4, 8) });
 }
 
 function patrol(ctx: SimContext, n: NpcState, range: number): void {
@@ -864,7 +871,10 @@ function work(ctx: SimContext, n: NpcState, m: NpcMotion, dt: number): void {
       m.hitCd = Math.max(0, m.hitCd - dt);
       const sp = ctx.content.maps.species.get(c.species);
       const dx = wrapDx(n.x, c.x, ctx.world.width);
-      const reach = 1.4 + (sp?.body.w ?? 1) / 2;
+      // A shut gate, door or palisade between them: strike through the bars (or over the stakes)
+      // with a longer reach, so guards can hold a gate without opening it.
+      const through = Math.abs(dx) < 4.5 && !!shutBetween(ctx, n.x, n.y, NPC_H, dx);
+      const reach = 1.4 + (sp?.body.w ?? 1) / 2 + (through ? THROUGH_REACH : 0);
       if (Math.abs(dx) < reach && Math.abs(c.y - (sp?.body.h ?? 1) / 2 - (n.y - 1.3)) < 2.4 && m.hitCd <= 0) {
         m.hitCd = 0.9;
         n.facing = dx >= 0 ? 1 : -1;
@@ -971,6 +981,21 @@ function doorAhead(ctx: SimContext, n: NpcState, dir: number): ObjectState | nul
   return null;
 }
 
+/** How far beyond a closed door a monster keeps it shut: nobody opens a door onto one. */
+export const DOOR_HOLD_R = 5;
+
+/** A hostile creature just beyond this door (on the `dir` side), within DOOR_HOLD_R. */
+export function monsterBeyond(ctx: SimContext, door: ObjectState, dir: number): boolean {
+  const W = ctx.world.width;
+  const h = ctx.content.maps.objects.get(door.def)?.size[1] ?? 3;
+  for (const c of Object.values(ctx.state.creatures)) {
+    if (!ctx.content.maps.species.get(c.species)?.hostile) continue;
+    const out = dir * wrapDx(door.x + 0.5, c.x, W);
+    if (out > 0 && out <= DOOR_HOLD_R && c.y > door.y - h - 1 && c.y < door.y + 3) return true;
+  }
+  return false;
+}
+
 function closeDoorBehind(ctx: SimContext, n: NpcState, m: NpcMotion): void {
   if (!m.door) return;
   const o = ctx.state.objects[m.door];
@@ -1031,8 +1056,11 @@ export function updateNpcs(ctx: SimContext, dt: number): void {
       : k === 'eat' || k === 'harvest' || k === 'deliver' || k === 'fetch' || k === 'chat' || k === 'brawl' || k === 'party' || k === 'shelter' || k === 'repair' ? arrived(ctx, n, k === 'chat' ? 1.6 : k === 'harvest' || k === 'brawl' || k === 'party' || k === 'repair' ? 1.2 : 0.8) : false;
     let dir = stand || Math.abs(dx) < 0.35 ? 0 : Math.sign(dx);
     if (n.task.kind === 'guard' && n.task.target) {
+      // Close enough to strike: stand (measured to the creature itself, not to the next waypoint,
+      // or a guard stops short of every waypoint and never reaches a monster that holds still).
       const c = ctx.state.creatures[n.task.target];
-      if (c && Math.abs(dx) < 1.1) dir = 0;
+      const cw = c ? ctx.content.maps.species.get(c.species)?.body.w ?? 1 : 1;
+      if (c && Math.abs(wrapDx(n.x, c.x, w.width)) < 0.6 + cw / 2 && Math.abs(c.y - n.y) < 2) dir = 0;
     }
     if (dir !== 0) n.facing = dir > 0 ? 1 : -1;
     const fast = n.task.kind === 'flee' || n.task.kind === 'guard' && !!n.task.target;
@@ -1065,9 +1093,12 @@ export function updateNpcs(ctx: SimContext, dt: number): void {
         // Swimming into a bank: kick up and climb out (floating, they are never "grounded").
         body.vy = Math.min(body.vy, -6);
       } else if (door) {
-        door.state.open = true;
-        ctx.events.emit('door.toggled', { objectId: door.id, open: true });
-        m.door = door.id;
+        // Never open a door onto a monster: it stays shut and they stand fast behind it.
+        if (!monsterBeyond(ctx, door, dir)) {
+          door.state.open = true;
+          ctx.events.emit('door.toggled', { objectId: door.id, open: true });
+          m.door = door.id;
+        }
       } else if (m.grounded && m.jumpCd <= 0) {
         body.vy = -Math.sqrt(2 * G * 3.3);
         m.jumpCd = 0.5;

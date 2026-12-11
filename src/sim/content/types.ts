@@ -255,6 +255,10 @@ export type ObjectFunction =
   | { type: 'storage'; slots: number; maxWeight: number; tags?: string[]; village?: boolean }
   | { type: 'bed' }
   | { type: 'door'; hp?: number }
+  /** A wall piece monsters batter (to `hp`) rather than climb; settlers cannot pass it (see world/doors). */
+  | { type: 'barrier'; hp?: number }
+  /** Where guards gather when a raid comes from this side of the village (see settlement/director). */
+  | { type: 'guardpost' }
   | { type: 'light'; radius: number }
   | { type: 'heat'; radius: number; amount: number; fuel?: string; burnRate?: number }
   | { type: 'research'; points: number; fields?: string[] }

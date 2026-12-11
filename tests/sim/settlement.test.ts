@@ -31,7 +31,7 @@ import { ARRIVAL_DELAY, moveIn } from '../../src/sim/settlement/village';
 import { currentMerchant, npcMarketId } from '../../src/sim/settlement/merchant';
 import { findRoute } from '../../src/sim/settlement/path';
 import { argueChance, finishChat, startBrawl } from '../../src/sim/settlement/social';
-import { director, eventAllowed, FESTIVAL_LENGTH, RALLY_DOOR_OUT, RALLY_HOUSE_OUT, raidAlarm, raidSize, startFestival, startRaid, startSickness, startVisitor, visitorWouldStay } from '../../src/sim/settlement/director';
+import { director, eventAllowed, FESTIVAL_LENGTH, RALLY_DOOR_OUT, RALLY_GATE_IN, RALLY_HOUSE_OUT, raidAlarm, raidSize, startFestival, startRaid, startSickness, startVisitor, visitorWouldStay } from '../../src/sim/settlement/director';
 import { villageCentre } from '../../src/sim/settlement/merchant';
 import { isSick, remember, workSpeed } from '../../src/sim/settlement/npcs';
 import { damageCreature } from '../../src/sim/combat/combat';
@@ -453,6 +453,65 @@ describe('doors under attack', () => {
     expect(doorHp(sim.ctx, iron)).toBe(240);
     expect(iron.state.doorHp).toBeUndefined();
   });
+  it('a guard holds a shut gate: the wolf batters it but cannot bite through, and is struck through the bars', () => {
+    const v = village({ settler: true });
+    const { sim, gy, x } = v;
+    const n = v.n!;
+    n.job = 'guard';
+    n.traits = [];
+    n.needs = { hunger: 90, rest: 90, social: 80 };
+    const gate = v.put('gate', x + 22);
+    n.x = x + 19.5;
+    n.y = gy + 1;
+    v.p.location.x = x - 24;
+    const hp0 = n.hp;
+    const sp = sim.ctx.content.maps.species.get('wolf')!;
+    const wolf = spawnCreature(sim.ctx, sp, x + 27, gy + 1, regionIndex(sim.ctx, x + 27));
+    let battered = false, struck = false;
+    for (let i = 0; i < 60 && sim.state.creatures[wolf.id]; i++) {
+      sim.advance(0.5);
+      battered ||= typeof gate.state.doorHp === 'number';
+      const c = sim.state.creatures[wolf.id];
+      if (!c) break;
+      struck ||= c.hp < c.maxHp;
+      c.ai.alert = 10;
+      // It never gets in, and nobody opens the gate onto it.
+      expect(c.x).toBeGreaterThan(gate.x + 0.5);
+      if (c.x - gate.x < 5) expect(gate.state.open).toBe(false);
+    }
+    expect(battered).toBe(true);
+    expect(struck || !sim.state.creatures[wolf.id]).toBe(true);
+    expect(n.hp).toBe(hp0);
+    expect(sim.state.objects[gate.id]).toBeDefined();
+  });
+
+  it('a palisade keeps a hunting wolf out: battered, never vaulted, until it breaks', () => {
+    const v = village({ settler: true });
+    const { sim, gy, x } = v;
+    const n = v.n!;
+    n.job = 'idle';
+    n.traits = [];
+    const pal = v.put('palisade', x + 22);
+    expect(doorMaxHp(sim.ctx, pal)).toBe(150);
+    v.p.location.x = x - 24;
+    const sp = sim.ctx.content.maps.species.get('wolf')!;
+    const wolf = spawnCreature(sim.ctx, sp, x + 27, gy + 1, regionIndex(sim.ctx, x + 27));
+    let battered = false;
+    for (let i = 0; i < 80 && sim.state.objects[pal.id]; i++) {
+      sim.advance(0.5);
+      // The settler stays put behind it (no one strikes back: this is the palisade alone).
+      n.x = x + 15.5;
+      n.y = gy + 1;
+      battered ||= typeof pal.state.doorHp === 'number';
+      const c = sim.state.creatures[wolf.id]!;
+      c.ai.alert = 10;
+      if (sim.state.objects[pal.id]) expect(c.x).toBeGreaterThan(pal.x + 0.5);
+    }
+    expect(battered).toBe(true);
+    // Broken down (it is no wall of stone): the way in is open.
+    expect(sim.state.objects[pal.id]).toBeUndefined();
+    expect(sim.ctx.transient.notices.some((x) => x.key === 'msg.doorBroken' && x.params?.object === 'palisade')).toBe(true);
+  });
 });
 
 describe('work priorities', () => {
@@ -726,6 +785,42 @@ describe('events', () => {
     for (let i = 0; i < 60 && Math.abs(guard.x - outer.x) > 5; i++) sim.advance(0.5);
     expect(guard.task.kind).toBe('guard');
     expect(Math.abs(guard.x - outer.x)).toBeLessThan(5);
+  });
+
+  it('guards hold a guard post on the raid side first, else the outermost gate from inside', () => {
+    const v = town(2);
+    const { sim, x } = v;
+    const d = director(sim.ctx);
+    d.next = sim.ctx.now + DAY;
+    d.pending = { kind: 'raid', at: sim.ctx.now + 80, side: 1, warned: true };
+    expect(raidAlarm(sim.ctx)).toMatchObject({ at: 'door', door: v.door.id });
+    // A palisade with a gate in it east of the house: the gate is the village's way in now.
+    const gate = v.put('gate', x + 30);
+    for (const px of [x + 29, x + 31]) v.put('palisade', px);
+    sim.advance(2.5);
+    const atGate = raidAlarm(sim.ctx)!;
+    expect(atGate).toMatchObject({ at: 'gate', object: gate.id, x: gate.x + 0.5 - RALLY_GATE_IN, y: gate.y + 1 });
+    // From the west there is no gate: round the house as before.
+    d.pending.side = -1;
+    sim.advance(2.5);
+    expect(raidAlarm(sim.ctx)!.at).toBe('house');
+    // A guard post on the east side outranks the gate.
+    d.pending.side = 1;
+    const post = v.put('guard_post', x + 20);
+    sim.advance(2.5);
+    expect(raidAlarm(sim.ctx)).toMatchObject({ at: 'post', object: post.id, x: post.x + 1 });
+    // Without it, the guard walks to the gate and keeps to its village side.
+    removeObject(sim.ctx, post, 'test', { drop: false });
+    const guard = v.list[1]!;
+    guard.job = 'guard';
+    sim.advance(2.5);
+    for (let i = 0; i < 60 && Math.abs(guard.x - atGate.x) > 4; i++) sim.advance(0.5);
+    expect(guard.task.kind).toBe('guard');
+    expect(Math.abs(guard.x - atGate.x)).toBeLessThan(4);
+    for (let i = 0; i < 20; i++) {
+      sim.advance(0.5);
+      expect(guard.x).toBeLessThan(gate.x + 0.5);
+    }
   });
 
   it('a raid is announced, attacks at nightfall and is fought off', () => {

@@ -3526,6 +3526,78 @@
   }
  },
  {
+  "id": "palisade",
+  "name": {
+   "en": "Palisade",
+   "ko": "목책"
+  },
+  "desc": {
+   "en": "A fence of sharpened logs, four tiles tall. Settlers cannot climb it; monsters batter it (150) rather than vault it. Leave a gate in it.",
+   "ko": "뾰족하게 깎은 통나무를 세운 4칸 높이 울타리입니다. 정착민은 넘지 못하고, 괴물은 뛰어넘지 않고 부수려 듭니다(150). 성문을 함께 내세요."
+  },
+  "category": "placeable",
+  "material": "wood",
+  "stackSize": 99,
+  "weight": 4,
+  "volume": 6,
+  "value": 6,
+  "color": "#7a5430",
+  "place": {
+   "object": "palisade"
+  },
+  "art": {
+   "shape": "door"
+  }
+ },
+ {
+  "id": "gate",
+  "name": {
+   "en": "Gate",
+   "ko": "성문"
+  },
+  "desc": {
+   "en": "An iron-banded door four tiles tall. Settlers open it; monsters need long to break it (400). In a raid, guards hold it from the village side.",
+   "ko": "쇠띠를 두른 4칸 높이 문입니다. 정착민은 열고 지나가고, 괴물은 오래 두드려야 부숩니다(400). 습격 때 경비가 마을 쪽에서 이 문을 지킵니다."
+  },
+  "category": "placeable",
+  "material": "iron",
+  "stackSize": 20,
+  "weight": 14,
+  "volume": 8,
+  "value": 60,
+  "color": "#6a4a2a",
+  "place": {
+   "object": "gate"
+  },
+  "art": {
+   "shape": "door"
+  }
+ },
+ {
+  "id": "guard_post",
+  "name": {
+   "en": "Guard Post",
+   "ko": "경비 초소"
+  },
+  "desc": {
+   "en": "A banner pole with a lookout step. When raiders come from its side of the village, guards gather here instead of at the entrance.",
+   "ko": "깃발과 망보는 발판을 단 초소입니다. 습격이 이쪽에서 오면 경비가 마을 입구 대신 여기에 모여 지킵니다."
+  },
+  "category": "placeable",
+  "material": "wood",
+  "stackSize": 10,
+  "weight": 6,
+  "volume": 8,
+  "value": 20,
+  "color": "#c04a3a",
+  "place": {
+   "object": "guard_post"
+  },
+  "art": {
+   "shape": "object"
+  }
+ },
+ {
   "id": "bed",
   "name": {
    "en": "Bed",
