@@ -314,7 +314,7 @@ export class VillagePanel extends Panel {
     const low = st.days < 1;
     box.appendChild(h('div.kv', null, h('span', null, t('village.food')),
       h('span.v', { style: `color:${low ? 'var(--bad)' : 'var(--good)'}` }, st.meals ? t('village.foodDays', { n: st.meals, d: Number.isFinite(st.days) ? fmt(st.days, 1) : '∞' }) : t('village.foodNone'))));
-    for (const u of ['farm', 'guard', 'build'] as ToolUse[]) {
+    for (const u of ['farm', 'guard', 'shoot', 'build'] as ToolUse[]) {
       box.appendChild(h('div.kv', { 'data-tip': t(`tool.${u}.d`) }, h('span', null, t(`tool.${u}`)), h('span.v', null, t('village.toolCount', { s: st.tools[u].stored, h: st.tools[u].held }))));
     }
     return box;

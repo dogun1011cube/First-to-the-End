@@ -449,7 +449,8 @@ export class EntityRenderer {
     // Held item: the real tool for the work in hand (from the stores), else the first thing carried.
     const inv = ctx.state.inventories[n.inventoryId];
     const use = n.role === 'settler' ? toolUseFor(t.kind, n.job) : null;
-    const toolSlot = use ? heldTool(ctx, n, use)?.slot : undefined;
+    // A guard with a bow shows the bow.
+    const toolSlot = use === 'guard' ? heldTool(ctx, n, 'shoot')?.slot ?? heldTool(ctx, n, use)?.slot : use ? heldTool(ctx, n, use)?.slot : undefined;
     const tool = toolSlot !== undefined ? inv?.slots[toolSlot]?.item : undefined;
     const toolTask = t.kind === 'guard' || t.kind === 'harvest' || t.kind === 'build';
     const carried = toolTask && tool ? tool : inv?.slots.find((s) => s)?.item;

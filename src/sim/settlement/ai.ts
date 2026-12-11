@@ -29,6 +29,7 @@ import { rollStacks, spawnDrop } from '../world/drops';
 import { breakTile, placeTile, tileDropDefs } from '../world/terrain';
 import { shutBetween } from '../world/doors';
 import { anchorOf, does, settlement, workOrder, type NpcState, type NpcTask, type PlanState } from './state';
+import { ammoSource, AMMO_KEEP, archerKit, canShoot, isArcher, shoot, takeAmmo, towerSpot, towerTopAt, towerUnder } from './archery';
 import { buildPlan, droneOnPlan, inBuildReach, materialsNeeded, planDone, planError, planObject, plans, plansNear, planWork, standsInPlan } from './construction';
 import { chests, distTo, heldTool, isStorehouse, keptToolSlots, mendTool, repairNeed, repairSource, repairStation, REPAIR_TIME, servesNpc, storedTool, storesOf, takeTool, toolUsesOf, wearTool, type ToolUse } from './stores';
 export { anchorOf } from './state';
@@ -37,7 +38,7 @@ import { findRoute, SPAN, type Waypoint } from './path';
 import { brawlFoe, brawlStep, chatPartner, finishChat, startBrawl } from './social';
 import { attend, festivalOn, raidAlarm, type RaidAlarm } from './director';
 import {
-  eatFromSlot, feed, foodValue, isBrave, killNpc, NPC_H, NPC_W, practise, remember, removeNpc, workSpeed,
+  settlers, eatFromSlot, feed, foodValue, isBrave, killNpc, NPC_H, NPC_W, practise, remember, removeNpc, workSpeed,
 } from './npcs';
 
 export const WALK = 4.2;
@@ -236,6 +237,11 @@ function keepAllowance(ctx: SimContext, n: NpcState): Map<string, number> {
   if (does(n, 'build')) {
     const a = anchorOf(ctx, n);
     for (const [item, k] of materialsNeeded(ctx, a.x, a.y, WORK_R)) keep.set(item, (keep.get(item) ?? 0) + Math.min(k, MATERIAL_CARRY));
+  }
+  // A guard's arrows for the bow they carry.
+  if (does(n, 'guard')) {
+    const kit = archerKit(ctx, n);
+    if (kit) keep.set(kit.ammo, (keep.get(kit.ammo) ?? 0) + AMMO_KEEP);
   }
   // The material for mending a worn tool.
   const job = repairNeed(ctx, n);
@@ -501,6 +507,12 @@ function fetchTool(ctx: SimContext, n: NpcState, m: NpcMotion): boolean {
     setTask(ctx, n, { kind: 'fetch', x: t.chest.x + 1, y: t.chest.y + 1, target: t.chest.id, item: use, progress: 0 });
     return true;
   }
+  // Arrows for a guard's bow.
+  const ammo = does(n, 'guard') ? ammoSource(ctx, n, (id) => (m.failed[id] ?? -1e9) > ctx.now - 60) : null;
+  if (ammo) {
+    setTask(ctx, n, { kind: 'fetch', x: ammo.chest.x + 1, y: ammo.chest.y + 1, target: ammo.chest.id, item: `ammo:${ammo.item}:${ammo.want}`, progress: 0 });
+    return true;
+  }
   return false;
 }
 
@@ -610,6 +622,18 @@ function wander(ctx: SimContext, n: NpcState, range: number, m?: NpcMotion): voi
  */
 function rally(ctx: SimContext, n: NpcState, m: NpcMotion, at: RaidAlarm): void {
   const t = n.task;
+  // Archers climb the watchtower on the raid side and stay up there.
+  const tower = at.tower && isArcher(ctx, n) ? ctx.state.objects[at.tower] : undefined;
+  if (tower) {
+    const archers = settlers(ctx).filter((o) => does(o, 'guard')).map((o) => o.id).sort();
+    const spot = towerSpot(ctx, tower, Math.max(0, archers.indexOf(n.id)));
+    if (!routeFailed(ctx, n, m, spot.x, spot.y)) {
+      if (t.kind !== 'guard' || t.target || Math.abs(wrapDx(t.x, spot.x, ctx.world.width)) > 0.1 || t.y !== spot.y) {
+        setTask(ctx, n, { kind: 'guard', x: spot.x, y: spot.y, until: ctx.now + 30 });
+      }
+      return;
+    }
+  }
   if (routeFailed(ctx, n, m, at.x, at.y) || routeFailed(ctx, n, m, t.x, t.y) && Math.abs(wrapDx(t.x, at.x, ctx.world.width)) < 5) {
     patrol(ctx, n, 12);
     return;
@@ -782,6 +806,9 @@ function work(ctx: SimContext, n: NpcState, m: NpcMotion, dt: number): void {
       if (t.item?.startsWith('plan:')) {
         const plan = plans(ctx)[t.item.slice(5)];
         if (!plan || !takeMaterial(ctx, n, t.target!, plan.item)) m.failed[t.target!] = ctx.now;
+      } else if (t.item?.startsWith('ammo:')) {
+        const [, item, want] = t.item.split(':');
+        if (!item || !takeAmmo(ctx, n, t.target!, item, Number(want))) m.failed[t.target!] = ctx.now;
       } else if (t.item?.startsWith('repair:')) {
         const [, item, count] = t.item.split(':');
         const chest = ctx.state.objects[t.target!];
@@ -866,9 +893,18 @@ function work(ctx: SimContext, n: NpcState, m: NpcMotion, dt: number): void {
         setTask(ctx, n, { kind: 'guard', x: n.x, y: n.y, until: ctx.now + 1 });
         return;
       }
+      m.hitCd = Math.max(0, m.hitCd - dt);
+      // An archer with a clear shot holds where they stand and shoots; on a watchtower they hold
+      // even without one (they never climb down to chase).
+      const aim = canShoot(ctx, n, c);
+      if (aim || towerUnder(ctx, n)) {
+        t.x = n.x;
+        t.y = n.y;
+        if (aim && shoot(ctx, n, c)) practise(n, 'combat', 0.02);
+        return;
+      }
       t.x = c.x;
       t.y = c.y;
-      m.hitCd = Math.max(0, m.hitCd - dt);
       const sp = ctx.content.maps.species.get(c.species);
       const dx = wrapDx(n.x, c.x, ctx.world.width);
       // A shut gate, door or palisade between them: strike through the bars (or over the stakes)
@@ -889,11 +925,7 @@ function work(ctx: SimContext, n: NpcState, m: NpcMotion, dt: number): void {
         damageCreature(ctx, c, dmg, n.id, { dir: n.facing, power: 6 }, false);
         if (weapon) wearTool(ctx, n, 'guard');
         practise(n, 'combat', 0.03);
-        if (!ctx.state.creatures[c.id]) {
-          n.stats.kills++;
-          practise(n, 'combat', 0.2);
-          remember(ctx, n, 'defended');
-        }
+        // A kill (by blow or arrow) is counted where the monster dies: settlerKilled.
       }
       return;
     }
@@ -1069,7 +1101,12 @@ export function updateNpcs(ctx: SimContext, dt: number): void {
     m.jumpCd = Math.max(0, m.jumpCd - dt);
     const inWater = w.tiles.liq(Math.floor(n.x), Math.floor(n.y - 1.3)) > 80;
     const knocked = Math.abs(n.vx) > HURRY * 1.1;
-    const climbing = w.climbAt(Math.floor(n.x), Math.floor(n.y - 1)) && Math.abs(goal.y - n.y) > (goal.move === 'climb' ? 0.15 : 1);
+    // Climbing out through a floor the ladder runs up into (a watchtower's platform): straight up
+    // until the feet are above it, then step off onto it.
+    const fx = Math.floor(n.x), feetRow = Math.ceil(n.y) - 1;
+    const ontoTop = goal.y <= feetRow + 0.01 && w.climbAt(fx, feetRow) && w.platformAt(fx, feetRow);
+    if (ontoTop) dir = 0;
+    const climbing = ontoTop || w.climbAt(fx, Math.floor(n.y - 1)) && Math.abs(goal.y - n.y) > (goal.move === 'climb' ? 0.15 : 1);
     if (!knocked) body.vx += (dir * speed * (inWater ? 0.5 : 1) - body.vx) * Math.min(1, (m.grounded ? 12 : 4) * dt);
     else body.vx *= m.grounded ? 0.85 : 0.97;
     if (climbing) body.vy = Math.sign(goal.y - n.y) * 5;
@@ -1148,7 +1185,7 @@ function nextWaypoint(ctx: SimContext, n: NpcState, m: NpcMotion, budget: { left
   if ((moved || stale) && budget.left > 0) {
     budget.left--;
     const near = Math.abs(wrapDx(n.x, t.x, W)) < 1.5 && Math.abs(t.y - n.y) < 1.5;
-    const pts = near ? [] : findRoute(ctx, n.x, n.y, t.x, t.y, 1);
+    const pts = near ? [] : findRoute(ctx, n.x, n.y, t.x, t.y, 1, towerTopAt(ctx, t.x, t.y) ? 0 : 2);
     r = m.route = { pts: pts ?? [], i: 0, tx: t.x, ty: t.y, at: ctx.now, none: pts === null, sx: Math.floor(n.x) + 0.5 };
     moved = false;
   }
@@ -1174,4 +1211,13 @@ function hash(id: string): number {
   let h = 0;
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
   return Math.abs(h);
+}
+
+/** A monster died: if a settler struck the last blow or loosed the last arrow, they count it. */
+export function settlerKilled(ctx: SimContext, killer: string | undefined): void {
+  const n = killer ? settlement(ctx).npcs[killer] : undefined;
+  if (!n) return;
+  n.stats.kills++;
+  practise(n, 'combat', 0.2);
+  remember(ctx, n, 'defended');
 }

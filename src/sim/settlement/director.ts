@@ -219,6 +219,8 @@ export interface RaidAlarm {
   door?: string;
   /** The guard post or gate held. */
   object?: string;
+  /** The outermost watchtower on that side: archers climb it whatever the others hold. */
+  tower?: string;
 }
 
 /**
@@ -226,7 +228,8 @@ export interface RaidAlarm {
  * outermost guard post on the side the raiders come from; else just inside the outermost gate
  * there (a door that belongs to no house, set in a palisade or wall); else just outside the
  * outermost house door on that side (the village's entrance there); else beyond the outermost
- * house; else a fixed way out from the centre — or null when all is calm.
+ * house; else a fixed way out from the centre — or null when all is calm. Archers climb the
+ * outermost watchtower on that side instead, when there is one (`tower`).
  */
 export function raidAlarm(ctx: SimContext): RaidAlarm | null {
   const d = settlement(ctx).director;
@@ -244,6 +247,27 @@ export function raidAlarm(ctx: SimContext): RaidAlarm | null {
 }
 
 function rallyPoint(ctx: SimContext, centre: { x: number; y: number }, side: number): RaidAlarm {
+  const alarm = holdPoint(ctx, centre, side);
+  const tower = towerOnSide(ctx, centre, side);
+  if (tower) alarm.tower = tower;
+  return alarm;
+}
+
+/** The outermost watchtower on the raid side, within the village's walls. */
+function towerOnSide(ctx: SimContext, centre: { x: number; y: number }, side: number): string | undefined {
+  const W = ctx.world.width;
+  let best: { id: string; out: number } | null = null;
+  for (const id of Object.keys(ctx.state.objects).sort()) {
+    const o = ctx.state.objects[id]!;
+    if (!ctx.content.fn(o.def, 'watchtower')) continue;
+    const dx = wrapDx(centre.x, o.x + 1.5, W);
+    const out = side * dx;
+    if (Math.abs(dx) <= VILLAGE_WALL_R && Math.abs(o.y - centre.y) <= 40 && out >= 0 && (!best || out > best.out)) best = { id, out };
+  }
+  return best?.id;
+}
+
+function holdPoint(ctx: SimContext, centre: { x: number; y: number }, side: number): RaidAlarm {
   const W = ctx.world.width;
   let door: { o: ObjectState; out: number } | null = null;
   let house: { x: number; y: number; out: number } | null = null;

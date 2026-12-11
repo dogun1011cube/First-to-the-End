@@ -242,6 +242,7 @@ function crossValidate(db: ContentDB): string[] {
   }
   for (const b of db.maps.objects.values()) {
     if (b.item && !hasItem(b.item)) e.push(`object ${b.id}: unknown item ${b.item}`);
+    if (b.ladder !== undefined && b.ladder >= b.size[0]) e.push(`object ${b.id}: ladder column outside the footprint`);
     for (const d of b.drops ?? []) if (!hasItem(d.item)) e.push(`object ${b.id}: unknown drop ${d.item}`);
     for (const f of b.functions ?? []) {
       if (f.type === 'heat' && f.fuel && !hasItem(f.fuel)) e.push(`object ${b.id}: unknown fuel ${f.fuel}`);
@@ -258,6 +259,7 @@ function crossValidate(db: ContentDB): string[] {
           if (b.size[0] !== 1 || b.size[1] !== 1 || b.solid !== 'none') e.push(`object ${b.id}: a ramp conveyor must be 1×1 and not solid`);
         } else if (b.size[0] !== 1 || b.size[1] !== 1 || b.solid !== 'top') e.push(`object ${b.id}: a conveyor must be 1×1 with a solid top`);
       }
+      if (f.type === 'watchtower' && (b.solid !== 'top' || b.ladder === undefined || b.size[1] < 4)) e.push(`object ${b.id}: a watchtower needs a solid top, a ladder and at least 4 rows`);
       if ((f.type === 'sorter' || f.type === 'merger') && !(b.functions ?? []).some((g) => g.type === 'conveyor' && !g.ramp)) e.push(`object ${b.id}: a ${f.type} must also be a flat conveyor`);
       if (f.type === 'inserter') {
         if (!(Number(f.rate) > 0)) e.push(`object ${b.id}: inserter needs rate`);

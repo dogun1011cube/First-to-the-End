@@ -282,6 +282,8 @@ export type ObjectFunction =
   | { type: 'merger' }
   /** Blows when its power network is overloaded, cutting consumers of priority `cut` (3 low, 2 normal) and lower until replaced. */
   | { type: 'fuse'; cut?: number }
+  /** A lookout: archers stand on its top and shoot raiders from above (`archers`: how many fit). */
+  | { type: 'watchtower'; archers: number }
   | { type: 'droneport'; drones: number; range: number; /** tiles a second */ speed?: number; /** items a drone carries */ carry: number }
   /** Moves items from the storage behind it to the belt or storage in front, `rate` items/s (needs power). */
   | { type: 'inserter'; rate: number }
@@ -303,6 +305,8 @@ export interface ObjectDef {
   size: [number, number];
   /** Collision: none, full (closed door) or top (one-way platform on its top row). */
   solid?: 'none' | 'full' | 'top';
+  /** A ladder up the whole height in this column of the footprint (0 = leftmost), climbable like a ladder tile. */
+  ladder?: number;
   /** Placement anchor: floor = needs solid tiles below every column, wall = needs back walls, ceiling = solid above. */
   anchor: 'floor' | 'wall' | 'ceiling' | 'floorOrWall' | 'any';
   hardness: number;

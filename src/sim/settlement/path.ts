@@ -155,9 +155,10 @@ function startNode(g: Grid, x: number, y: number): number {
 /**
  * Route from a body at (fromX, fromY) to feet position (toX, toY). Returns the waypoints after the
  * start (the last one is the goal cell), [] if already there, or null when there is no route in
- * range. `reach` widens the goal to nearby columns (standing beside a chest is enough).
+ * range. `reach` widens the goal to nearby columns (standing beside a chest is enough), `rows` to
+ * nearby rows (0 for a spot up on a platform, which a row below does not reach).
  */
-export function findRoute(ctx: SimContext, fromX: number, fromY: number, toX: number, toY: number, reach = 1): Waypoint[] | null {
+export function findRoute(ctx: SimContext, fromX: number, fromY: number, toX: number, toY: number, reach = 1, rows = 2): Waypoint[] | null {
   const w = ctx.world;
   const g = new Grid(ctx);
   const sx = Math.floor(fromX);
@@ -168,7 +169,7 @@ export function findRoute(ctx: SimContext, fromX: number, fromY: number, toX: nu
   gdx = ((gdx % W) + W + W / 2) % W - W / 2;
   if (Math.abs(gdx) > SPAN - 4) return null;
   const gy = Math.round(toY);
-  const atGoal = (rx: number, y: number): boolean => Math.abs(rx - gdx) <= reach && Math.abs(y - gy) <= 2;
+  const atGoal = (rx: number, y: number): boolean => Math.abs(rx - gdx) <= reach && Math.abs(y - gy) <= rows;
   if (atGoal(0, sy)) return [];
 
   const open = new Heap();
@@ -216,7 +217,8 @@ export function findRoute(ctx: SimContext, fromX: number, fromY: number, toX: nu
     }
     // Climb ladders up and down.
     if (onLadder || g.climb(x, y + 1)) {
-      if (g.valid(x, y - 1) && g.climb(x, y - 1)) visit(k, base, rx, y - 1, 1.2, 'climb');
+      // Up a rung, or out through the floor the ladder runs up into (a watchtower's platform).
+      if (g.valid(x, y - 1) && (g.climb(x, y - 1) || onLadder && w.climbAt(x, y - 1) && g.floor(x, y - 1))) visit(k, base, rx, y - 1, 1.2, 'climb');
       if (g.valid(x, y + 1) && (g.climb(x, y + 1) || onLadder)) visit(k, base, rx, y + 1, 1.2, 'climb');
     }
     // Drop through a platform.

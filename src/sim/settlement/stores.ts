@@ -24,8 +24,9 @@ import { foodValue, NEED_SPAN, settlers } from './npcs';
 export const CHEST_R = 40;
 export const STORE_R = 64;
 
-export type ToolUse = 'farm' | 'guard' | 'build';
-export const TOOL_USES: readonly ToolUse[] = ['farm', 'guard', 'build'];
+/** What a settler carries a tool for: farming, fighting hand to hand, shooting (guards' bows), building. */
+export type ToolUse = 'farm' | 'guard' | 'shoot' | 'build';
+export const TOOL_USES: readonly ToolUse[] = ['farm', 'guard', 'shoot', 'build'];
 
 export function distTo(ctx: SimContext, ax: number, ay: number, bx: number, by: number): number {
   return Math.hypot(wrapDx(ax, bx, ctx.world.width), by - ay);
@@ -78,6 +79,7 @@ export function toolPower(def: ItemDef | undefined, use: ToolUse): number {
   if (!def) return 0;
   if (use === 'farm') return def.tool && (def.tool.type === 'hoe' || def.tool.type === 'sickle') ? def.tool.speed : 0;
   if (use === 'build') return def.tool?.type === 'hammer' ? def.tool.speed : 0;
+  if (use === 'shoot') return def.weapon?.kind === 'ranged' && def.weapon.ammo ? damageOf(def.weapon.damage) : 0;
   return def.weapon?.kind === 'melee' && !def.weapon.ammo ? damageOf(def.weapon.damage) : 0;
 }
 
@@ -88,7 +90,7 @@ function durabilityOf(def: ItemDef, st: ItemStack): number {
 /** The uses a settler's work calls for. */
 export function toolUsesOf(n: NpcState): ToolUse[] {
   if (n.role !== 'settler') return [];
-  return TOOL_USES.filter((u) => does(n, u as WorkType));
+  return TOOL_USES.filter((u) => does(n, (u === 'shoot' ? 'guard' : u) as WorkType));
 }
 
 /** The best tool a settler carries for a use: its slot, definition and power. */
@@ -262,7 +264,7 @@ export function villageStock(ctx: SimContext): VillageStock {
   const seen = new Set<string>();
   const stock: VillageStock = {
     storehouses: 0, meals: 0, food: 0, days: Infinity,
-    tools: { farm: { stored: 0, held: 0 }, guard: { stored: 0, held: 0 }, build: { stored: 0, held: 0 } },
+    tools: { farm: { stored: 0, held: 0 }, guard: { stored: 0, held: 0 }, shoot: { stored: 0, held: 0 }, build: { stored: 0, held: 0 } },
   };
   const count = (st: ItemStack, into: 'stored' | 'held') => {
     const def = ctx.content.maps.items.get(st.item);

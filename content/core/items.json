@@ -3639,6 +3639,30 @@
   }
  },
  {
+  "id": "watchtower",
+  "name": {
+   "en": "Watchtower",
+   "ko": "망루"
+  },
+  "desc": {
+   "en": "A tall lookout with a ladder. Guards with a bow and arrows climb it when raiders come and shoot from above.",
+   "ko": "사다리가 달린 높은 망루. 습격이 오면 활과 화살을 가진 경비가 올라가 위에서 쏩니다."
+  },
+  "category": "placeable",
+  "material": "wood",
+  "stackSize": 5,
+  "weight": 30,
+  "volume": 20,
+  "value": 40,
+  "color": "#8a6038",
+  "place": {
+   "object": "watchtower"
+  },
+  "art": {
+   "shape": "object"
+  }
+ },
+ {
   "id": "bed",
   "name": {
    "en": "Bed",

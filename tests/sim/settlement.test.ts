@@ -35,6 +35,7 @@ import { director, eventAllowed, FESTIVAL_LENGTH, RALLY_DOOR_OUT, RALLY_GATE_IN,
 import { villageCentre } from '../../src/sim/settlement/merchant';
 import { isSick, remember, workSpeed } from '../../src/sim/settlement/npcs';
 import { damageCreature } from '../../src/sim/combat/combat';
+import { AMMO_KEEP, AMMO_LOW, isArcher, towerUnder } from '../../src/sim/settlement/archery';
 import { damageDoor, doorHp, doorMaxHp, MEND_AFTER } from '../../src/sim/world/doors';
 import { chooseGoal, FIRST_GOAL_AFTER, goalProgress, measure, NEXT_GOAL_AFTER, updateGoals } from '../../src/sim/settlement/goals';
 import { FRIEND_AT, RIVAL_AT, settlement, workOrder, workPriority, type NpcState } from '../../src/sim/settlement/state';
@@ -868,6 +869,40 @@ describe('events', () => {
     }
   });
 
+  it('archers climb the watchtower on the raid side and shoot from its platform without coming down', () => {
+    const v = town(2);
+    const { sim, x, gy } = v;
+    const { ctx } = sim;
+    const d = director(ctx);
+    d.next = ctx.now + DAY;
+    d.pending = { kind: 'raid', at: ctx.now + 80, side: 1, warned: true };
+    const tower = v.put('watchtower', x + 20);
+    // The ladder runs up its first column to the platform on top.
+    expect(ctx.world.climbAt(tower.x, gy)).toBe(true);
+    expect(ctx.world.climbAt(tower.x, gy - 6)).toBe(true);
+    expect(ctx.world.climbAt(tower.x + 1, gy - 3)).toBe(false);
+    sim.advance(2.5);
+    expect(raidAlarm(ctx)?.tower).toBe(tower.id);
+    const [archer, swordsman] = v.list as [NpcState, NpcState];
+    for (const g of [archer, swordsman]) g.job = 'guard';
+    expect(new Transaction(ctx).add(archer.inventoryId, makeStack(ctx, 'bow', 1)).addItem(archer.inventoryId, 'arrow', 20)
+      .add(swordsman.inventoryId, makeStack(ctx, 'iron_sword', 1)).commit().ok).toBe(true);
+    for (let i = 0; i < 120 && !towerUnder(ctx, archer); i++) sim.advance(0.5);
+    expect(towerUnder(ctx, archer)?.id).toBe(tower.id);
+    expect(archer.y).toBeCloseTo(gy - 6, 1);
+    expect(archer.x).toBeGreaterThan(tower.x + 1);
+    expect(towerUnder(ctx, swordsman)).toBeUndefined();
+    // A wolf comes from the east: the archer shoots down at it and stays up there.
+    const wx = tower.x + 14;
+    const wolf = spawnCreature(ctx, ctx.content.maps.species.get('wolf')!, wx, gy + 1, regionIndex(ctx, wx));
+    for (let t = 0; t < 60 && ctx.state.creatures[wolf.id]; t += 0.25) {
+      sim.advance(0.25);
+      expect(towerUnder(ctx, archer)?.id).toBe(tower.id);
+    }
+    expect(ctx.state.creatures[wolf.id]).toBeUndefined();
+    expect(countItem(getInventory(ctx, archer.inventoryId), 'arrow')).toBeLessThan(20);
+  });
+
   it('a raid is announced, attacks at nightfall and is fought off', () => {
     const v = town(2);
     const { sim } = v;
@@ -1277,6 +1312,46 @@ describe('village stores', () => {
     const bare = fight(false), armed = fight(true);
     expect(armed.t).toBeLessThan(bare.t);
     expect(armed.wear).toBeGreaterThan(0);
+  });
+
+  it('a guard with a bow shoots from range, wears the bow and fetches arrows from the stores', () => {
+    const v = village({ settler: true });
+    const { sim, gy, x } = v;
+    const { ctx } = sim;
+    const n = v.n!;
+    n.job = 'guard';
+    n.traits = [];
+    n.skills.combat = 2;
+    n.x = x - 5.5;
+    n.y = gy + 1;
+    const inv = () => getInventory(ctx, n.inventoryId);
+    expect(new Transaction(ctx).add(n.inventoryId, makeStack(ctx, 'bow', 1)).addItem(n.inventoryId, 'arrow', 12).commit().ok).toBe(true);
+    expect(isArcher(ctx, n)).toBe(true);
+    v.p.location.x = x + 30;
+    const wolf = spawnCreature(ctx, ctx.content.maps.species.get('wolf')!, x - 18, gy + 1, regionIndex(ctx, x - 18));
+    let firstShot = Infinity;
+    for (let t = 0; t < 60 && ctx.state.creatures[wolf.id]; t += 0.25) {
+      sim.advance(0.25);
+      const c = ctx.state.creatures[wolf.id];
+      if (c && firstShot === Infinity && countItem(inv(), 'arrow') < 12) firstShot = Math.abs(c.x - n.x);
+    }
+    expect(ctx.state.creatures[wolf.id]).toBeUndefined();
+    // The first arrow flew while the wolf was still well away.
+    expect(firstShot).toBeGreaterThan(4);
+    expect(countItem(inv(), 'arrow')).toBeLessThan(12);
+    expect(n.stats.kills).toBe(1);
+    expect(inv().slots.find((s) => s?.item === 'bow')?.inst?.durability).toBeLessThan(250);
+    // Short of arrows, they top up from the storehouse (on their side of the house) and keep them.
+    const store = v.put('storehouse', x - 14);
+    expect(new Transaction(ctx).addItem(store.inventoryId!, 'arrow', 50).commit().ok).toBe(true);
+    const had = countItem(inv(), 'arrow');
+    if (had >= AMMO_LOW) expect(new Transaction(ctx).remove(n.inventoryId, 'arrow', had - 5).commit().ok).toBe(true);
+    const before = countItem(inv(), 'arrow');
+    for (let i = 0; i < 80 && countItem(inv(), 'arrow') < AMMO_KEEP; i++) sim.advance(0.5);
+    expect(countItem(inv(), 'arrow')).toBe(AMMO_KEEP);
+    expect(countItem(getInventory(ctx, store.inventoryId!), 'arrow')).toBe(50 - (AMMO_KEEP - before));
+    sim.advance(30);
+    expect(countItem(inv(), 'arrow')).toBe(AMMO_KEEP);
   });
 
   it('the village counts its food and tools, and warns once a day before the food runs out', () => {

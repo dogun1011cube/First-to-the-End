@@ -3310,6 +3310,33 @@
   "station": "workbench"
  },
  {
+  "id": "watchtower",
+  "category": "furniture",
+  "inputs": [
+   {
+    "item": "log",
+    "count": 8
+   },
+   {
+    "item": "plank",
+    "count": 12
+   },
+   {
+    "item": "rope",
+    "count": 2
+   }
+  ],
+  "outputs": [
+   {
+    "item": "watchtower",
+    "count": 1
+   }
+  ],
+  "time": 8,
+  "xp": 6,
+  "station": "workbench"
+ },
+ {
   "id": "bed",
   "category": "furniture",
   "inputs": [

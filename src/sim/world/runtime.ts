@@ -128,7 +128,17 @@ export class WorldRuntime {
 
   climbAt(x: number, y: number): boolean {
     if (y < 0 || y >= WORLD_HEIGHT) return false;
-    return this.reg.kind[this.tiles.fg(x, y)] === K_CLIMB;
+    if (this.reg.kind[this.tiles.fg(x, y)] === K_CLIMB) return true;
+    return this.objLadder(x & this.wmask, y);
+  }
+
+  /** The ladder column of an object (a watchtower's), top row included. */
+  private objLadder(x: number, y: number): boolean {
+    if (this.objAt.size === 0) return false;
+    const id = this.objAt.get(this.key(x, y));
+    const o = id ? this.objects[id] : undefined;
+    const ladder = o ? this.content.maps.objects.get(o.def)?.ladder : undefined;
+    return ladder !== undefined && ((x - o!.x + this.width) & this.wmask) === ladder;
   }
 
   // ───────────── geography helpers ─────────────

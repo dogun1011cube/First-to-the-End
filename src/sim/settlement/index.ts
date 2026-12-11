@@ -8,7 +8,7 @@ import type { SimContext } from '../context';
 import { refreshHouse, isPlayerBed } from './housing';
 import { settlement } from './state';
 import { NEED_SPAN, npcTargetProvider, remember, updateNeeds } from './npcs';
-import { motionOfNpc, updateNpcs } from './ai';
+import { motionOfNpc, settlerKilled, updateNpcs } from './ai';
 import { updateMerchant } from './merchant';
 import { houseGone, recheckHousesNear, updateVillage } from './village';
 import { raidKilled, updateDirector } from './director';
@@ -51,7 +51,10 @@ export function settlementModule(sim: Simulation): void {
     if (ctx.authority && e.layer !== 'obj') recheckHousesNear(ctx, e.x, e.y);
   }, { name: 'settlement.planBuilt' });
   ctx.events.on('entity.died', (e) => {
-    if (ctx.authority && e.kind === 'creature' && ctx.state.ext.settlement) raidKilled(ctx, e.entityId);
+    if (ctx.authority && e.kind === 'creature' && ctx.state.ext.settlement) {
+      raidKilled(ctx, e.entityId);
+      settlerKilled(ctx, e.killer);
+    }
   }, { name: 'settlement.raidKill' });
   ctx.events.on('time.skipped', (e) => sleptThrough(ctx, e.seconds), { name: 'settlement.sleep' });
 }

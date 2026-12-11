@@ -180,6 +180,29 @@ const OBJ: Record<string, ObjPainter> = {
     b.vline(7, deck + 2, H - 1, p[0]!); b.vline(W - 2, deck + 2, H - 1, p[0]!);
     for (let y = deck + 4; y < H - 1; y += 3) b.hline(8, W - 3, y, p[1]!);
   },
+  watchtower(b, p, _f, W, H) {
+    // A timber lookout: a ladder up the left column, two legs with cross braces, and a plank
+    // platform on top behind a railing (the platform is the top tile row, where archers stand).
+    const deck = 7; // the platform's top surface sits on the row below the rail
+    // Railing over the platform.
+    b.hline(0, W - 1, 2, p[2]!); b.hline(0, W - 1, 3, p[0]!);
+    for (const x of [0, 8, 15, W - 1]) b.vline(x, 2, deck, p[1]!);
+    // Platform planks.
+    b.rect(0, deck, W, 2, p[2]!); b.hline(0, W - 1, deck, p[3]!); b.hline(0, W - 1, deck + 2, p[0]!);
+    for (let x = 3; x < W; x += 5) b.set(x, deck + 1, shade(p[2]!, 0.7));
+    // Legs and braces.
+    b.rect(9, deck + 3, 2, H - deck - 3, p[1]!); b.vline(9, deck + 3, H - 1, p[0]!);
+    b.rect(W - 3, deck + 3, 2, H - deck - 3, p[1]!); b.vline(W - 1, deck + 3, H - 1, p[0]!);
+    for (let y = deck + 6; y + 10 < H; y += 12) {
+      for (let i = 0; i <= 10; i++) {
+        const xa = 10 + Math.round((i * (W - 13)) / 10);
+        b.set(xa, y + i, p[1]!); b.set(W - 2 - (xa - 10), y + i, shade(p[1]!, 0.8));
+      }
+    }
+    // The ladder: two rails and rungs every three pixels.
+    b.vline(1, deck + 3, H - 1, p[1]!); b.vline(6, deck + 3, H - 1, p[1]!);
+    for (let y = deck + 4; y < H; y += 3) b.hline(2, 5, y, p[3]!);
+  },
   fusebox(b, p, f, W, H) {
     // A grey cabinet on a short post: a glass window over the fuse and a lamp (green: intact and
     // powered; red: blown or dead). Frame 0 shows the fuse burnt through.
