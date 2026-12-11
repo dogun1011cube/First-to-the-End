@@ -417,7 +417,35 @@
       "item": "empty_flask",
       "target": 8
      }
-    ]
+    ],
+    "markup": 0.92,
+    "wants": [
+     {
+      "match": "cat:consumable",
+      "mult": 1.15
+     },
+     {
+      "match": "cat:seed",
+      "mult": 1.15
+     },
+     {
+      "match": "hide",
+      "mult": 1.2
+     },
+     {
+      "match": "fiber",
+      "mult": 1.2
+     },
+     {
+      "match": "rope",
+      "mult": 1.15
+     },
+     {
+      "match": "cloth",
+      "mult": 1.15
+     }
+    ],
+    "others": 0.9
    },
    {
     "id": "smith",
@@ -479,7 +507,75 @@
       "item": "leather",
       "target": 8
      }
-    ]
+    ],
+    "markup": 1.15,
+    "wants": [
+     {
+      "match": "iron_ore",
+      "mult": 1.4
+     },
+     {
+      "match": "copper_ore",
+      "mult": 1.35
+     },
+     {
+      "match": "tin_ore",
+      "mult": 1.35
+     },
+     {
+      "match": "gold_ore",
+      "mult": 1.3
+     },
+     {
+      "match": "scrap_metal",
+      "mult": 1.5
+     },
+     {
+      "match": "coal",
+      "mult": 1.25
+     },
+     {
+      "match": "iron_ingot",
+      "mult": 1.3
+     },
+     {
+      "match": "copper_ingot",
+      "mult": 1.25
+     },
+     {
+      "match": "tin_ingot",
+      "mult": 1.25
+     },
+     {
+      "match": "bronze_ingot",
+      "mult": 1.25
+     },
+     {
+      "match": "steel_ingot",
+      "mult": 1.3
+     },
+     {
+      "match": "gold_ingot",
+      "mult": 1.2
+     },
+     {
+      "match": "leather",
+      "mult": 1.15
+     },
+     {
+      "match": "cat:weapon",
+      "mult": 1.1
+     },
+     {
+      "match": "cat:tool",
+      "mult": 1.05
+     },
+     {
+      "match": "cat:armor",
+      "mult": 1.1
+     }
+    ],
+    "others": 0
    },
    {
     "id": "herbalist",
@@ -529,7 +625,43 @@
       "item": "sapling",
       "target": 10
      }
-    ]
+    ],
+    "markup": 1.0,
+    "wants": [
+     {
+      "match": "herb",
+      "mult": 1.5
+     },
+     {
+      "match": "glow_mushroom",
+      "mult": 1.5
+     },
+     {
+      "match": "mushroom",
+      "mult": 1.4
+     },
+     {
+      "match": "berries",
+      "mult": 1.3
+     },
+     {
+      "match": "cactus_flesh",
+      "mult": 1.3
+     },
+     {
+      "match": "kelp",
+      "mult": 1.3
+     },
+     {
+      "match": "cat:seed",
+      "mult": 1.2
+     },
+     {
+      "match": "cat:consumable",
+      "mult": 1.1
+     }
+    ],
+    "others": 0.7
    },
    {
     "id": "tinker",
@@ -576,7 +708,35 @@
       "item": "plastic",
       "target": 6
      }
-    ]
+    ],
+    "markup": 1.3,
+    "wants": [
+     {
+      "match": "scrap_metal",
+      "mult": 1.45
+     },
+     {
+      "match": "quartz",
+      "mult": 1.25
+     },
+     {
+      "match": "silicon",
+      "mult": 1.3
+     },
+     {
+      "match": "glass",
+      "mult": 1.2
+     },
+     {
+      "match": "copper_ingot",
+      "mult": 1.2
+     },
+     {
+      "match": "cat:component",
+      "mult": 1.3
+     }
+    ],
+    "others": 0
    }
   ]
  }

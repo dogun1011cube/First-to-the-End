@@ -497,6 +497,17 @@ export interface MerchantKindDef {
   after?: number;
   /** Relative chance among the trades that can come (default 1). */
   weight?: number;
+  /** Price leaning on their own wares (1 = the market price; 0.9 sells cheap, 1.3 dear). */
+  markup?: number;
+  /** What they look for and pay more (or less) for, first match wins: an item id, `cat:<category>` or `tag:<tag>`. */
+  wants?: TradeWant[];
+  /** What they pay for anything else, relative to the market (default 1; 0 = they buy nothing else). */
+  others?: number;
+}
+
+export interface TradeWant {
+  match: string;
+  mult: number;
 }
 
 /** Loot table rolled when a worldgen container is first opened. */

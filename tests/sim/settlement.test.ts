@@ -23,12 +23,12 @@ import { placeObject, removeObject } from '../../src/sim/world/objects';
 import { spawnDrop } from '../../src/sim/world/drops';
 import { META_PLACED } from '../../src/sim/world/constants';
 import { spawnCreature, regionIndex } from '../../src/sim/ecology/creatures';
-import { ledger, moneySupply } from '../../src/sim/economy/market';
+import { ledger, moneySupply, quoteBuy, quoteSell, sellToMarket, wantMult } from '../../src/sim/economy/market';
 import { processCommand } from '../../src/sim/commands';
 import { checkHouse, refreshHouse } from '../../src/sim/settlement/housing';
 import { createNpc, computeMood, killNpc, LEAVE_AFTER, moodParts } from '../../src/sim/settlement/npcs';
 import { ARRIVAL_DELAY, moveIn } from '../../src/sim/settlement/village';
-import { currentMerchant, merchantKind, merchantKinds, npcMarketId } from '../../src/sim/settlement/merchant';
+import { currentMerchant, merchantKind, merchantKinds, npcMarketId, openMarket } from '../../src/sim/settlement/merchant';
 import { findRoute } from '../../src/sim/settlement/path';
 import { argueChance, finishChat, FRIEND_TEACH, startBrawl, teach, TEACH_GAP, TEACH_RATE } from '../../src/sim/settlement/social';
 import { director, eventAllowed, FESTIVAL_LENGTH, RALLY_DOOR_OUT, RALLY_GATE_IN, RALLY_HOUSE_OUT, raidAlarm, raidSize, startFestival, startRaid, startSickness, startVisitor, visitorWouldStay } from '../../src/sim/settlement/director';
@@ -1626,6 +1626,42 @@ describe('merchant', () => {
     expect(settlement(sim.ctx).merchant.lastKind).toBe(seen[seen.length - 1]);
     // Over a dozen visits more than two trades come.
     expect(new Set(seen).size).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('merchant leanings', () => {
+  it('each trade sells dear or cheap, pays more for what it looks for and turns some things down', () => {
+    const v = village({ settler: true });
+    const { sim, p } = v;
+    const { ctx } = sim;
+    const stall = (id: string) => {
+      const n = createNpc(ctx, { role: 'merchant', culture: 'wanderer', x: p.location.x + 1, y: p.location.y });
+      n.trade = id;
+      return openMarket(ctx, n, merchantKind(ctx, id))!;
+    };
+    const peddler = stall('peddler'), smith = stall('smith'), herbalist = stall('herbalist'), tinker = stall('tinker');
+    expect(smith.markup).toBe(1.15);
+    // Both bring nails, at a full stall: the peddler's are the cheaper.
+    expect(quoteBuy(ctx, peddler, 'nails', 1)!.unit).toBeLessThan(quoteBuy(ctx, smith, 'nails', 1)!.unit);
+    // The smith pays well for ore and takes no bread; the herbalist wants herbs, and pays less for stone.
+    expect(quoteSell(ctx, smith, 'iron_ore', 1)!.unit).toBeGreaterThan(quoteSell(ctx, peddler, 'iron_ore', 1)!.unit);
+    expect(quoteSell(ctx, smith, 'bread', 1)).toBeNull();
+    expect(wantMult(ctx, herbalist, 'herb')).toBe(1.5);
+    expect(wantMult(ctx, herbalist, 'stone')).toBe(0.7);
+    expect(wantMult(ctx, tinker, 'gear')).toBe(1.3); // by category
+    expect(wantMult(ctx, tinker, 'bread')).toBe(0);
+    // A market without leanings buys anything at market price.
+    expect(wantMult(ctx, { ...peddler, wants: undefined, others: undefined }, 'stone')).toBe(1);
+    // Selling the smith bread is refused and nothing moves; herbs go to the herbalist at a good price.
+    give(sim, p, { bread: 2, herb: 4 });
+    const wallet = p.wallet;
+    expect(sellToMarket(ctx, p, smith.id, 'bread', 1)).toBe('not_wanted');
+    expect(countItem(getInventory(ctx, p.inventoryId), 'bread')).toBe(2);
+    expect(p.wallet).toBe(wallet);
+    const herbQuote = quoteSell(ctx, herbalist, 'herb', 1, p)!.unit;
+    expect(herbQuote).toBeGreaterThan(quoteSell(ctx, peddler, 'herb', 1, p)!.unit);
+    expect(sellToMarket(ctx, p, herbalist.id, 'herb', 1)).toBeNull();
+    expect(p.wallet).toBeCloseTo(wallet + herbQuote, 2);
   });
 });
 

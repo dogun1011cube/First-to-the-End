@@ -76,6 +76,23 @@ export function ensureGood(ctx: SimContext, m: MarketState, item: string): Marke
   return g;
 }
 
+/**
+ * How much a market's trader pays for an item relative to the market price: the first of their
+ * wants that matches it (item id, `cat:<category>`, `tag:<tag>`), else what they pay for anything
+ * else (0: they will not buy it). 1 for a market without leanings.
+ */
+export function wantMult(ctx: SimContext, m: MarketState, item: string): number {
+  if (!m.wants && m.others === undefined) return 1;
+  const def = ctx.content.maps.items.get(item);
+  for (const w of m.wants ?? []) {
+    if (w.match === item) return w.mult;
+    if (!def) continue;
+    if (w.match.startsWith('cat:') && def.category === w.match.slice(4)) return w.mult;
+    if (w.match.startsWith('tag:') && def.tags?.includes(w.match.slice(4))) return w.mult;
+  }
+  return m.others ?? 1;
+}
+
 export interface Quote {
   unit: number;
   total: number;
@@ -88,8 +105,9 @@ export function quoteBuy(ctx: SimContext, m: MarketState, item: string, count: n
   const g = m.goods[item];
   if (!g || count <= 0) return null;
   const bonus = p ? stat(ctx, p, 'trade_bonus') : 0;
+  const lean = m.markup ?? 1;
   let total = 0;
-  for (let i = 0; i < count; i++) total += goodPrice(g, g.stock - i) * (1 + SPREAD / 2) * (1 - bonus);
+  for (let i = 0; i < count; i++) total += goodPrice(g, g.stock - i) * lean * (1 + SPREAD / 2) * (1 - bonus);
   const tax = total * m.taxRate;
   total = round2(total + tax);
   return { unit: round2(total / count), total, tax: round2(tax), count };
@@ -98,9 +116,11 @@ export function quoteBuy(ctx: SimContext, m: MarketState, item: string, count: n
 export function quoteSell(ctx: SimContext, m: MarketState, item: string, count: number, p?: PlayerState): Quote | null {
   const g = m.goods[item] ?? (ctx.content.maps.items.get(item) ? { stock: 0, target: 10, basePrice: ctx.content.item(item).value, price: 0, demand: 0, supply: 0, history: [] } : null);
   if (!g || count <= 0) return null;
+  const want = wantMult(ctx, m, item);
+  if (want <= 0) return null;
   const bonus = p ? stat(ctx, p, 'trade_bonus') : 0;
   let gross = 0;
-  for (let i = 0; i < count; i++) gross += goodPrice(g, g.stock + i, BID_CAP) * (1 - SPREAD / 2) * (1 + bonus);
+  for (let i = 0; i < count; i++) gross += goodPrice(g, g.stock + i, BID_CAP) * want * (1 - SPREAD / 2) * (1 + bonus);
   const tax = gross * m.taxRate;
   const total = round2(gross - tax);
   return { unit: round2(total / count), total, tax: round2(tax), count };
@@ -164,6 +184,7 @@ export function sellToMarket(ctx: SimContext, p: PlayerState, marketId: string, 
   const access = marketAccess(ctx, p, m);
   if (access) return access;
   if (countItem(getInventory(ctx, p.inventoryId), item) < count) return 'missing_items';
+  if (wantMult(ctx, m, item) <= 0) return 'not_wanted';
   const g = ensureGood(ctx, m, item);
   if (!g) return 'not_traded';
   const q = quoteSell(ctx, m, item, count, p)!;

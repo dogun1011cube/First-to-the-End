@@ -165,6 +165,8 @@ export const CONTENT_SCHEMAS: Record<ContentKind, Schema> = {
       id: ID, name: S.text(), desc: S.text(true),
       stock: S.arr(S.obj({ item: ID, target: S.int({ min: 1 }) }), { minItems: 1 }),
       after: S.opt(S.int({ min: 0 })), weight: S.opt(S.num({ min: 0 })),
+      markup: S.opt(S.num({ min: 0.5, max: 2 })), others: S.opt(S.num({ min: 0, max: 1.5 })),
+      wants: S.opt(S.arr(S.obj({ match: S.str(), mult: S.num({ min: 0.5, max: 2.5 }) }), { minItems: 1 })),
     }))),
   }),
 };

@@ -12,7 +12,7 @@ import { errorText, fmt, itemName, objectName, tradeName } from '../format';
 import { bindItemTip } from '../tooltip';
 import { iconUrl } from '../../render/art';
 import { audio } from '../../audio';
-import { marketAccess, marketIdFor, quoteBuy, quoteSell } from '../../../sim/economy/market';
+import { marketAccess, marketIdFor, quoteBuy, quoteSell, wantMult } from '../../../sim/economy/market';
 import type { MarketState } from '../../../sim/state';
 import { npcName, type SettlementState } from '../../../sim/settlement/state';
 
@@ -123,7 +123,10 @@ export class TradePanel extends Panel {
       return def && def.value > 0 && !def.tags?.includes('no_trade') && this.matches(item);
     });
     sellable.sort((a, b) => itemName(this.content, a[0]).localeCompare(itemName(this.content, b[0])));
+    let refused = 0;
     for (const [item, n] of sellable) {
+      const want = wantMult(ctx, m, item);
+      if (want <= 0) { refused++; continue; }
       const one = quoteSell(ctx, m, item, 1, p);
       if (!one) continue;
       const all = n > 1 ? quoteSell(ctx, m, item, Math.min(n, 999), p) : null;
@@ -131,7 +134,8 @@ export class TradePanel extends Panel {
       s1.disabled = m.treasury + 1e-9 < one.total + one.tax;
       const row = h('div.trade-row', null,
         icon(item, n),
-        h('div.trade-name', null, h('div', null, itemName(this.content, item)), h('div.dim', null, t('trade.have', { n }))),
+        h('div.trade-name', null, h('div', null, itemName(this.content, item)), h('div.dim', null, t('trade.have', { n }),
+          want > 1 ? h('span.good', null, ` · ★ ${t('trade.wanted', { m: fmt(want, 2) })}`) : null)),
         h('div.trade-price', null, t('trade.price', { n: fmt(one.unit, 2) })),
         s1,
       );
@@ -144,6 +148,18 @@ export class TradePanel extends Panel {
       sellList.appendChild(row);
     }
     if (!sellList.childElementCount) sellList.appendChild(h('div.empty-note', null, t('trade.nothingToSell')));
+    if (refused) sellList.appendChild(h('div.dim', null, t('trade.notWanted', { n: refused })));
+
+    // A trader's leanings: dearer or cheaper wares, what they look for, what they turn down.
+    const leaning = h('div.trade-leaning');
+    const markup = m.markup ?? 1;
+    if (Math.abs(markup - 1) > 0.005) leaning.appendChild(h(markup > 1 ? 'span.chip.warn' : 'span.chip.good', null, t(markup > 1 ? 'trade.dear' : 'trade.cheap', { p: Math.round(Math.abs(markup - 1) * 100) })));
+    if (m.wants?.length) {
+      const names = m.wants.map((w) => w.match.startsWith('cat:') ? t(`cat.${w.match.slice(4)}`) : w.match.startsWith('tag:') ? w.match.slice(4) : itemName(this.content, w.match));
+      const shown = names.slice(0, 8).join(', ') + (names.length > 8 ? ' …' : '');
+      leaning.appendChild(h('span.dim', null, t('trade.wants', { list: shown })));
+    }
+    if (m.others !== undefined && m.others < 1) leaning.appendChild(h('span.dim', null, m.others <= 0 ? t('trade.othersNone') : t('trade.othersLow', { p: Math.round(m.others * 100) })));
 
     this.body.append(
       h('div.trade-top', null,
@@ -158,6 +174,7 @@ export class TradePanel extends Panel {
       ),
       h('div.hint', null, t(merchant ? 'trade.hintMerchant' : 'trade.hint')),
     );
+    if (leaning.childElementCount) this.body.insertBefore(leaning, this.body.querySelector('.trade-cols'));
     // Keep each list where it was scrolled (a purchase rebuilds the rows).
     this.lists = [buyList, sellList];
     this.lists.forEach((l, i) => { l.scrollTop = scrolls[i] ?? 0; });

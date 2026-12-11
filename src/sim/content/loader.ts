@@ -324,11 +324,16 @@ function crossValidate(db: ContentDB): string[] {
     if (g.reward?.gift && !db.maps.loot.has(g.reward.gift)) e.push(`goal ${g.id}: unknown gift loot table ${g.reward.gift}`);
   }
   const kinds = new Set<string>();
+  const cats = new Set<string>(db.list('items').map((i) => i.category));
   for (const c of db.maps.cultures.values()) {
     for (const k of c.merchants ?? []) {
       if (kinds.has(k.id)) e.push(`culture ${c.id}: merchant kind ${k.id} defined twice`);
       kinds.add(k.id);
       for (const st of k.stock) if (!hasItem(st.item)) e.push(`culture ${c.id}: merchant ${k.id} sells unknown item ${st.item}`);
+      for (const w of k.wants ?? []) {
+        const [kind, rest] = w.match.includes(':') ? w.match.split(':', 2) as [string, string] : ['item', w.match];
+        if (kind === 'cat' ? !cats.has(rest) : kind === 'tag' ? !rest : kind !== 'item' || !hasItem(rest)) e.push(`culture ${c.id}: merchant ${k.id} wants unknown ${w.match}`);
+      }
     }
   }
   const sc = findCycle(db.list('skills'));

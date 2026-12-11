@@ -259,6 +259,9 @@ details.advanced summary { cursor: pointer; color: var(--dim); }
 .panel-market { width: min(860px, 100%); }
 .trade-top { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
 .trade-top .search { min-width: 180px; }
+.trade-leaning { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 6px 0 2px; font-size: 13px; }
+.chip.good { color: var(--good, #7cd67c); border-color: currentColor; }
+.chip.warn { color: var(--warn, #e0b040); border-color: currentColor; }
 .trade-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; min-height: 0; }
 .trade-list { max-height: 50vh; overflow: auto; display: flex; flex-direction: column; gap: 2px; padding-right: 4px; }
 .trade-row { display: flex; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 4px; }

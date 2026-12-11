@@ -253,6 +253,12 @@ export interface MarketState {
   objectId?: string;
   /** Visiting merchant (settlement NPC) who carries this market; trade within reach of them. */
   npcId?: string;
+  /** A trader's leanings (copied from their trade when the stall opens): their price on what they
+   * sell, what they look for when buying (first match: an item id, `cat:<category>`, `tag:<tag>`)
+   * and what they pay for anything else (0 = nothing). Absent: market prices, buys anything. */
+  markup?: number;
+  wants?: Array<{ match: string; mult: number }>;
+  others?: number;
   x?: number;
   treasury: number;
   taxRate: number;

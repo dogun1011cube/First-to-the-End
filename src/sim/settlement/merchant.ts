@@ -10,6 +10,10 @@
  * per visit by weight among those the village has had visits enough for (`after`), never the same
  * one twice running when another can come. Without any trades in content, a merchant sells a
  * caravan stall's supplies.
+ *
+ * A trade also has leanings: a markup on its own wares (the peddler sells cheap, the tinker dear),
+ * the goods it looks for and pays more for (the smith wants ore and metal, the herbalist herbs),
+ * and what it pays for anything else — nothing at all, for a smith or a tinker.
  */
 import { notify, type SimContext } from '../context';
 import type { MarketState } from '../state';
@@ -75,12 +79,16 @@ export function pickMerchantKind(ctx: SimContext): MerchantKindDef | undefined {
   return due[due.length - 1];
 }
 
-function openMarket(ctx: SimContext, n: NpcState, kind?: MerchantKindDef): MarketState | null {
+export function openMarket(ctx: SimContext, n: NpcState, kind?: MerchantKindDef): MarketState | null {
   const fn = marketFn(ctx, 'trader_stall');
   if (!fn) return null;
   const id = npcMarketId(n.id);
   const treasury = round2(fn.treasury * 0.5);
   const m: MarketState = { id, name: 'merchant', ownerFaction: 'wanderers', npcId: n.id, x: n.x, treasury, taxRate: 0, goods: {}, volume: {}, lastDay: Math.floor(ctx.now / DAY) };
+  // Their trade's leanings: dearer or cheaper wares, what they look for, what they turn down.
+  if (kind?.markup !== undefined) m.markup = kind.markup;
+  if (kind?.wants) m.wants = kind.wants.map((w) => ({ ...w }));
+  if (kind?.others !== undefined) m.others = kind.others;
   ctx.state.markets[id] = m;
   if (treasury > 0) mint(ctx, treasury, `merchant:${id}`);
   // A trade brings its own wares; without one, a share of a caravan stall's.
