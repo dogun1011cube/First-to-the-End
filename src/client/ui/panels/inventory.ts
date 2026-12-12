@@ -19,6 +19,7 @@ import { audio } from '../../audio';
 import { isMachine, machineSection, machineSignature, type MachineSection } from './machine';
 import { MAX_REQUESTS, logisticsCapable, portsInRange, requestStatus, requestsOf } from '../../../sim/industry/drones';
 import { locationOf } from '../../../sim/world/planets';
+import { skyClear } from '../../../sim/world/rocket';
 
 const SLOT_ICONS: Record<string, string> = { head: '⛑', body: '👕', hands: '🧤', legs: '👖', feet: '👢', accessory: '💍', accessory2: '💍', mainhand: '🗡', offhand: '🛡', back: '🎒' };
 
@@ -308,13 +309,13 @@ export class ContainerPanel extends SlotPanel {
     const box = this.box();
     const parts = box ? countItem(box, 'rocket_part') : 0, fuel = box ? countItem(box, 'rocket_fuel') : 0;
     const need = this.content.maps.planets.get(here)?.launchFuel ?? 0;
-    const state = parts < fn.parts ? 'rocket.noRocket' : fuel < need ? 'rocket.needFuel' : 'rocket.ready';
+    const state = parts < fn.parts ? 'rocket.noRocket' : fuel < need ? 'rocket.needFuel' : !skyClear(ctx, o) ? 'rocket.noSky' : 'rocket.ready';
     return [
       h('div.section-title', null, t('rocket.title')),
       h('div.machine-pick.rocket-status', null,
         h('span', { class: `chip ${parts >= fn.parts ? 'good' : ''}` }, t('rocket.parts', { n: parts, need: fn.parts })),
         h('span', { class: `chip ${fuel >= need ? 'good' : ''}` }, t('rocket.fuel', { n: fuel, need })),
-        h('span.dim', null, t(state)),
+        h('span', { class: state === 'rocket.noSky' ? 'bad' : 'dim' }, t(state)),
       ),
       h('div.row', null, button(t('rocket.openMap'), () => this.host.open('orbit', { objectId: o.id }), 'primary rocket-map')),
     ];

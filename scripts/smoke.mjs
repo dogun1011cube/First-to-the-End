@@ -8,7 +8,10 @@
  * into (see their goal, talk to them, open the village panel with a traveller and a fever on, change a work
  * priority, buy from the walking merchant), pump water into a tank and let it out of an outlet, sort
  * stone off a belt into a chest and lift coal up a ramp belt, read the factory panel's charts, mark a chair for taking down in plan mode, save and quit to the title,
- * continue, check the world came back, and look at the night. Also checks that terrain chunks come
+ * continue, check the world came back, and look at the night. Also: a signal belt that holds logs
+ * by a circuit condition set in its panel, the drone port's battery line, a settler's age in their
+ * panel, a caravan walking between two far trader camps, and a rocket from the orbit map to Ember,
+ * a breathable room on the station and the trip home. Also checks that terrain chunks come
  * from the worldgen Web Worker. Fails on any step error or uncaught
  * console error. Screenshots go to SMOKE_OUT (default smoke-output/); SMOKE_DPR sets their scale.
  */
@@ -440,6 +443,56 @@ try {
     if (got.coalTop !== 3) throw new Error(`ramp delivered ${got.coalTop}/3`);
   });
 
+  await step('a signal belt holds logs while its chest has enough (circuit condition from its panel)', async () => {
+    const rig = await page.evaluate(() => {
+      const d = window.__ftte.debug, s = window.__ftte.scene.session;
+      d.clearCreatures(90);
+      const a = d.place('conveyor_belt', 18), b = d.place('conveyor_belt', 19), gate = d.place('signal_belt', 20), chest = d.place('chest', 21);
+      d.give('log', 1); // the condition list offers what is in the chest or the bag
+      const o = gate && s.sim.state.objects[gate];
+      return a && b && gate && chest ? { gate, chest, x: o.x, y: o.y } : null;
+    });
+    if (!rig) throw new Error('could not build the signal belt line');
+    await page.evaluate((r) => window.__ftte.debug.teleport(r.x - 1, r.y + 1), rig);
+    await page.waitForTimeout(600);
+    // Right-click a signal belt: its panel (it does not flip). Click again if the camera was still easing.
+    for (let i = 0; i < 2; i++) {
+      const pos = await tileScreen(rig.x, rig.y);
+      await page.mouse.click(pos.x, pos.y, { button: 'right' });
+      if (await page.waitForSelector('.panel-machine.open .circuit-row', { timeout: 3000 }).then(() => true, () => i === 1 && Promise.reject(new Error('the signal belt panel did not open')))) break;
+      await page.keyboard.press('Escape');
+    }
+    await page.selectOption('.panel-machine.open select.circuit-item', 'log');
+    await page.selectOption('.panel-machine.open select.circuit-op', '<');
+    await page.fill('.panel-machine.open input.circuit-count', '2');
+    await page.locator('.panel-machine.open .circuit-row').getByRole('button', { name: /^(적용|Apply)$/ }).click();
+    await page.waitForTimeout(300);
+    const cond = await page.evaluate((id) => window.__ftte.scene.session.sim.state.objects[id].state.cond, rig.gate);
+    if (cond !== 'log<2') throw new Error(`condition not set from the panel (${cond})`);
+    await page.keyboard.press('Escape');
+    // Four logs ride in: two reach the chest, two wait at the signal belt.
+    await page.evaluate((r) => {
+      const d = window.__ftte.debug;
+      d.teleport(r.x - 10, r.y + 1);
+      for (let i = 0; i < 4; i++) d.dropAt('log', 1, r.x - 2 + 0.3 + i * 0.6, r.y);
+    }, rig);
+    const inChest = () => page.evaluate((id) => {
+      const s = window.__ftte.scene.session.sim.state;
+      return s.inventories[s.objects[id].inventoryId].slots.reduce((n, x) => n + (x?.item === 'log' ? x.count : 0), 0);
+    }, rig.chest);
+    const onBelt = () => page.evaluate((r) => Object.values(window.__ftte.scene.session.sim.state.drops)
+      .filter((d) => d.stack.item === 'log' && Math.abs(d.x - r.x) < 4).reduce((n, d) => n + d.stack.count, 0), rig);
+    const t0 = Date.now();
+    while (((await inChest()) < 2 || (await onBelt()) !== 2) && Date.now() - t0 < 10000) await page.waitForTimeout(300);
+    await page.waitForTimeout(1500);
+    const got = { chest: await inChest(), waiting: await onBelt() };
+    console.log(`   chest ${got.chest} logs, ${got.waiting} held at the signal belt`);
+    if (got.chest !== 2 || got.waiting !== 2) throw new Error(`signal belt result ${JSON.stringify(got)}`);
+    await page.evaluate((r) => window.__ftte.debug.teleport(r.x - 4, r.y + 1), rig);
+    await page.waitForTimeout(700);
+    await shot('08l2-signal-belt');
+  });
+
   await step('the factory panel charts power and lists the grids', async () => {
     await page.keyboard.press('KeyF');
     await page.waitForSelector('.panel-factory.open .chart-svg path', { timeout: 5000 });
@@ -571,6 +624,9 @@ try {
     await shot('08p-droneport');
     const prio = await page.evaluate((id) => window.__ftte.scene.session.sim.state.objects[id].state.prio, ids.port);
     if (prio !== 1) throw new Error(`priority not set from the panel (${prio})`);
+    // Drones run on batteries: the panel says how full they are.
+    const portText = await page.textContent('.panel.open');
+    if (!/배터리 평균 \d+%|Battery \d+% on average/.test(portText)) throw new Error('the drone port panel shows no battery line');
     await page.keyboard.press('Escape');
   });
 
@@ -652,6 +708,56 @@ try {
     if (routes.length !== 1) throw new Error('the route did not open from the trade panel');
     if (!/(교역로 닫기|Close route)/.test(text ?? '')) throw new Error('the open route is not listed in the trade panel');
     await shot('08s-trade-route');
+    await page.keyboard.press('Escape');
+  });
+
+  await step('far trader camps send a caravan that walks between them, on the map too', async () => {
+    const camps = await page.evaluate(() => window.__ftte.scene.session.sim.world.gen.structures.filter((s) => s.kind === 'trader_camp').map((s) => ({ x: s.x, y: s.y, w: s.w, h: s.h })));
+    if (camps.length < 2) throw new Error(`this world has ${camps.length} trader camp(s); a caravan needs two`);
+    // Find each camp (its stall opens a market when the camp is first loaded).
+    for (const c of camps) {
+      await page.evaluate((c) => {
+        const w = window.__ftte.scene.session.sim.world;
+        for (let x = c.x - 4; x < c.x + c.w + 4; x += 8) for (let y = c.y - 8; y < c.y + c.h + 8; y += 8) w.tiles.fg(x, y);
+        window.__ftte.debug.teleport(c.x + 2);
+      }, c);
+      await page.waitForTimeout(1500);
+    }
+    // The camps look for partners once a game minute; do not wait for it.
+    await page.evaluate(() => { const s = window.__ftte.scene.session.sim.state; s.ext.trade = s.ext.trade ?? { routes: {} }; s.ext.trade.campCheck = -1e9; });
+    await page.waitForFunction(() => Object.values(window.__ftte.scene.session.sim.state.ext.trade?.routes ?? {}).some((r) => r.by === 'world'), null, { timeout: 30000 })
+      .catch(() => { throw new Error('the far camps opened no caravan route'); });
+    // Halfway along, on dry land: stand there and see the caravan walk by.
+    const spot = await page.evaluate(() => {
+      const sim = window.__ftte.scene.session.sim, w = sim.world, W = w.width;
+      const r = Object.values(sim.state.ext.trade.routes).find((r) => r.by === 'world');
+      const from = sim.state.markets[r.to === 'b' ? r.a : r.b], to = sim.state.markets[r.to === 'b' ? r.b : r.a];
+      let span = to.x - from.x; span = ((span % W) + W) % W; if (span > W / 2) span -= W;
+      let best = null;
+      for (let p = 0.1; p < 0.9; p += 0.01) {
+        const x = Math.floor((((from.x + span * p) % W) + W) % W), y = w.surfaceY(x);
+        if (w.tiles.liq(x, y - 1) > 0) continue;
+        if (!best || Math.abs(p - 0.5) < Math.abs(best.p - 0.5)) best = { p, x, y };
+      }
+      if (best) r.next = sim.ctx.now + r.leg * (1 - best.p);
+      return best && { ...best, leg: r.leg, cargo: Object.values(r.cargo).reduce((a, b) => a + b, 0) };
+    });
+    if (!spot) throw new Error('the caravan route crosses no dry land');
+    await page.evaluate((sp) => { const d = window.__ftte.debug; d.timeOfDay(0.45); d.teleport(sp.x - 7); d.clearCreatures(80); }, spot);
+    await page.waitForTimeout(2500);
+    const seen = await page.evaluate(() => {
+      const out = [];
+      const walk = (o) => { if (o.list) o.list.forEach(walk); if (o.texture?.key === 'caravan' && o.visible) out.push(o.frame.name); };
+      window.__ftte.scene.children.list.forEach(walk);
+      return out;
+    });
+    console.log(`   caravan route of ${Math.round(spot.leg)} s a leg (${spot.cargo} goods aboard); sprites in view: ${seen.length}`);
+    if (!seen.length) throw new Error('no caravan is drawn halfway along its route');
+    await shot('08s2-caravan');
+    await page.keyboard.press('KeyM');
+    await page.waitForSelector('.panel-map.open', { timeout: 3000 });
+    await page.waitForTimeout(1500);
+    await shot('08s3-caravan-map');
     await page.keyboard.press('Escape');
   });
 
@@ -774,6 +880,10 @@ try {
     // Their portrait: the same sprite as in the world, with their hair, beard, hat and trim.
     const portrait = await page.waitForFunction(() => { const img = document.querySelector('.panel-settler img.portrait'); return img && img.complete && img.naturalWidth > 0; }, null, { timeout: 3000 }).then(() => true, () => false);
     if (!portrait) throw new Error('the settler panel has no portrait');
+    // Their age, life stage, build and height.
+    const years = await page.evaluate((id) => window.__ftte.scene.session.sim.state.ext.settlement.npcs[id].years, id);
+    const head = await page.textContent('.panel-settler .char-head');
+    if (!(years >= 18) || !(head.includes(`${years}세`) || head.includes(`Age ${years}`)) || !/체형|build/.test(head)) throw new Error(`settler panel body line: "${head}" (age ${years})`);
     await shot('08g-settler-panel');
     await page.keyboard.press('Escape');
     // N: the village panel lists them and their house.
@@ -948,6 +1058,113 @@ try {
     await page.waitForTimeout(1200);
     await shot('10-night');
     await page.keyboard.press('F3');
+  });
+
+  await step('space: a rocket to Ember from the orbit map, the station and a breathable room, then home', async () => {
+    const stallX = await page.evaluate(() => Object.values(window.__ftte.scene.session.sim.state.objects).find((o) => o.def === 'trader_stall').x);
+    // Dry, level ground with open sky above (a rocket cannot climb out of the sea or a cave).
+    const site = await page.evaluate((sx) => {
+      const w = window.__ftte.scene.session.sim.world;
+      const open = (x, sy) => { for (let y = sy - 1; y >= sy - 30; y--) if (w.solidAt(x, y) || w.tiles.liq(x, y) > 0) return false; return true; };
+      for (let dx = 100; dx < 600; dx++) {
+        const x = w.wrap(sx + dx), sy = w.surfaceY(x);
+        let ok = true;
+        for (let i = 0; i < 7 && ok; i++) ok = w.surfaceY(w.wrap(x + i)) === sy && open(w.wrap(x + i), sy);
+        if (ok) return { x, sy };
+      }
+      return null;
+    }, stallX);
+    if (!site) throw new Error('no dry, open ground for the launch pad');
+    await page.evaluate((s) => { const d = window.__ftte.debug; d.teleport(s.x - 1); d.timeOfDay(0.45); d.clearCreatures(80); }, site);
+    await page.waitForTimeout(500);
+    const pad = await page.evaluate(() => {
+      const d = window.__ftte.debug;
+      d.tech('rocketry'); d.tech('orbital_mechanics');
+      const id = d.place('launch_pad', 2);
+      if (!id) return null;
+      d.fill(id, 'rocket_part', 4); d.fill(id, 'rocket_fuel', 20);
+      d.give('rocket_fuel', 12); // to come back
+      const o = window.__ftte.scene.session.sim.state.objects[id];
+      return { id, x: o.x, y: o.y };
+    });
+    if (!pad) throw new Error('could not place the launch pad');
+    await page.evaluate((o) => window.__ftte.debug.teleport(o.x - 1, o.y + 1), pad);
+    await page.waitForTimeout(800);
+    const openPad = async () => {
+      for (let i = 0; i < 2; i++) {
+        const pos = await tileScreen(pad.x + 2, pad.y);
+        await page.mouse.click(pos.x, pos.y, { button: 'right' });
+        if (await page.waitForSelector('.panel.open .rocket-map', { timeout: 3000 }).then(() => true, () => i === 1 && Promise.reject(new Error('the launch pad window has no orbit map button')))) break;
+        await page.keyboard.press('Escape');
+      }
+    };
+    // A block over the pad: the window says the rocket cannot climb, and the launch is refused.
+    const roof = await page.evaluate((o) => {
+      const s = window.__ftte.scene.session, w = s.sim.world;
+      w.tiles.setFg(o.x + 2, o.y - 8, w.reg.tid('stone'), 1);
+      return s.sim.command(s.playerId, { type: 'rocketLaunch', objectId: o.id, to: 'ember' }).error;
+    }, pad);
+    await openPad();
+    const blocked = await page.textContent('.panel.open .rocket-status');
+    if (roof !== 'no_sky' || !/막혔|blocked/.test(blocked ?? '')) throw new Error(`a roofed pad: launch ${roof}, window "${blocked}"`);
+    await page.keyboard.press('Escape');
+    await page.evaluate((o) => window.__ftte.scene.session.sim.world.tiles.setFg(o.x + 2, o.y - 8, 0, 0), pad);
+    await page.waitForTimeout(300);
+    // Open sky again: the pad's window, then the orbit map.
+    await openPad();
+    const ready = await page.textContent('.panel.open .rocket-status');
+    if (!/발사 준비가 끝났습니다|ready/i.test(ready ?? '')) throw new Error(`the pad is not ready under open sky: "${ready}"`);
+    await shot('11a-launch-pad');
+    await page.click('.panel.open .rocket-map');
+    await page.waitForSelector('.panel-orbit.open .orbit-dest', { timeout: 3000 });
+    await page.waitForTimeout(400);
+    await page.locator('.panel-orbit .orbit-dest').filter({ hasText: /잿불|Ember/ }).click();
+    await page.waitForTimeout(300);
+    await shot('11b-orbit-map');
+    await page.click('.panel-orbit .orbit-launch');
+    await page.waitForFunction(() => window.__ftte.debug.where()?.here === 'ember', null, { timeout: 30000 });
+    await page.waitForSelector('.hud-hotbar', { timeout: 30000 });
+    await page.waitForTimeout(2500);
+    const ember = await page.evaluate(() => {
+      const s = window.__ftte.scene.session, st = s.sim.state, p = s.player;
+      const pads = Object.values(st.objects).filter((o) => o.def === 'launch_pad');
+      return { where: window.__ftte.debug.where(), pads: pads.length, rocket: pads.some((o) => o.state.rocket), biome: s.sim.world.biomeAt(Math.floor(p.location.x)).id, alive: p.status.alive };
+    });
+    console.log(`   Ember: ${JSON.stringify(ember)}`);
+    if (!ember.where.away.includes('home') || ember.pads !== 1 || !ember.rocket || !ember.alive) throw new Error(`landing on Ember: ${JSON.stringify(ember)}`);
+    await shot('11c-ember');
+    // The station (flown there directly), a hull room with an oxygen generator: air to breathe.
+    await page.evaluate(() => window.__ftte.debug.travel('station'));
+    await page.waitForFunction(() => window.__ftte.debug.where()?.here === 'station', null, { timeout: 30000 });
+    await page.waitForSelector('.hud-hotbar', { timeout: 30000 });
+    await page.waitForTimeout(1500);
+    const room = await page.evaluate(() => window.__ftte.debug.buildStationRoom(3));
+    if (!room) throw new Error('could not build the station room');
+    const gen = await page.evaluate((id) => { const o = window.__ftte.scene.session.sim.state.objects[id]; return { x: o.x, y: o.y }; }, room.generator);
+    await page.evaluate((g) => { const p = window.__ftte.scene.session.player; p.location.x = g.x + 4.5; p.location.y = g.y + 1; p.vitals.oxygen = 40; }, gen);
+    const air = () => page.evaluate((id) => {
+      const o = window.__ftte.scene.session.sim.state.objects[id], p = window.__ftte.scene.session.player;
+      return { status: o.state.status, room: o.state.room ?? 0, o2: Math.round(p.vitals.oxygen) };
+    }, room.generator);
+    const t0 = Date.now();
+    while (((await air()).status !== 'working' || (await air()).o2 <= 45) && Date.now() - t0 < 10000) await page.waitForTimeout(300);
+    const a = await air();
+    console.log(`   station room: ${JSON.stringify(a)}`);
+    if (a.status !== 'working' || a.room < 10 || a.o2 <= 45) throw new Error(`the station room has no air: ${JSON.stringify(a)}`);
+    const gpos = await tileScreen(gen.x, gen.y);
+    await page.mouse.click(gpos.x, gpos.y, { button: 'right' });
+    await page.waitForSelector('.panel-machine.open .machine-status', { timeout: 3000 });
+    await page.waitForTimeout(300);
+    await shot('11d-station-room');
+    await page.keyboard.press('Escape');
+    // Home again: the pad we left from is still there, and both other worlds wait in the save.
+    await page.evaluate(() => window.__ftte.debug.travel('home'));
+    await page.waitForFunction(() => window.__ftte.debug.where()?.here === 'home', null, { timeout: 30000 });
+    await page.waitForSelector('.hud-hotbar', { timeout: 30000 });
+    await page.waitForTimeout(1500);
+    const home = await page.evaluate((id) => ({ pad: !!window.__ftte.scene.session.sim.state.objects[id], where: window.__ftte.debug.where() }), pad.id);
+    console.log(`   home: ${JSON.stringify(home)}`);
+    if (!home.pad || !home.where.away.includes('ember') || !home.where.away.includes('station')) throw new Error(`back home: ${JSON.stringify(home)}`);
   });
 
   await step('mods: install the example, reload, and the worldgen worker builds the modded world', async () => {

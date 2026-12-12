@@ -7,7 +7,7 @@
 import { S } from '../../core/schema';
 import { registerCommand } from '../commands';
 import type { SimContext } from '../context';
-import type { PlayerState } from '../state';
+import type { ObjectState, PlayerState } from '../state';
 import { countItem, getInventory, removeItems } from '../actor/inventory';
 import { playerHasTech } from '../actor/crafting';
 import { canUseObject } from './objects';
@@ -21,6 +21,28 @@ export interface LaunchCheck {
   partsNeeded: number;
   fuel: number;
   fuelNeeded: number;
+}
+
+/** Rows above a launch pad that must be open (no block, no liquid) for a rocket to lift off. */
+export const LAUNCH_CLEARANCE = 24;
+
+/**
+ * Is the climb above this pad open: every tile over its width, up to LAUNCH_CLEARANCE rows (or
+ * the top of the world), free of blocks and liquid? A pad under a roof, in a cave or at the bottom
+ * of the sea cannot launch.
+ */
+export function skyClear(ctx: SimContext, o: ObjectState): boolean {
+  const def = ctx.content.maps.objects.get(o.def);
+  const [w, h] = def?.size ?? [1, 1];
+  const top = o.y - h;
+  const world = ctx.world;
+  for (let i = 0; i < w; i++) {
+    const x = world.wrap(o.x + i);
+    for (let y = top; y >= Math.max(0, top - LAUNCH_CLEARANCE + 1); y--) {
+      if (world.solidAt(x, y) || world.tiles.liq(x, y) > 0) return false;
+    }
+  }
+  return true;
 }
 
 /** Can the rocket on this pad fly player `p` to planet `to`? */
@@ -40,6 +62,7 @@ export function launchCheck(ctx: SimContext, p: PlayerState, objectId: string, t
   else if (dest.requires?.some((t) => !playerHasTech(ctx, p, t))) out.error = `need_tech:${dest.requires.find((t) => !playerHasTech(ctx, p, t))}`;
   else if (out.parts < out.partsNeeded) out.error = 'no_rocket';
   else if (out.fuel < fuelNeeded) out.error = 'need_fuel';
+  else if (!skyClear(ctx, o)) out.error = 'no_sky';
   else if (ctx.transient.travel) out.error = 'busy';
   return out;
 }

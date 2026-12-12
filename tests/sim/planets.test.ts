@@ -92,9 +92,9 @@ import type { ObjectState, PlayerState } from '../../src/sim/state';
 import { Transaction, countItem, getInventory } from '../../src/sim/actor/inventory';
 import { placeObject } from '../../src/sim/world/objects';
 import { primaryFaction } from '../../src/sim/research/research';
-import { META_PLACED } from '../../src/sim/world/constants';
+import { LIQ_FULL, LIQ_WATER, META_PLACED } from '../../src/sim/world/constants';
 import { departTo, STATION_FLOOR, travelLog } from '../../src/sim/world/travel';
-import { launchCheck } from '../../src/sim/world/rocket';
+import { LAUNCH_CLEARANCE, launchCheck } from '../../src/sim/world/rocket';
 import { loadGame, makeBundle } from '../../src/sim/persistence';
 
 function padBeside(sim: Simulation, p: PlayerState): ObjectState {
@@ -102,7 +102,7 @@ function padBeside(sim: Simulation, p: PlayerState): ObjectState {
   const x = Math.floor(p.location.x) + 3;
   let gy = Math.floor(p.location.y) - 1;
   for (let i = -1; i <= 6; i++) {
-    for (let y = gy - 12; y <= gy; y++) wd.tiles.setFg(x + i, y, 0, 0);
+    for (let y = gy - LAUNCH_CLEARANCE - 1; y <= gy; y++) { wd.tiles.setFg(x + i, y, 0, 0); wd.tiles.setLiquid(x + i, y, 0, 0); }
     wd.tiles.setFg(x + i, gy + 1, wd.reg.tid('stone'), META_PLACED);
   }
   return placeObject(sim.ctx, sim.ctx.content.object('launch_pad'), x, gy, p.id);
@@ -145,6 +145,15 @@ describe('travel between planets', () => {
     expect(sim.command(pid, { type: 'rocketLaunch', objectId: pad.id, to: 'station' }).error).toBe('need_tech:orbital_mechanics');
     fill(sim, pad, { rocket_fuel: 17 });
     expect(pad.state.rocket).toBe(2);
+    // A rocket needs an open climb: a block or water anywhere in the rows above the pad stops it.
+    const wd = sim.world, above = pad.y - 1 - (LAUNCH_CLEARANCE - 1);
+    wd.tiles.setFg(pad.x + 4, above, wd.reg.tid('stone'), META_PLACED);
+    expect(sim.command(pid, { type: 'rocketLaunch', objectId: pad.id, to: 'ember' }).error).toBe('no_sky');
+    wd.tiles.setFg(pad.x + 4, above, 0, 0);
+    wd.tiles.setLiquid(pad.x, pad.y - 1, LIQ_FULL, LIQ_WATER);
+    expect(launchCheck(sim.ctx, p0, pad.id, 'ember').error).toBe('no_sky');
+    wd.tiles.setLiquid(pad.x, pad.y - 1, 0, 0);
+    expect(launchCheck(sim.ctx, p0, pad.id, 'ember').error).toBeNull();
     expect(sim.command(pid, { type: 'rocketLaunch', objectId: pad.id, to: 'home' }).error).toBe('already_here');
     expect(sim.command(pid, { type: 'rocketLaunch', objectId: pad.id, to: 'ember' }).ok).toBe(true);
     expect(countItem(getInventory(sim.ctx, pad.inventoryId!), 'rocket_fuel')).toBe(2);

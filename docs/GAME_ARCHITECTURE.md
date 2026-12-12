@@ -24,7 +24,9 @@ content/examples/*.json  예시 모드(모드 화면에서 설치, 콘텐츠 검
 src/core/                엔진 중립 기반: rng, noise, events, scheduler, schema, serialize, semver, codec, text, math
 src/sim/                 순수 게임 규칙(DOM·Phaser 의존 없음) — 브라우저와 테스트에서 똑같이 실행
   content/               모드 로더·스키마 검증·타일 레지스트리, 모드 파일 읽기·시험(modfile)
-  world/                 생성(generator/terrain/structures/geography, 워커용 genhost), 청크(chunks), 액체(물·용암·원유), 유전(oil), 지형 변화, 날씨, 식물 성장, 탐험, 문·목책 내구도(doors)
+  world/                 생성(generator/terrain/structures/geography, 워커용 genhost), 청크(chunks), 액체(물·용암·원유), 유전(oil), 지형 변화, 날씨, 식물 성장, 탐험, 문·목책 내구도(doors),
+                         행성(planets: 콘텐츠의 행성 정의와 생성 매개변수), 로켓(rocket: 발사 조건), 여행(travel: 세계 얼리기·녹이기),
+                         생명 유지(lifesupport: 산소 발생기의 방 채우기·기밀문)
   actor/                 플레이어: 물리, 사용(채굴·설치·괭이), 인벤토리, 제작, 장비, 생존, 효과, 능력치, 진행, 상호작용
   combat/                근접·원거리·투사체·피해 계산
   ecology/               생물 개체 수·스폰·AI·보스
@@ -32,10 +34,11 @@ src/sim/                 순수 게임 규칙(DOM·Phaser 의존 없음) — 브
   industry/              전력망(power.ts): 발전기·증기 기관·지열 발전기·전봇대·축전지·소비 기계, 기계 제작 / 물류(logistics.ts):
                          벨트·경사 벨트·분류 벨트·합류 벨트·투입기 / 액체 관망(fluids.ts): 펌프·유정 펌프·파이프·탱크·배출구·
                          스프링클러, 기계에 액체 공급 / 드론 물류(drones.ts 배달, dronecore.ts 공통, dronebuild.ts 건설 계획):
-                         드론 기지·공급·요청 상자 / 과부하·퓨즈(overload.ts) / 공장 기록(stats.ts): 전력 표본·분 단위 생산(저장하지 않는 캐시)
+                         드론 기지·공급·요청 상자·배터리·기지 네트워크 / 회로 조건(circuits.ts) / 과부하·퓨즈(overload.ts) /
+                         공장 기록(stats.ts): 전력 표본·분 단위 생산(저장하지 않는 캐시)
   settlement/            정착지: 상태(state), 집 판정(housing), 이주민(npcs: 욕구·특성·기억·기분·열병), 행동(ai), 길 찾기(path),
                          관계(social), 이벤트 디렉터(director), 개인 목표(goals), 마을 창고·도구(stores), 건설 계획(construction,
-                         plancommands), 활 경비·망루(archery), 외형 뽑기(looks),
+                         plancommands), 활 경비·망루(archery), 외형 뽑기(looks), 체형·키·나이(body),
                          도착·입주(village), 떠돌이 상인(merchant), 명령(commands),
                          시스템 등록(index)
   commands.ts            모든 플레이어 행동의 단일 입구 processCommand
@@ -156,6 +159,32 @@ scripts/                 smoke.mjs(브라우저 스모크), bench.ts(시뮬레�
 - fast 계층에서: 쉬는 드론은 범위 안 요청 상자의 모자란 양(이미 실려 오는 양 제외)과 공급 상자의 남는 양(이미 실려 나가는
   양 제외)을 맞춰 일을 맡고 → 날아가서 트랜잭션으로 집고 → 날아가서 받는 만큼 넣고 → 못 넣은 것은 다른 요청 상자나
   공급 상자로 → 기지로 돌아옵니다. 속도는 기지의 전력 몫을 곱하며, 지형은 보지 않고 곧장 납니다.
+- 범위가 겹치는 같은 주인의 기지는 한 네트워크(`droneNetworks`, 합집합-찾기, 1초 캐시, 기지를 놓거나 치우면 무효화)라서 일감은
+  네트워크 전체에서 찾습니다. 요청 상자는 드론에서 가까운 순, 공급 상자는 드론→공급→요청 거리 합이 가장 짧은 것.
+  드론 배터리 `e`는 날면서 줄고, 자기 기지에 앉아 쉴 때 기지의 `sinkShare`만큼 찹니다.
+
+### 회로 조건 (`src/sim/industry/circuits.ts`)
+
+- fast 계층의 `circuits` 시스템이 조건(`state.cond`)이 있는 물체마다 값을 읽어 캐시(`circuits`)에 판정을 남기고, 투입기·
+  액체 시스템은 이 시스템에 의존(`dependsOn`)해 같은 틱에 결과를 씁니다. 읽는 값: 투입기는 앞(없으면 뒤) 상자의 아이템 수,
+  신호 벨트는 맞닿은 상자, 펌프·유정 펌프·배출구는 관망 채움 비율(0.1% 단위로 버림). 조건이 틀리면 투입기·펌프는 `waiting`으로
+  쉬며 전력 수요도 내지 않고, 신호 벨트는 속도 0이 됩니다.
+
+### 행성과 여행 (`src/sim/world/travel.ts`)
+
+- "한 번에 한 세계": 상태의 `objects`·`creatures`·`drops`·`markets`·세계 몫의 `ext`(`LOCAL_EXT`)는 늘 지금 세계의 것이고,
+  다른 행성은 `state.away[id]`에 통째로 얼어 있습니다. 여행은 지금 세계를 얼려 넣고(바뀐 청크는 저장과 같은 형식으로),
+  목적지를 녹이거나(처음이면 행성의 너비·매개변수·자기 씨앗으로 생성) 플레이어를 도착 지점에 내려놓습니다. 시뮬레이션 객체는
+  새로 만들고(세계 런타임·청크 저장소·캐시가 바뀌므로), 클라이언트 세션이 이를 받아 씬을 다시 붙입니다.
+- 행성 매개변수(`world.planet`)는 생성기(대양·산·거칠기·해수면), 물리(중력), 생존(공기 0.5 미만이면 숨 못 쉼 — 보호복이나
+  산소 발생기 방 안이면 괜찮음), 날씨(공기가 없으면 맑음, 엷으면 먼지 바람만), 하늘 그림이 읽습니다. `void` 세계는 지형 없이
+  도크만 생성합니다.
+- 로켓(`rocket.ts`): `launchCheck`가 기술 → 로켓 부품 → 떠나는 행성의 연료 → 하늘 순서로 막힌 까닭 하나를 돌려줍니다. 하늘은
+  발사대 폭만큼, 바로 위에서 `LAUNCH_CLEARANCE`(24)칸까지 블록도 액체도 없어야 열립니다(지붕 아래·동굴·바닷속에서는 `no_sky`).
+- 생명 유지(`lifesupport.ts`, medium 계층, 전력 다음): 전력이 들어온 산소 발생기가 자기 칸에서 넘쳐 채우기(단단한 칸·막힌 물체·
+  닫힌 기밀문에서 멈춤)로 방을 찾아 `lifesupport` 캐시(칸 → 온도)에 넣고, 생존 계산이 `airAt`으로 그 칸이 방 안인지 봅니다.
+  채운 칸이 한계(기본 400)를 넘으면 `leak`(벽에 구멍), 경계에 열린 문이나 기밀문이 아닌 문이 있으면 `door_leak`, 닫힌 방이지만
+  뒷벽이 빠진 칸이 있으면 `no_wall`이고, 뒤의 둘은 새는 자리(`leakX`·`leakY`)를 남겨 기계 창이 "왼쪽 2칸" 식으로 알려 줍니다.
 
 ### 정착지 (`src/sim/settlement`)
 

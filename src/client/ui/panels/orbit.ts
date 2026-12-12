@@ -103,7 +103,9 @@ export class OrbitPanel extends Panel {
       g.fillStyle = visited.has(p.id) || p.home ? '#e8ecf4' : '#8a92a4';
       g.font = '11px sans-serif';
       g.textAlign = 'center';
-      g.fillText(planetName(this.content, p.id), x, y + p.orbit.size / 2 + 15);
+      // A station circles close to its planet: its name goes above it, clear of the planet's own label.
+      const ly = p.kind === 'station' ? y - p.orbit.size / 2 - 7 : y + p.orbit.size / 2 + 15;
+      g.fillText(planetName(this.content, p.id), x, ly);
     }
     this.canvas.setAttribute('aria-label', t('orbit.aria', { here: planetName(this.content, here) }));
   }
