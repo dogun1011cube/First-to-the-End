@@ -693,6 +693,10 @@ function drawDronesImpl(r: { g: Phaser.GameObjects.Graphics; at: Map<string, { x
       g.fillStyle(0x6ac0e0, 1).fillRect(px - 1, py, 3, 1);
       const blink = Math.floor(r.time * 16 + i) % 2 === 0;
       g.fillStyle(0xdde4ee, blink ? 0.9 : 0.4).fillRect(px - 3, py - 1, 3, 1).fillRect(px + 1, py - 1, 3, 1);
+      // Battery light: green, amber when low, blinking red when flat.
+      const e = d.e ?? 1;
+      const lamp = e > 0.4 ? 0x6ad070 : e > 0 ? 0xe0b040 : 0xe04040;
+      if (e > 0 || Math.floor(r.time * 4) % 2 === 0) g.fillStyle(lamp, 1).fillRect(px + 2, py + 1, 1, 1);
       const held = ctx.state.inventories[d.inv]?.slots[0];
       if (held) {
         const col = ctx.content.maps.items.get(held.item)?.color ?? '#c0a080';

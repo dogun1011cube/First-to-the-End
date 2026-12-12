@@ -10,6 +10,11 @@
  * drone that could not unload looks for another requester or any provider with room before it
  * rests. Drones fly at the port's share of power; without power they hover where they are.
  *
+ * Ports of one owner whose ranges overlap form a network (./dronecore droneNetworks): their drones
+ * take jobs anywhere in its reach — the nearest requester first, from the provider giving the
+ * shortest trip — and dock at whichever port is nearest when done. Flying drains a drone's
+ * battery; docked drones recharge from the port they sit on, which asks for power while they do.
+ *
  * Everything persistent is saved: the drones of each port in `ext.drones` (port id → position,
  * task, hold inventory id) and a chest's `logi` and `req` in its object state (./dronecore). A
  * drone's hold is an ordinary inventory, so items move only through transactions and are never
@@ -22,14 +27,15 @@ import { canUseObject } from '../world/objects';
 import { spawnDrop } from '../world/drops';
 import { registerSinkDemand, sinkShare } from './power';
 import {
-  MAX_REQUESTS, centre, clearTask, droneState, dronesOf, fly, logisticChests, logisticsCapable, portFn, requestsOf, within, writeRequests,
-  type Drone, type DronePortFn,
+  DRONE_CHARGE_RATE, DRONE_CRAWL, DRONE_MIN_JOB, MAX_REQUESTS, battery, centre, clearTask, dist, droneNetworks, droneState, dronesOf, fly,
+  logisticChests, logisticsCapable, markDroneNetsDirty, networkReaches, portFn, requestsOf, writeRequests,
+  type Drone, type DroneNetwork,
 } from './dronecore';
 import { busyPlans, findBuildJob, stepBuild, takeBuildJob } from './dronebuild';
 
 export {
-  MAX_REQUESTS, droneList, dronesOf, logisticsCapable, portFn, portsInRange, requestsOf,
-  type Drone, type DronePortFn, type DroneStage, type LogiMode, type Request,
+  MAX_REQUESTS, battery, droneList, droneNetworks, dronesOf, logisticsCapable, portFn, portsInRange, requestsOf,
+  type Drone, type DroneNetwork, type DronePortFn, type DroneStage, type LogiMode, type Request,
 } from './dronecore';
 
 /** What drones of every port already carry to (or are fetching for) a requester. */
@@ -75,64 +81,120 @@ export function requestStatus(ctx: SimContext, r: ObjectState): RequestStatus[] 
   return requestsOf(r).map((q) => ({ ...q, have: countItem(inv, q.item), short: requestShort(ctx, r, q.item) }));
 }
 
-/** Find a delivery for an idle drone: a requester short of something a provider has. */
-function findJob(ctx: SimContext, port: ObjectState, f: DronePortFn): { from: ObjectState; to: ObjectState; item: string; n: number } | null {
-  const chests = logisticChests(ctx).filter((o) => within(ctx, port, o, f.range));
+/**
+ * Find a delivery for an idle drone: a requester in the network's reach short of something a
+ * provider there has. Nearer requesters come first, and of the providers holding the item the one
+ * giving the shortest trip (drone → provider → requester).
+ */
+function findJob(ctx: SimContext, net: DroneNetwork, d: Drone, carry: number): { from: ObjectState; to: ObjectState; item: string; n: number } | null {
+  const chests = netChests(ctx, net);
   const providers = chests.filter((o) => o.state.logi === 'provide');
-  for (const r of chests) {
+  if (!providers.length) return null;
+  const at = { x: d.x, y: d.y };
+  const requesters = chests.filter((o) => o.state.logi === 'request')
+    .map((o) => ({ o, k: dist(ctx, at, centre(ctx, o)) }))
+    .sort((a, b) => a.k - b.k || (a.o.id < b.o.id ? -1 : 1));
+  for (const { o: r } of requesters) {
+    const rc = centre(ctx, r);
     for (const { item } of requestsOf(r)) {
       const short = requestShort(ctx, r, item);
       if (short <= 0) continue;
       const stackMax = ctx.content.maps.items.get(item)?.stackSize ?? 1;
+      let best: { p: ObjectState; avail: number; k: number } | null = null;
       for (const p of providers) {
         if (p.id === r.id) continue;
         const avail = countItem(getInventory(ctx, p.inventoryId!), item) - outgoing(ctx, p.id, item);
         if (avail <= 0) continue;
-        return { from: p, to: r, item, n: Math.min(short, avail, f.carry, stackMax) };
+        const pc = centre(ctx, p);
+        const k = dist(ctx, at, pc) + dist(ctx, pc, rc);
+        if (!best || k < best.k - 1e-9) best = { p, avail, k };
       }
+      if (best) return { from: best.p, to: r, item, n: Math.min(short, best.avail, carry, stackMax) };
     }
   }
   return null;
 }
 
-/** Where a drone carrying something it could not deliver takes it: a requester for it, else a provider with room. */
-function findDropOff(ctx: SimContext, port: ObjectState, f: DronePortFn, item: string): ObjectState | null {
-  const chests = logisticChests(ctx).filter((o) => within(ctx, port, o, f.range));
-  return chests.find((o) => o.state.logi === 'request' && requestShort(ctx, o, item) > 0)
-    ?? chests.find((o) => o.state.logi === 'provide' && capacityFor(ctx, getInventory(ctx, o.inventoryId!), item) > 0)
+/** Marked chests within the reach of a network. */
+function netChests(ctx: SimContext, net: DroneNetwork): ObjectState[] {
+  return logisticChests(ctx).filter((o) => { const c = centre(ctx, o); return networkReaches(ctx, net, c.x, c.y); });
+}
+
+/** Where a drone carrying something it could not deliver takes it: the nearest requester for it, else the nearest provider with room. */
+function findDropOff(ctx: SimContext, net: DroneNetwork, d: Drone, item: string): ObjectState | null {
+  const at = { x: d.x, y: d.y };
+  const byDist = netChests(ctx, net).map((o) => ({ o, k: dist(ctx, at, centre(ctx, o)) })).sort((a, b) => a.k - b.k || (a.o.id < b.o.id ? -1 : 1)).map((x) => x.o);
+  return byDist.find((o) => o.state.logi === 'request' && requestShort(ctx, o, item) > 0)
+    ?? byDist.find((o) => o.state.logi === 'provide' && capacityFor(ctx, getInventory(ctx, o.inventoryId!), item) > 0)
     ?? null;
 }
 
-/** Fast tier (0.25 s): drones take jobs, fly, load and unload. */
+/** The port of a network nearest a drone. */
+function nearestPort(ctx: SimContext, net: DroneNetwork, d: Drone): ObjectState | null {
+  let best: ObjectState | null = null, bk = Infinity;
+  for (const id of net.ports) {
+    const o = ctx.state.objects[id];
+    if (!o) continue;
+    const k = dist(ctx, d, centre(ctx, o));
+    if (k < bk - 1e-9) { best = o; bk = k; }
+  }
+  return best;
+}
+
+/** The port a drone sits on, if any. */
+function dockOf(ctx: SimContext, net: DroneNetwork, d: Drone): ObjectState | null {
+  const p = nearestPort(ctx, net, d);
+  return p && dist(ctx, d, centre(ctx, p)) < 0.05 ? p : null;
+}
+
+/**
+ * Fast tier (0.25 s): drones take jobs, fly, load and unload. Flying drains a drone's battery
+ * (DRONE_ENDURANCE tiles on a full one); a drone docked at any port of its network recharges there
+ * from that port's power, and takes a new job only with DRONE_MIN_JOB left. A drone that runs flat
+ * in the air still crawls on at DRONE_CRAWL of its speed, so it always gets home.
+ */
 export function updateDrones(ctx: SimContext, dt: number): void {
   const objs = ctx.state.objects;
+  const { netOf } = droneNetworks(ctx);
   // Plans settlers or drones are on, worked out only once some drone looks for work.
   let claims: Set<string> | undefined;
+  const wanting = new Set<string>();
   for (const [id, drones] of Object.entries(droneState(ctx))) {
     const port = objs[id];
     const f = port ? portFn(ctx, port.def) : undefined;
-    if (!port || !f) continue;
+    const net = port ? netOf.get(port.id) : undefined;
+    if (!port || !f || !net) continue;
     const share = sinkShare(ctx, port);
-    const home = centre(ctx, port);
-    const step = (f.speed ?? 8) * share * dt;
-    let busy = false;
     for (const d of drones) {
       const held = getInventory(ctx, d.inv).slots[0];
       if (d.s === 'idle') {
-        const build = held ? null : findBuildJob(ctx, port, f, claims ??= busyPlans(ctx));
-        const job = held || build ? null : findJob(ctx, port, f);
-        if (build) {
-          takeBuildJob(d, build);
-          claims!.add(build.plan.id);
-        } else if (job) {
-          Object.assign(d, { s: 'pickup', from: job.from.id, to: job.to.id, item: job.item, n: job.n });
-        } else if (held) {
-          const to = findDropOff(ctx, port, f, held.item);
-          if (to) Object.assign(d, { s: 'deliver', to: to.id, item: held.item });
+        const dock = dockOf(ctx, net, d);
+        if (!dock) { d.s = 'return'; }
+        else {
+          if (battery(d) < 1) {
+            wanting.add(dock.id);
+            d.e = Math.min(1, battery(d) + DRONE_CHARGE_RATE * sinkShare(ctx, dock) * dt);
+            if (d.e >= 1) delete d.e;
+          }
+          if (battery(d) >= DRONE_MIN_JOB) {
+            const df = portFn(ctx, dock.def) ?? f;
+            const build = held ? null : findBuildJob(ctx, dock, df, claims ??= busyPlans(ctx));
+            const job = held || build ? null : findJob(ctx, net, d, f.carry);
+            if (build) {
+              takeBuildJob(d, build);
+              claims!.add(build.plan.id);
+            } else if (job) {
+              Object.assign(d, { s: 'pickup', from: job.from.id, to: job.to.id, item: job.item, n: job.n });
+            } else if (held) {
+              const to = findDropOff(ctx, net, d, held.item);
+              if (to) Object.assign(d, { s: 'deliver', to: to.id, item: held.item });
+            }
+          }
         }
       }
       if (d.s === 'idle') continue;
-      busy = true;
+      wanting.add(port.id);
+      const step = (f.speed ?? 8) * share * dt * (battery(d) > 0 ? 1 : DRONE_CRAWL);
       if (step <= 0) continue;
       if (d.s === 'fetch' || d.s === 'build') {
         stepBuild(ctx, port, d, step, share * dt);
@@ -173,10 +235,16 @@ export function updateDrones(ctx: SimContext, dt: number): void {
         d.s = 'return';
         clearTask(d);
       } else if (d.s === 'return') {
-        if (fly(ctx, d, home.x, home.y, step)) d.s = 'idle';
+        const home = nearestPort(ctx, net, d) ?? port;
+        const c = centre(ctx, home);
+        if (fly(ctx, d, c.x, c.y, step)) d.s = 'idle';
       }
     }
-    port.state.busy = busy;
+  }
+  // Ports ask for power while their drones are out or a drone charges on them.
+  for (const id of Object.keys(droneState(ctx))) {
+    const o = objs[id];
+    if (o) o.state.busy = wanting.has(id);
   }
 }
 
@@ -228,6 +296,7 @@ export function registerDroneListeners(ctx: SimContext): void {
     const o = ctx.state.objects[e.objectId];
     const f = o ? portFn(ctx, o.def) : undefined;
     if (!o || !f) return;
+    markDroneNetsDirty(ctx);
     const c = centre(ctx, o);
     const drones: Drone[] = [];
     for (let i = 0; i < f.drones; i++) {
@@ -244,6 +313,7 @@ export function registerDroneListeners(ctx: SimContext): void {
       if (inv) for (const st of inv.slots) if (st) spawnDrop(ctx, st, d.x, d.y);
       delete ctx.state.inventories[d.inv];
     }
+    if (portFn(ctx, o.def)) markDroneNetsDirty(ctx);
     delete droneState(ctx)[o.id];
   }, { name: 'drones.removing' });
   registerSinkDemand(portDemand);

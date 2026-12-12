@@ -34,6 +34,8 @@ export interface Drone {
   /** The construction plan this drone works on, and seconds of work done there. */
   plan?: string;
   t?: number;
+  /** Battery, 0..1 (absent = full: drones from older saves). */
+  e?: number;
 }
 
 export type LogiMode = 'provide' | 'request';
@@ -42,6 +44,19 @@ export interface Request { item: string; count: number }
 
 /** How many different items one requester chest can ask for. */
 export const MAX_REQUESTS = 4;
+
+/** Tiles a drone flies on a full battery. */
+export const DRONE_ENDURANCE = 240;
+/** Battery a docked drone regains per second at full power (empty to full in 10 s). */
+export const DRONE_CHARGE_RATE = 0.1;
+/** A drone takes a new job only with at least this much battery left. */
+export const DRONE_MIN_JOB = 0.35;
+/** An empty drone still crawls home at this fraction of its speed. */
+export const DRONE_CRAWL = 0.3;
+
+export function battery(d: Drone): number {
+  return d.e ?? 1;
+}
 
 export function portFn(ctx: SimContext, def: string): DronePortFn | undefined {
   return ctx.content.fn(def, 'droneport');
@@ -90,6 +105,67 @@ export function portsInRange(ctx: SimContext, o: ObjectState): ObjectState[] {
   });
 }
 
+export interface DroneNetwork {
+  /** Port ids, sorted. */
+  ports: string[];
+}
+
+/**
+ * Ports of one owner whose ranges overlap share their drones' work: a drone of any of them takes
+ * jobs anywhere in the network's reach and docks at whichever of them is nearest. Refreshed once a
+ * second, like the chest list.
+ */
+export function droneNetworks(ctx: SimContext): { nets: DroneNetwork[]; netOf: Map<string, DroneNetwork> } {
+  const c = netCache(ctx);
+  if (ctx.now - c.t < 1) return c;
+  c.t = ctx.now;
+  const ports = Object.values(ctx.state.objects).filter((o) => portFn(ctx, o.def)).sort((a, b) => (a.id < b.id ? -1 : 1));
+  const parent = ports.map((_, i) => i);
+  const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i]!)));
+  for (let i = 0; i < ports.length; i++) {
+    const a = ports[i]!, ra = portFn(ctx, a.def)!.range;
+    for (let j = i + 1; j < ports.length; j++) {
+      const b = ports[j]!;
+      if (a.owner !== b.owner) continue;
+      const cb = centre(ctx, b);
+      if (withinPoint(ctx, a, cb.x, cb.y, ra + portFn(ctx, b.def)!.range)) parent[find(i)] = find(j);
+    }
+  }
+  const byRoot = new Map<number, DroneNetwork>();
+  c.nets = [];
+  c.netOf = new Map();
+  ports.forEach((o, i) => {
+    let n = byRoot.get(find(i));
+    if (!n) { n = { ports: [] }; byRoot.set(find(i), n); c.nets.push(n); }
+    n.ports.push(o.id);
+    c.netOf.set(o.id, n);
+  });
+  return c;
+}
+
+function netCache(ctx: SimContext): { t: number; nets: DroneNetwork[]; netOf: Map<string, DroneNetwork> } {
+  return cache(ctx, 'drones.nets', () => ({ t: -1e9, nets: [] as DroneNetwork[], netOf: new Map<string, DroneNetwork>() }));
+}
+
+/** Rebuild the networks on next use (a port was placed or taken away). */
+export function markDroneNetsDirty(ctx: SimContext): void {
+  netCache(ctx).t = -1e9;
+}
+
+/** Whether a point lies in the reach of any port of a network. */
+export function networkReaches(ctx: SimContext, net: DroneNetwork, x: number, y: number): boolean {
+  return net.ports.some((id) => {
+    const o = ctx.state.objects[id];
+    const f = o ? portFn(ctx, o.def) : undefined;
+    return !!o && !!f && withinPoint(ctx, o, x, y, f.range);
+  });
+}
+
+/** Distance between two points, across the world's wrap. */
+export function dist(ctx: SimContext, a: { x: number; y: number }, b: { x: number; y: number }): number {
+  return Math.hypot(wrapDx(a.x, b.x, ctx.world.width), b.y - a.y);
+}
+
 /** Marked chests, refreshed once a second (objects come and go rarely). */
 export function logisticChests(ctx: SimContext): ObjectState[] {
   const c = cache(ctx, 'drones.chests', () => ({ t: -1e9, list: [] as string[] }));
@@ -128,6 +204,8 @@ export function fly(ctx: SimContext, d: Drone, tx: number, ty: number, step: num
   const W = ctx.world.width;
   const dx = wrapDx(d.x, tx, W), dy = ty - d.y;
   const dist = Math.hypot(dx, dy);
+  const moved = Math.min(dist, step);
+  if (moved > 0) d.e = Math.max(0, battery(d) - moved / DRONE_ENDURANCE);
   if (dist <= step || dist < 0.05) {
     d.x = ctx.world.wrap(tx);
     d.y = ty;
