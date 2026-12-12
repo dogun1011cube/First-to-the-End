@@ -7,6 +7,7 @@ npm test               # Vitest 단위·통합 테스트 (브라우저 불필요
 npm run typecheck      # tsc --noEmit
 npm run build          # Vite 프로덕션 빌드
 npm run smoke          # 빌드된 게임을 실제 Chromium 에서 UI 로 플레이 (Playwright)
+npm run smoke:mp       # 게임 서버 + 브라우저 두 개로 멀티플레이 (Playwright)
 npm run sim:bench      # 헤드리스 시뮬레이션 벤치마크
 npm run content:validate
 ```
@@ -92,6 +93,17 @@ npm run content:validate
 
 스크린샷은 `smoke-output/`(또는 `SMOKE_OUT`)에 저장됩니다. `SMOKE_URL`로 이미 떠 있는 서버를 쓸 수 있고,
 `SMOKE_DPR=2`로 고해상도 스크린샷을 남길 수 있습니다.
+
+## 멀티플레이 테스트
+
+- `tests/net/host.test.ts`: 상태 차이 왕복(중첩·삭제·배열 늘고 줄기, 반올림), 메모리 연결로 두 사람 접속·모드가 다르면 거절·같은
+  토큰 중복 거절·가득 차면 거절, 한 사람이 걸으면 다른 사람 사본에서도 움직임, 시간이 지나도 사본 = 서버 상태(반올림 기준, 위치 제외),
+  늦게 온 사람·나간 사람이 있어도 모두의 사본이 서버와 같음, 청크 스트리밍과 바뀐 칸 전달, 명령 결과·채팅 전체 전달·오류 알림은
+  보낸 사람에게만, 나갔다 같은 토큰으로 오면 같은 캐릭터, 이름 없는 처음 보는 토큰은 캐릭터를 만들라고 거절, 한가한 프레임 크기.
+- `scripts/smoke-mp.mjs`(`npm run smoke:mp`): 서버(`scripts/server.ts`, 임시 폴더의 새 작은 세계)와 미리보기를 띄우고 브라우저
+  두 개가 타이틀 "서버 접속"으로 새 캐릭터를 만들어 들어옴 → 서로 보이고 지형이 스트리밍됨 → A가 걸으면 B 화면에서도 같은 자리
+  → B의 채팅이 A의 메시지 창에 → 일시정지 메뉴에 두 사람 → A가 나가면 B에게서 사라지고, 다시 접속하면 같은 캐릭터로 돌아옴.
+  `SMOKE_URL`로 떠 있는 미리보기를 쓸 수 있습니다.
 
 ## 디버그 도구
 

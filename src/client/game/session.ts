@@ -40,6 +40,14 @@ export class Session {
     return this.playerId === null;
   }
 
+  /** Played on a multiplayer server (see RemoteSession). */
+  get remote(): boolean {
+    return false;
+  }
+
+  /** The app is leaving this session (a remote one hangs up). */
+  close(_hangUp = true): void {}
+
   on(fn: (e: UiEvent) => void): () => void {
     this.listeners.push(fn);
     return () => {

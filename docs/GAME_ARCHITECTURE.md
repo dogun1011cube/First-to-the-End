@@ -44,20 +44,23 @@ src/sim/                 순수 게임 규칙(DOM·Phaser 의존 없음) — 브
   commands.ts            모든 플레이어 행동의 단일 입구 processCommand
   sim.ts                 Simulation: 상태 + 컨텍스트 + 스케줄러 + 시스템 등록
   persistence.ts         세이브 봉투, 검증, 마이그레이션, 콘텐츠 복구
+src/net/                 멀티플레이(DOM 없음): 상태 차이(diff), 통신 규약(protocol), 권위 서버(host: GameHost), 클라이언트 사본(mirror)
 src/client/
   art/                   절차적 픽셀 아트(PixelBuf → 캔버스 텍스처): 타일·벽·물체·생물·플레이어·아이콘,
                          하늘 배경(skyart.ts: 해·달·구름·설산·언덕·떠 있는 섬, 가로로 이음매 없이 반복),
                          HUD 아이콘(uiicons.ts). 모두 Node에서도 돌아가 tests/client/art.test.ts로 검사
   render/                청크 렌더러, 조명 맵, 하늘·시차 배경(sky.ts가 바이옴 색·낮밤·날씨로 물들임), 엔티티, 파티클·날씨
-  game/                  WorldScene(Phaser 씬), Session(시뮬레이션 + 자동 저장), 입력, 디버그 도구
+  game/                  WorldScene(Phaser 씬), Session(시뮬레이션 + 자동 저장), RemoteSession(서버에 접속한 세계), 입력, 디버그 도구
   ui/                    DOM UI: 메뉴, HUD(왼쪽 위 초상화·레벨·상태 바·빠른 버튼, 가운데 위 시각·바이옴·기온,
                          오른쪽 위 미니맵·다음 목표, 왼쪽 아래 메시지, 가운데 아래 단축칸, 오른쪽 아래 창 버튼),
                          패널(인벤토리·상자·제작·캐릭터·연구·지도), 툴팁, 포맷터. 남색 판·밝은 테두리·금색 강조 테마
   storage/saves.ts       IndexedDB 저장소
   storage/mods.ts        설치한 모드(localStorage)
+  storage/net.ts         마지막 서버 주소, 서버별 캐릭터 토큰(localStorage)
   i18n.ts, settings.ts, audio.ts
 tests/                   core / sim / client 단위 테스트
-scripts/                 smoke.mjs(브라우저 스모크), bench.ts(시뮬레이션 벤치), validate-content.ts
+scripts/                 smoke.mjs(브라우저 스모크), smoke-mp.mjs(두 브라우저 멀티플레이 스모크), server.ts(멀티플레이 서버),
+                         bench.ts(시뮬레이션 벤치), validate-content.ts
 ```
 
 ## 3. 시뮬레이션 규칙
@@ -269,7 +272,20 @@ scripts/                 smoke.mjs(브라우저 스모크), bench.ts(시뮬레�
   이름표(상인은 금색 ⚖), 감정 표시(잠·놀람·대화·배고픔·불행), 다쳤을 때 체력바를 그립니다.
 - **세션**: `Session`이 시뮬레이션을 실제 시간에 맞춰 진행하고, 자동 저장·탭 숨김 시 저장을 맡습니다.
 
-## 5. 의존 방향
+## 5. 멀티플레이 (`src/net`)
 
-`core` ← `sim` ← `client`. `sim`은 `client`를 import하지 않습니다(테스트에서 브라우저 없이 실행 가능해야 함).
+- **권위 서버**: `GameHost`가 시뮬레이션 하나를 돌리고, 모든 행동은 혼자 할 때와 같은 `processCommand`를 거칩니다. 클라이언트는
+  `hello`(이름·토큰·캐릭터·모드 목록) → `welcome`(상태 전체) 뒤로 `cmd`(번호 붙은 명령, `result`로 답)와 `input`(누른 키·조준)만 보냅니다.
+- **프레임**(초당 30): 서버는 "모두에게 보낸 상태" 사본(shadow)을 갖고, 실제 상태와의 차이(`diff`: 설정·삭제·배열 덧붙임·자름, 소수는
+  1/1000)를 사본에 적용한 뒤 모두에게 같은 것을 보냅니다. 타일은 JSON 상태 밖(청크 배열)이라 따로: 서버가 청크마다 마지막으로 보낸
+  사본과 비교해 바뀐 칸만 그 청크를 가진 클라이언트에게, 플레이어 둘레의 새 청크는 통째로 압축해 보냅니다. 렌더러가 쓰는
+  일시 상태(움직임·채굴·투사체·효과)와 소리·입자용 이벤트, 알림(받는 사람 것과 전체 것)이 함께 갑니다.
+- **클라이언트 사본**: `Mirror`는 `authority: false`인 진짜 `Simulation`이지만 돌리지 않습니다. 렌더러·패널·도움 함수가 그대로
+  동작하고, 이벤트 버스를 새로 달아 서버에서 온 이벤트가 사본의 시스템(진행도·연구 등)을 다시 움직이지 않게 합니다. 물체가 놓이고
+  사라질 때 칸 색인(`objAt`)을 고칩니다. `RemoteSession`은 `Session`처럼 보이지만 명령을 서버로 보내고 저장하지 않습니다.
+- **여행**: 로켓이 뜨면 서버가 세계를 바꾸고 모두에게 `rewelcome`(새 상태)을 보내며, 클라이언트는 같은 연결로 새 사본을 만듭니다.
+
+## 6. 의존 방향
+
+`core` ← `sim` ← `net` ← `client`. `sim`은 `client`를 import하지 않습니다(테스트에서 브라우저 없이 실행 가능해야 함).
 `sim` 안에서는 actor/combat/ecology가 world를 호출하고, 반대 방향 영향은 이벤트로 전달합니다.

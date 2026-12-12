@@ -7,6 +7,10 @@ import Phaser from 'phaser';
 import { WorldScene } from '../game/scene';
 import { debugTools } from '../game/debug';
 import { Session } from '../game/session';
+import { RemoteSession, type Socket } from '../game/remote';
+import { Mirror } from '../../net/mirror';
+import { PROTOCOL, type ServerMsg } from '../../net/protocol';
+import { serverUrl, tokenFor } from '../storage/net';
 import { input } from '../game/input';
 import { audio } from '../audio';
 import { SaveStore } from '../storage/saves';
@@ -23,7 +27,7 @@ import { DAY } from '../../sim/state';
 import { departTo } from '../../sim/world/travel';
 import { planetName } from './format';
 import { GameUi } from './game-ui';
-import { titleScreen, type MenuHost } from './menus';
+import { titleScreen, characterScreen, joinScreen, type MenuHost } from './menus';
 import { h, clear } from './dom';
 import { initTooltips, hideTip } from './tooltip';
 
@@ -221,6 +225,69 @@ export class App implements MenuHost {
     }
   }
 
+  // ───────────────────────── multiplayer ─────────────────────────
+
+  /**
+   * Join a multiplayer server. `char` is the character to make there; null asks for the one this
+   * browser played before (a server that does not know it asks for a new one).
+   */
+  async join(address: string, char: CreatePlayerInput | null): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    const url = serverUrl(address);
+    try {
+      this.showLoading(t('net.connecting', { url }));
+      const token = tokenFor(url, address);
+      const ws = new WebSocket(url);
+      const welcome = await new Promise<Extract<ServerMsg, { t: 'welcome' }>>((resolve, reject) => {
+        let settled = false;
+        const fail = (err: Error) => { if (!settled) { settled = true; clearTimeout(timer); reject(err); } };
+        const timer = setTimeout(() => { fail(new Error(t('net.timeout', { url }))); ws.close(); }, 15000);
+        ws.onopen = () => ws.send(JSON.stringify({
+          t: 'hello', protocol: PROTOCOL, token, name: char?.name ?? '', background: char?.background, allocation: char?.allocation, appearance: char?.appearance,
+          mods: this.content.mods.map((m) => `${m.id}@${m.version}`),
+        }));
+        ws.onmessage = (e) => {
+          let m: ServerMsg;
+          try { m = JSON.parse(String(e.data)) as ServerMsg; } catch { return; }
+          if (m.t === 'welcome') { settled = true; clearTimeout(timer); resolve(m); }
+          else if (m.t === 'refused') { fail(Object.assign(new Error(m.reason), { refused: m.reason, detail: m.detail })); ws.close(); }
+        };
+        ws.onclose = () => fail(new Error(t('net.cannotConnect', { url })));
+      });
+      ws.onopen = null;
+      const session = this.remoteSession(new Mirror(welcome.state, this.content), welcome.playerId, ws as unknown as Socket, welcome.serverName);
+      this.enter(session, true);
+      this.toast(t('net.joined', { server: welcome.serverName }), 'good');
+    } catch (e) {
+      const err = e as Error & { refused?: string; detail?: string };
+      if (err.refused === 'new_character') {
+        // This server does not know us (yet): make a character for it.
+        this.show(characterScreen(this, null, { start: (c) => this.join(address, c), back: () => this.show(joinScreen(this)) }));
+      } else {
+        const text = err.refused ? t(`net.refused.${['protocol', 'mods', 'already_here', 'full'].includes(err.refused) ? err.refused : 'other'}`, { reason: err.refused, mods: err.detail ?? '' }) : err.message;
+        this.toast(text, 'bad');
+        this.show(joinScreen(this));
+      }
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private remoteSession(mirror: Mirror, playerId: string, ws: Socket, serverName: string): RemoteSession {
+    const session = new RemoteSession(mirror, this.content, playerId, this.settings, ws, serverName);
+    session.onRewelcome = (m) => {
+      // The server's world moved (a rocket flew everyone): start over from its new state.
+      if (this.session !== session) return;
+      this.gameUi?.destroy();
+      this.gameUi = null;
+      this.session = null;
+      this.scene.detach();
+      this.enter(this.remoteSession(new Mirror(m.state, this.content), m.playerId, ws, serverName), true);
+    };
+    return session;
+  }
+
   private mountGameUi(session: Session): void {
     this.gameUi = new GameUi(session, this.scene, this.settings, { quit: () => this.quitToTitle(), applySettings: () => this.applySettings() });
     this.ui.insertBefore(this.gameUi.root, this.screenEl);
@@ -232,12 +299,16 @@ export class App implements MenuHost {
     this.session = session;
     session.on((e) => {
       if (e.type === 'travel') void this.travel(session);
+      // A remote session quits when its connection drops.
+      else if (e.type === 'quit' && this.session === session) void this.quitToTitle().then(() => this.toast(t('net.lost'), 'bad'));
     });
     this.scene.attach(session);
     this.mountGameUi(session);
     input.enabled = true;
-    this.settings.lastWorld = session.sim.state.meta.id;
-    saveSettings(this.settings);
+    if (!session.remote) {
+      this.settings.lastWorld = session.sim.state.meta.id;
+      saveSettings(this.settings);
+    }
     const p = session.player;
     if (p && !isNew) this.toast(t('msg.welcome', { name: p.identity.name }), 'good');
   }
@@ -282,13 +353,14 @@ export class App implements MenuHost {
     const s = this.session;
     if (!s) return;
     s.sim.paused = true;
-    this.showLoading(t('hud.saving'));
+    this.showLoading(s.remote ? t('net.leaving') : t('hud.saving'));
     let ok = true;
     if (!s.demo && this.store) {
       // Wait for an autosave in flight, then write a final save.
       for (let i = 0; i < 50 && s.saving; i++) await new Promise((r) => setTimeout(r, 50));
       ok = await s.save({ quiet: true });
     }
+    s.close();
     this.gameUi?.destroy();
     this.gameUi = null;
     this.session = null;

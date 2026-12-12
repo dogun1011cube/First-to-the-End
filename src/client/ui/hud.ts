@@ -46,6 +46,8 @@ export class Hud {
   private lastSelected = -1;
   private info: HTMLElement;
   private toasts: HTMLElement;
+  private log: HTMLElement;
+  private chat: HTMLInputElement;
   private hover: HTMLElement;
   private death: HTMLElement;
   private deathCause: HTMLElement;
@@ -149,6 +151,9 @@ export class Hud {
     // Bottom left: message box (the latest notices; older ones fade).
     this.toasts = h('div.hud-toasts');
     const log = h('div.hud-log', null, uiIcon('smile', 'log-face'), this.toasts);
+    this.log = log;
+    // Chat line (Enter): typed text goes to everyone in a multiplayer world.
+    this.chat = h('input.hud-chat', { type: 'text', maxLength: 160, placeholder: t('chat.placeholder'), spellcheck: false, 'aria-label': t('chat.placeholder') }) as HTMLInputElement;
     this.hover = h('div.hud-hover');
     this.deathCause = h('div.death-cause');
     this.death = h('div.hud-death', null, h('div.death-title', null, t('hud.dead')), this.deathCause, button(t('hud.respawn'), () => session.command({ type: 'respawn' }), 'primary'));
@@ -164,7 +169,7 @@ export class Hud {
     this.bossText = h('div.boss-text');
     this.boss = h('div.hud-boss', { role: 'status' }, this.bossName, h('div.boss-track', null, this.bossLag, this.bossFill, this.bossMarks, this.bossText), this.bossTitle);
     this.intro = h('div.hud-boss-intro');
-    this.root = h('div.hud', null, card, this.info, side, this.boss, this.intro, h('div.hud-bottom', null, this.heldName, hb), buttons, h('div.hud-bl', null, this.hover, log), this.death, this.diag, this.fps, this.saving, this.plan);
+    this.root = h('div.hud', null, card, this.info, side, this.boss, this.intro, h('div.hud-bottom', null, this.heldName, hb), buttons, h('div.hud-bl', null, this.hover, log, this.chat), this.death, this.diag, this.fps, this.saving, this.plan);
     const p = session.player;
     if (p) this.toast(t('hud.welcome', { name: p.identity.name }), 'good');
   }
@@ -240,9 +245,40 @@ export class Hud {
     const el = h('div', { class: `toast ${kind}` }, text);
     el.dataset.text = text;
     this.toasts.appendChild(el);
-    while (this.toasts.children.length > 3) this.toasts.firstElementChild?.remove();
+    // The last few stay for the chat view; three show otherwise.
+    while (this.toasts.children.length > 10) this.toasts.firstElementChild?.remove();
     // Messages dim after a while; the newest one stays readable.
-    setTimeout(() => { if (el !== this.toasts.lastElementChild) el.remove(); else el.classList.add('old'); }, 6000);
+    setTimeout(() => { el.classList.add('old'); if (el !== this.toasts.lastElementChild) el.classList.add('gone'); }, 6000);
+  }
+
+  get chatting(): boolean {
+    return this.log.classList.contains('chatting');
+  }
+
+  /** Open the chat line; Enter sends, Escape or leaving the field closes it. */
+  openChat(send: (text: string) => void): void {
+    if (this.chatting) return;
+    const box = this.chat;
+    this.log.classList.add('chatting');
+    box.classList.add('open');
+    box.value = '';
+    const close = () => {
+      box.classList.remove('open');
+      this.log.classList.remove('chatting');
+      box.onkeydown = null;
+      box.onblur = null;
+      box.blur();
+    };
+    box.onkeydown = (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') {
+        const text = box.value.trim();
+        if (text) send(text);
+        close();
+      } else if (e.key === 'Escape') close();
+    };
+    box.onblur = close;
+    box.focus({ preventScroll: true });
   }
 
   setSaving(on: boolean): void {

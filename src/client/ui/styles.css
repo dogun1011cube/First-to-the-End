@@ -223,6 +223,11 @@ img.ui-icon { image-rendering: pixelated; width: 16px; height: 16px; display: in
 .hud-toasts { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; pointer-events: none; }
 .hud-log .toast { background: none; border: none; padding: 1px 0; border-radius: 0; max-width: none; font-size: 13px; line-height: 17px; animation: toastIn .18s ease-out; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: opacity .6s; }
 .hud-log .toast:not(:last-child), .hud-log .toast.old { opacity: 0.6; }
+.hud-log:not(.chatting) .toast.gone, .hud-log:not(.chatting) .toast:nth-last-child(n+4) { display: none; }
+.hud-log.chatting .toast { opacity: 1; white-space: normal; }
+.hud-chat { display: none; width: 330px; padding: 6px 10px; border-radius: 12px; border: 2px solid #d8b25a; background: rgba(20, 28, 52, 0.92); color: #fff6dc; font: inherit; font-size: 13px; outline: none; pointer-events: auto; }
+.hud-chat.open { display: block; }
+.hud-chat::placeholder { color: #a8a4b8; }
 .hud-log .toast.good { color: #b8f0a0; }
 .hud-log .toast.warn { color: #ffe08a; }
 .hud-log .toast.bad { color: #ffa898; }
@@ -527,3 +532,9 @@ img.ui-icon { image-rendering: pixelated; width: 16px; height: 16px; display: in
 .circuit-row .circuit-op { flex: 0 0 auto; width: 44px; }
 .circuit-row .circuit-count { width: 72px; flex: 0 0 auto; }
 .circuit-row .btn.small { margin-left: 0; }
+
+/* Multiplayer: join screen and pause menu player list */
+.screen.join .screen-card { max-width: 560px; }
+.join-cmd { background: rgba(10, 14, 30, 0.7); border: 1px solid #3a4670; border-radius: 8px; padding: 8px 10px; color: #ffe8a8; font-size: 12px; user-select: all; white-space: pre-wrap; }
+.join-known { margin: 4px 0 8px; }
+.pause-players { color: #e8dcc0; font-size: 13px; padding: 8px 6px; text-align: center; line-height: 1.5; }

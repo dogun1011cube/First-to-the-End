@@ -27,6 +27,7 @@ import { h, clear, append, download, pickFile } from './dom';
 import { button } from './widgets';
 import { itemName, fmt, escapeHtml, planetName } from './format';
 import { audio } from '../audio';
+import { knownServer, loadNetPrefs, serverUrl } from '../storage/net';
 
 export interface MenuHost {
   content: ContentDB;
@@ -40,6 +41,8 @@ export interface MenuHost {
   title(): void;
   startNew(world: CreateWorldOptions, char: CreatePlayerInput): Promise<void>;
   play(id: string): Promise<void>;
+  /** Join a multiplayer server (null: the character this browser played there before). */
+  join(address: string, char: CreatePlayerInput | null): Promise<void>;
   applySettings(): void;
   toast(text: string, kind?: 'info' | 'good' | 'warn' | 'bad'): void;
 }
@@ -90,6 +93,7 @@ export async function titleScreen(host: MenuHost): Promise<HTMLElement> {
   menu.append(
     button(t('title.new'), () => host.show(newWorldScreen(host)), last ? 'big' : 'primary big'),
     button(t('title.load'), () => void loadScreen(host).then((s) => host.show(s)), 'big'),
+    button(t('title.join'), () => host.show(joinScreen(host)), 'big'),
     button(t('title.settings'), () => host.show(settingsScreen(host, () => host.title())), 'big'),
     button(host.modPacks.length ? `${t('title.mods')} (${host.modPacks.length})` : t('title.mods'), () => host.show(modsScreen(host)), 'big'),
     button(t('title.help'), () => host.show(helpScreen(() => host.title())), 'big'),
@@ -190,7 +194,13 @@ export function newWorldScreen(host: MenuHost): HTMLElement {
 
 // ───────────────────────── character creation ─────────────────────────
 
-export function characterScreen(host: MenuHost, world: CreateWorldOptions): HTMLElement {
+/** How the character screen ends: a new world (default) or joining a server. */
+export interface CharacterFlow {
+  start(char: CreatePlayerInput): Promise<void>;
+  back(): void;
+}
+
+export function characterScreen(host: MenuHost, world: CreateWorldOptions | null, flow?: CharacterFlow): HTMLElement {
   const content = host.content;
   const name = h('input#cc-name', { type: 'text', maxLength: 24, value: t('char.defaultName') });
   const backgrounds = content.list('backgrounds');
@@ -284,7 +294,8 @@ export function characterScreen(host: MenuHost, world: CreateWorldOptions): HTML
     startBtn.disabled = true;
     startBtn.textContent = t('title.generating');
     audio.unlock();
-    void host.startNew(world, { name: nm, background: bgId, allocation: alloc, appearance: { ...ap }, mode: world.preset === 'creative' ? 'creative' : 'survival' })
+    const char: CreatePlayerInput = { name: nm, background: bgId, allocation: alloc, appearance: { ...ap }, mode: world?.preset === 'creative' ? 'creative' : 'survival' };
+    void (flow ? flow.start(char) : world ? host.startNew(world, char) : Promise.resolve())
       .catch((e: Error) => { host.toast(t('load.failed', { err: e.message }), 'bad'); startBtn.disabled = false; startBtn.textContent = t('title.start'); });
   }, 'primary');
   repaint();
@@ -295,7 +306,7 @@ export function characterScreen(host: MenuHost, world: CreateWorldOptions): HTML
       h('div.char-mid', null, h('div.section-title', null, t('char.background')), bgList, bgInfo),
       h('div.char-right', null, attrBox),
     ),
-    h('div.row.end', null, button(t('title.back'), () => host.show(newWorldScreen(host))), startBtn),
+    h('div.row.end', null, button(t('title.back'), () => (flow ? flow.back() : host.show(newWorldScreen(host)))), startBtn),
   );
 
   function randomizeInPlace(): void {
@@ -317,6 +328,33 @@ export function characterScreen(host: MenuHost, world: CreateWorldOptions): HTML
     }
     repaint();
   }
+}
+
+// ───────────────────────── join a server ─────────────────────────
+
+export function joinScreen(host: MenuHost): HTMLElement {
+  const prefs = loadNetPrefs();
+  const addr = h('input#join-addr', { type: 'text', maxLength: 120, value: prefs.last || 'localhost:8787', placeholder: 'localhost:8787', spellcheck: false }) as HTMLInputElement;
+  const known = h('div.dim.join-known');
+  const refresh = () => { known.textContent = knownServer(serverUrl(addr.value)) ? t('join.known') : t('join.new'); };
+  addr.addEventListener('input', refresh);
+  refresh();
+  const go = () => {
+    const address = addr.value.trim();
+    if (!address) { addr.focus(); return; }
+    if (knownServer(serverUrl(address))) { void host.join(address, null); return; }
+    host.show(characterScreen(host, null, { start: (c) => host.join(address, c), back: () => host.show(joinScreen(host)) }));
+  };
+  addr.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+  return screen('join',
+    h('h2', null, t('join.title')),
+    h('p.dim', null, t('join.help')),
+    field(t('join.address'), addr),
+    known,
+    h('pre.join-cmd', null, 'npm run server -- --world my-world.json'),
+    h('p.dim', null, t('join.host')),
+    h('div.row.end', null, button(t('title.back'), () => host.title()), button(t('join.connect'), go, 'primary')),
+  );
 }
 
 // ───────────────────────── load ─────────────────────────

@@ -164,7 +164,12 @@ export class GameUi implements UiHost {
     if (a === 'help') { this.openOverlay('help'); return true; }
     const panel = PANEL_KEYS[a];
     if (panel && this.session.player?.status.alive !== false) { this.toggle(panel); return true; }
-    if (a === 'quicksave') { this.hud.setSaving(true); return false; }
+    if (a === 'chat') { this.hud.openChat((text) => this.session.command({ type: 'chat', text })); return true; }
+    if (a === 'quicksave') {
+      if (this.session.remote) { this.toast(t('net.serverSaves'), 'info'); return true; }
+      this.hud.setSaving(true);
+      return false;
+    }
     return false;
   }
 
@@ -192,7 +197,9 @@ export class GameUi implements UiHost {
         h('h2', null, t('panel.pause')),
         h('div.pause-menu', null,
           button(t('pause.resume'), () => this.closeOverlay(), 'primary big'),
-          button(t('pause.save'), () => { this.hud.setSaving(true); void s.save({ full: false }); }, 'big'),
+          s.remote
+            ? h('div.pause-players', null, t('pause.players', { list: Object.values(s.sim.state.players).filter((q) => q.online !== false).map((q) => q.identity.name).join(', ') }))
+            : button(t('pause.save'), () => { this.hud.setSaving(true); void s.save({ full: false }); }, 'big'),
           button(t('pause.settings'), () => this.openOverlay('settings'), 'big'),
           button(t('pause.help'), () => this.openOverlay('help'), 'big'),
           button(t('pause.world'), () => this.openOverlay('world'), 'big'),
@@ -202,7 +209,7 @@ export class GameUi implements UiHost {
             if (r.ok) this.toast(t('msg.modeChanged', { mode: t(`mode.${next}`) }), 'good');
             this.openOverlay('pause');
           }, 'big') : null,
-          button(t('pause.quit'), () => void this.cb.quit(), 'big danger'),
+          button(s.remote ? t('pause.leave') : t('pause.quit'), () => void this.cb.quit(), 'big danger'),
         ),
       );
     } else if (kind === 'settings') {

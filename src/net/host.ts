@@ -13,7 +13,7 @@ import type { ContentDB } from '../sim/content/loader';
 import type { GameState, PlayerState } from '../sim/state';
 import type { SavedChunks } from '../sim/world/chunks';
 import { CHUNK_AREA, CHUNK_ROWS, CHUNK_SHIFT } from '../sim/world/constants';
-import { emptyInput, type PlayerInput } from '../sim/context';
+import { emptyInput, notify, type PlayerInput } from '../sim/context';
 import type { Notice } from '../sim/events';
 import { departTo } from '../sim/world/travel';
 import { copy, diff, apply, type Op } from './diff';
@@ -33,6 +33,8 @@ interface Client {
   playerId: string | null;
   /** Chunks this client holds ("cx,cy"). */
   chunks: Set<number>;
+  /** State changes made while someone else joined, sent ahead of the next frame's. */
+  pending: Op[];
 }
 
 /** Last sent copy of a chunk's layers, to find changed cells. */
@@ -98,7 +100,7 @@ export class GameHost {
 
   connect(conn: Connection): number {
     const id = this.nextClient++;
-    this.clients.set(id, { id, conn, playerId: null, chunks: new Set() });
+    this.clients.set(id, { id, conn, playerId: null, chunks: new Set(), pending: [] });
     return id;
   }
 
@@ -111,6 +113,7 @@ export class GameHost {
       p.online = false;
       this.sim.ctx.transient.inputs[p.id] = emptyInput();
       delete this.sim.ctx.transient.mining[p.id];
+      notify(this.sim.ctx, undefined, 'msg.playerLeft', { name: p.identity.name }, 'info');
       this.log(`${p.identity.name} left`);
     }
   }
@@ -143,7 +146,7 @@ export class GameHost {
     if (c.playerId) return;
     if (m.protocol !== PROTOCOL) return this.refuse(c, 'protocol');
     const mods = modsKey(this.state);
-    if (!Array.isArray(m.mods) || mods.join('|') !== [...m.mods].join('|')) return this.refuse(c, 'mods');
+    if (!Array.isArray(m.mods) || mods.join('|') !== [...m.mods].join('|')) return this.refuse(c, 'mods', mods.join(', '));
     const token = typeof m.token === 'string' ? m.token.slice(0, 64) : '';
     if (!token) return this.refuse(c, 'token');
     let p: PlayerState | undefined = Object.values(this.state.players).find((q) => q.identity.accountId === token);
@@ -151,6 +154,8 @@ export class GameHost {
     const online = Object.values(this.state.players).filter((q) => q.online !== false).length;
     if (online >= this.maxPlayers) return this.refuse(c, 'full');
     if (!p) {
+      // A token the world does not know needs a character made first.
+      if (!String(m.name ?? '').trim()) return this.refuse(c, 'new_character');
       try {
         p = this.sim.addPlayer({
           name: String(m.name ?? '').slice(0, 24), accountId: token,
@@ -165,13 +170,16 @@ export class GameHost {
     } else this.log(`${p.identity.name} joined`);
     p.online = true;
     c.playerId = p.id;
-    // Bring the shadow up to date first so the welcome and the next frame agree.
-    this.syncShadow();
+    notify(this.sim.ctx, undefined, 'msg.playerJoined', { name: p.identity.name }, 'good');
+    // Bring the shadow up to date first so the welcome and the next frame agree; players already
+    // here get those changes with their next frame (the newcomer has them in the welcome).
+    const ops = this.syncShadow();
+    if (ops.length) for (const o of this.clients.values()) if (o !== c && o.playerId) o.pending.push(...ops);
     this.send(c, { t: 'welcome', protocol: PROTOCOL, playerId: p.id, state: this.shadow, serverName: this.name });
   }
 
-  private refuse(c: Client, reason: string): void {
-    this.send(c, { t: 'refused', reason });
+  private refuse(c: Client, reason: string, detail?: string): void {
+    this.send(c, { t: 'refused', reason, ...(detail ? { detail } : {}) });
     this.log(`refused a client: ${reason}`);
   }
 
@@ -226,7 +234,8 @@ export class GameHost {
     for (const c of this.clients.values()) {
       if (!c.playerId) continue;
       const mine: Notice[] = notices.filter((n) => !n.playerId || n.playerId === c.playerId);
-      const frame: Frame = { t: 'frame', tick, ops, motion, mining, projectiles: t.projectiles };
+      const frame: Frame = { t: 'frame', tick, ops: c.pending.length ? [...c.pending, ...ops] : ops, motion, mining, projectiles: t.projectiles };
+      c.pending = [];
       const myCells: Record<string, number[]> = {};
       let any = false;
       for (const [k, list] of cells) {

@@ -124,6 +124,29 @@ describe('game host', () => {
     expect(strip(b.mirror!.state)).toBe(strip(copy(host.state, true)));
   });
 
+  it('players already playing learn about a newcomer and stay equal to the server', () => {
+    const host = new GameHost(world(), content());
+    const a = new Peer(host);
+    a.hello('Ann', 'token-a');
+    run(host, 1);
+    const b = new Peer(host);
+    b.hello('Bo', 'token-b');
+    run(host, 0.5);
+    const seen = a.mirror!.state.players[b.playerId];
+    expect(seen?.identity.name).toBe('Bo');
+    const strip = (s: unknown) => JSON.stringify(s, (k, v) => (k === 'location' ? undefined : v));
+    expect(strip(a.mirror!.state)).toBe(strip(copy(host.state, true)));
+    expect(strip(b.mirror!.state)).toBe(strip(copy(host.state, true)));
+    // And again when a third joins and the second leaves.
+    const c = new Peer(host);
+    c.hello('Cy', 'token-c');
+    host.disconnect(b.id);
+    run(host, 0.5);
+    expect(a.mirror!.state.players[b.playerId]!.online).toBe(false);
+    expect(strip(a.mirror!.state)).toBe(strip(copy(host.state, true)));
+    expect(strip(c.mirror!.state)).toBe(strip(copy(host.state, true)));
+  });
+
   it('streams chunks around the player and sends changed tiles to clients that hold them', () => {
     const host = new GameHost(world(), content());
     const a = new Peer(host), b = new Peer(host);
@@ -179,8 +202,12 @@ describe('game host', () => {
     host.disconnect(a.id);
     expect(host.state.players[id]!.online).toBe(false);
     run(host, 0.3);
+    // A token the world never saw, without a name, must make a character first.
+    const stranger = new Peer(host);
+    stranger.hello('', 'token-new');
+    expect(stranger.last('refused')?.reason).toBe('new_character');
     const again = new Peer(host);
-    again.hello('Someone else', 'token-a');
+    again.hello('', 'token-a');
     expect(again.playerId).toBe(id);
     expect(host.state.players[id]!.online).toBe(true);
     expect(host.state.players[id]!.identity.name).toBe('Ann');

@@ -14,7 +14,8 @@
     "smoke": "node scripts/smoke.mjs",
     "sim:bench": "tsx scripts/bench.ts",
     "content:validate": "tsx scripts/validate-content.ts",
-    "server": "tsx scripts/server.ts"
+    "server": "tsx scripts/server.ts",
+    "smoke:mp": "node scripts/smoke-mp.mjs"
   },
   "license": "UNLICENSED",
   "dependencies": {

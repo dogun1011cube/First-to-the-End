@@ -72,7 +72,8 @@ export interface Frame {
 
 export type ServerMsg =
   | { t: 'welcome'; protocol: number; playerId: string; state: GameState; serverName: string }
-  | { t: 'refused'; reason: string }
+  /** reason: protocol, mods (detail: the server's mods), token, already_here, full, new_character, or an error code. */
+  | { t: 'refused'; reason: string; detail?: string }
   | Frame
   | { t: 'result'; seq: number; ok: boolean; error?: string; data?: unknown }
   /** The world was swapped (a rocket flew everyone away): start over from this state. */
