@@ -8,12 +8,19 @@
  * for it, and its price recovers; the camp that lacked ore has it and its price falls. Whatever the
  * far end cannot afford rides home and goes back on the shelf it came from.
  *
+ * Trader camps open routes of their own: once two camps' stalls exist (both found, so their ground
+ * has been generated), each camp without a camp route links to the nearest other camp. These routes
+ * are the world's (`by: 'world'`): nobody is told of their arrivals and no player can close them.
+ *
+ * Caravans are drawn walking the ground between the ends: where one is follows from its route
+ * (caravanAt), so nothing more is saved and loading puts it back exactly where it was.
+ *
  * Saved in `ext.trade` (see docs/SAVE_FORMAT.md). Caravans arrive on the slow tier.
  */
 import { ext, newId, notify, type SimContext } from '../context';
 import type { MarketState, PlayerState } from '../state';
 import { DAY } from '../state';
-import { wrapDx } from '../world/constants';
+import { WORLD_HEIGHT, wrapDx } from '../world/constants';
 import { BID_CAP, ensureGood, ensureObjectMarket, goodPrice, marketAccess, marketFn, refreshPrice, wantMult } from './market';
 
 /** Tiles a caravan covers in a day, and the shortest and longest leg (in days). */
@@ -51,7 +58,15 @@ export interface TradeRoute {
 
 export interface TradeState {
   routes: Record<string, TradeRoute>;
+  /** When the camps last looked for partners (sim seconds). */
+  campCheck?: number;
 }
+
+/** Who owns the routes trader camps open between themselves. */
+export const WORLD_ROUTE = 'world';
+/** How often camps look for a partner, and the farthest they will send a caravan. */
+const CAMP_CHECK = 60;
+export const CAMP_LINK_MAX = 2400;
 
 export function tradeState(ctx: SimContext): TradeState {
   return ext(ctx, 'trade', () => ({ routes: {} }) as TradeState);
@@ -228,12 +243,101 @@ export function arrive(ctx: SimContext, r: TradeRoute): void {
   r.to = r.to === 'b' ? 'a' : 'b';
   r.next = ctx.now + r.leg;
   ctx.events.emit('caravan.arrived', { routeId: r.id, marketId: dest.id, sold: sale.sold, coin: sale.coin, loaded });
-  if (dest.id === r.a) notify(ctx, r.by, 'msg.caravanHome', { sold: sale.sold, coin: Math.round(sale.coin), loaded });
+  if (dest.id === r.a && r.by !== WORLD_ROUTE) notify(ctx, r.by, 'msg.caravanHome', { sold: sale.sold, coin: Math.round(sale.coin), loaded });
+}
+
+/** Markets of the world's own trader stalls (made on first sight, as a player opening one would). */
+function campMarkets(ctx: SimContext): MarketState[] {
+  const out: MarketState[] = [];
+  for (const o of Object.values(ctx.state.objects)) {
+    if (o.owner !== WORLD_ROUTE || !marketFn(ctx, o.def)) continue;
+    const m = ensureObjectMarket(ctx, o);
+    if (m) out.push(m);
+  }
+  return out.sort((x, y) => (x.id < y.id ? -1 : 1));
+}
+
+/** Each camp without a route to another camp opens one to the nearest camp it can reach. */
+export function linkCamps(ctx: SimContext): TradeRoute[] {
+  const camps = campMarkets(ctx);
+  const opened: TradeRoute[] = [];
+  if (camps.length < 2) return opened;
+  const ids = new Set(camps.map((m) => m.id));
+  for (const m of camps) {
+    const mine = routeList(ctx).filter((r) => r.a === m.id || r.b === m.id);
+    if (mine.some((r) => ids.has(r.a === m.id ? r.b : r.a)) || mine.length >= MAX_ROUTES) continue;
+    let best: { far: MarketState; d: number } | null = null;
+    for (const far of camps) {
+      if (far.id === m.id) continue;
+      if (routeList(ctx).filter((r) => r.a === far.id || r.b === far.id).length >= MAX_ROUTES) continue;
+      const d = marketDistance(ctx, m, far);
+      if (d < MIN_DISTANCE || d > CAMP_LINK_MAX) continue;
+      if (!best || d < best.d) best = { far, d };
+    }
+    if (!best) continue;
+    const r: TradeRoute = {
+      id: newId(ctx, 'tr'), a: m.id, b: best.far.id, by: WORLD_ROUTE, opened: ctx.now, leg: legSeconds(best.d),
+      to: 'b', next: ctx.now + legSeconds(best.d), cargo: loadCaravan(ctx, m, best.far), back: {}, trips: 0,
+    };
+    tradeState(ctx).routes[r.id] = r;
+    ctx.events.emit('route.opened', { routeId: r.id, from: m.id, to: best.far.id, by: WORLD_ROUTE });
+    opened.push(r);
+  }
+  return opened;
+}
+
+export interface CaravanPos {
+  /** Column the caravan is at, and which way it walks (+1 east, -1 west). */
+  x: number;
+  dir: 1 | -1;
+  /** 0 at the end it left, 1 at the end it is heading for. */
+  progress: number;
+  from: string;
+  to: string;
+}
+
+/** Where a route's caravan is now: on the ground between the two ends, the short way round. */
+export function caravanAt(ctx: SimContext, r: TradeRoute, now = ctx.now): CaravanPos | null {
+  const { a, b } = endsOf(ctx, r);
+  if (!a || !b) return null;
+  const dest = r.to === 'b' ? b : a, origin = r.to === 'b' ? a : b;
+  const progress = Math.min(1, Math.max(0, 1 - (r.next - now) / Math.max(1, r.leg)));
+  const span = wrapDx(origin.x ?? 0, dest.x ?? 0, ctx.world.width);
+  const W = ctx.world.width;
+  const x = ((((origin.x ?? 0) + span * progress) % W) + W) % W;
+  return { x, dir: span >= 0 ? 1 : -1, progress, from: origin.id, to: dest.id };
+}
+
+/**
+ * The row a caravan stands on at column x: the first solid or wet row searched from a little above
+ * the ground line. On open water (where the ground line is the sea floor) it climbs to the water's
+ * top row, and `wet` says the caravan crosses there on a raft.
+ */
+export function caravanGround(ctx: SimContext, x: number): { y: number; wet: boolean } | null {
+  const w = ctx.world;
+  const xi = Math.floor(x);
+  const top = Math.max(1, w.surfaceY(xi) - 40);
+  for (let y = top; y < top + 120 && y < WORLD_HEIGHT; y++) {
+    if (w.solidAt(xi, y)) return { y, wet: false };
+    if (w.tiles.liq(xi, y) > 0) {
+      let ty = y;
+      while (ty > 1 && w.tiles.liq(xi, ty - 1) > 0 && !w.solidAt(xi, ty - 1)) ty--;
+      return { y: ty, wet: true };
+    }
+  }
+  return null;
 }
 
 /** Slow tier: caravans that are due arrive. */
 export function updateRoutes(ctx: SimContext): void {
-  if (!ctx.authority || !ctx.state.ext.trade) return;
+  if (!ctx.authority) return;
+  // Camps look for partners now and then (cheap: a scan of objects for world stalls).
+  const ts = ctx.state.ext.trade as TradeState | undefined;
+  if (ctx.now - (ts?.campCheck ?? -1e9) >= CAMP_CHECK) {
+    linkCamps(ctx);
+    tradeState(ctx).campCheck = ctx.now;
+  }
+  if (!ctx.state.ext.trade) return;
   for (const r of routeList(ctx)) if (r.next <= ctx.now) arrive(ctx, r);
 }
 

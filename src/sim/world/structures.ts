@@ -40,19 +40,13 @@ export interface StructureLayout {
 const CELL = 320;
 export const CAMP_W = 22;
 
-/**
- * The trader camp: 70–200 tiles from spawn on a dry, non-ocean stretch, preferring flat ground and
- * the seeded side. The layout terraces whatever slope remains. No dry spot at all → no camp
- * (worlds stay valid without one).
- */
-export function planTraderCamp(seed: string, g: Geography): StructurePlacement | null {
+/** A dry, non-ocean stretch for a camp near x (searching ±range in steps), the flattest first. */
+function campSite(g: Geography, x0: number, from: number, to: number, dirs: number[], penalty: (d: number, dir: number) => number): { x: number; lo: number; hi: number } | null {
   const W = g.width;
-  const r = new Rng(deriveSeed(seed, 'trader_camp'));
-  const side = r.chance(0.5) ? 1 : -1;
   let best: { x: number; lo: number; hi: number; score: number } | null = null;
-  for (const dir of [side, -side]) {
-    for (let d = 70; d <= 200; d += 3) {
-      const x = ((Math.round(g.spawnX + dir * d) % W) + W) % W;
+  for (const dir of dirs) {
+    for (let d = from; d <= to; d += 3) {
+      const x = ((Math.round(x0 + dir * d) % W) + W) % W;
       let lo = Infinity, hi = -Infinity, ok = true;
       for (let i = -2; i < CAMP_W + 2 && ok; i++) {
         const xi = (x + i + W) % W;
@@ -61,12 +55,49 @@ export function planTraderCamp(seed: string, g: Geography): StructurePlacement |
         hi = Math.max(hi, g.surface[xi]!);
       }
       if (!ok) continue;
-      const score = (hi - lo) + d * 0.03 + (dir === side ? 0 : 2);
+      const score = (hi - lo) + penalty(d, dir);
       if (!best || score < best.score) best = { x, lo, hi, score };
     }
   }
+  return best;
+}
+
+/**
+ * The trader camp: 70–200 tiles from spawn on a dry, non-ocean stretch, preferring flat ground and
+ * the seeded side. The layout terraces whatever slope remains. No dry spot at all → no camp
+ * (worlds stay valid without one).
+ */
+export function planTraderCamp(seed: string, g: Geography): StructurePlacement | null {
+  const r = new Rng(deriveSeed(seed, 'trader_camp'));
+  const side = r.chance(0.5) ? 1 : -1;
+  const best = campSite(g, g.spawnX, 70, 200, [side, -side], (d, dir) => d * 0.03 + (dir === side ? 0 : 2));
   if (!best) return null;
   return { id: 'trader_camp', kind: 'trader_camp', x: best.x, y: best.lo - 12, w: CAMP_W, h: 12 + (best.hi - best.lo) + 4, seed: r.nextU32() };
+}
+
+/** Tiles of world per far camp (a small world has one besides the home camp, a huge one eight). */
+export const FAR_CAMP_SPACING = 4096;
+
+/**
+ * Far trader camps, spread evenly round the world from spawn (each within 240 tiles of its even
+ * spot, on dry flat ground) and at least 400 tiles from any other camp. Caravans run between camps
+ * once both have been found (see economy/routes).
+ */
+export function planFarCamps(seed: string, g: Geography, home: StructurePlacement | null): StructurePlacement[] {
+  const W = g.width;
+  const n = Math.max(1, Math.round(W / FAR_CAMP_SPACING));
+  const out: StructurePlacement[] = [];
+  const taken = home ? [home.x] : [];
+  const far = (x: number) => taken.every((t) => { const d = Math.abs(x - t) % W; return Math.min(d, W - d) >= 400; });
+  for (let k = 1; k <= n; k++) {
+    const r = new Rng(deriveSeed(seed, `trader_camp:${k}`));
+    const at = g.spawnX + (k * W) / (n + 1);
+    const best = campSite(g, at, 0, 240, [1, -1], (d) => d * 0.02);
+    if (!best || !far(best.x)) continue;
+    taken.push(best.x);
+    out.push({ id: `trader_camp_${k}`, kind: 'trader_camp', x: best.x, y: best.lo - 12, w: CAMP_W, h: 12 + (best.hi - best.lo) + 4, seed: r.nextU32() });
+  }
+  return out;
 }
 
 export function planStructures(seed: string, g: Geography): StructurePlacement[] {
@@ -74,13 +105,14 @@ export function planStructures(seed: string, g: Geography): StructurePlacement[]
   const out: StructurePlacement[] = [];
   const camp = planTraderCamp(seed, g);
   if (camp) out.push(camp);
-  // Other surface structures keep clear of the camp.
-  const clearOfCamp = (x: number, w: number) => {
-    if (!camp) return true;
-    let dx = Math.abs(x + w / 2 - (camp.x + camp.w / 2)) % W;
+  const camps = [...(camp ? [camp] : []), ...planFarCamps(seed, g, camp)];
+  for (const c of camps) if (c !== camp) out.push(c);
+  // Other surface structures keep clear of the camps.
+  const clearOfCamp = (x: number, w: number) => camps.every((c) => {
+    let dx = Math.abs(x + w / 2 - (c.x + c.w / 2)) % W;
     dx = Math.min(dx, W - dx);
-    return dx > (w + camp.w) / 2 + 10;
-  };
+    return dx > (w + c.w) / 2 + 10;
+  });
   const cells = Math.floor(W / CELL);
   const s = deriveSeed(seed, 'structures');
   const spawnCell = Math.floor(g.spawnX / CELL);

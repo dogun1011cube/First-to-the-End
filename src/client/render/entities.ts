@@ -25,6 +25,7 @@ import { powerLinks } from '../../sim/industry/power';
 import { fluidFn, fluidNetworkOf } from '../../sim/industry/fluids';
 import { droneList } from '../../sim/industry/drones';
 import { conditionHolds } from '../../sim/industry/circuits';
+import { caravanAt, caravanGround, routeList } from '../../sim/economy/routes';
 import { LIQ_LAVA, LIQ_OIL } from '../../sim/world/constants';
 import { beltAt } from '../../sim/world/belts';
 import { wrapDx } from '../../sim/world/constants';
@@ -88,6 +89,8 @@ export class EntityRenderer {
   /** Drones in flight, drawn where they are (smoothed between simulation steps). */
   private droneMarks: Phaser.GameObjects.Graphics;
   private droneAt = new Map<string, { x: number; y: number }>();
+  /** Trade caravans walking between markets (one sprite per route). */
+  private caravans = new Map<string, Phaser.GameObjects.Sprite>();
   private seen = new Set<string>();
   time = 0;
 
@@ -242,6 +245,7 @@ export class EntityRenderer {
     this.drawPower(ctx, refX, inView);
 
     this.drawDrones(ctx, dt, refX, inView);
+    this.drawCaravans(ctx, refX, inView, light);
 
     // ── drops ──
     this.seen.clear();
@@ -510,6 +514,36 @@ export class EntityRenderer {
     return 0;
   }
 
+  /** Caravans on trade routes, walking the ground where their route puts them (see economy/routes caravanAt). */
+  private drawCaravans(ctx: SimContext, refX: number, inView: (x: number, y: number, m?: number) => boolean, light: LightMap): void {
+    const live = new Set<string>();
+    const routes = ctx.state.ext.trade ? routeList(ctx) : [];
+    const W = ctx.world.width;
+    for (const r of routes) {
+      const at = caravanAt(ctx, r);
+      // Resting at either end (just arrived or about to leave): the stall is there, no need to draw.
+      if (!at || at.progress <= 0.002 || at.progress >= 0.998) continue;
+      const x = near(at.x, refX, W);
+      const ground = caravanGround(ctx, at.x);
+      if (!ground || !inView(x, ground.y, 4)) continue;
+      const gy = ground.y, wet = ground.wet;
+      live.add(r.id);
+      let s = this.caravans.get(r.id);
+      if (!s) {
+        const tex = this.art.caravanTexture();
+        s = this.scene.add.sprite(0, 0, tex.key, 0).setOrigin(0.5, 1);
+        this.layers.actors.add(s);
+        this.caravans.set(r.id, s);
+      }
+      // Over open water the caravan crosses on a raft (frames 4..7), riding a little low.
+      const fps = this.art.caravanTexture().fps;
+      s.setFrame((Math.floor(this.time / fps) % 4) + (wet ? 4 : 0)).setFlipX(at.dir < 0)
+        .setPosition(Math.round(x * TS), gy * TS + (wet ? 3 : 1))
+        .setTint(lightTint(light.sample(x, gy - 1), 0.2));
+    }
+    for (const [id, s] of this.caravans) if (!live.has(id)) { s.destroy(); this.caravans.delete(id); }
+  }
+
   private drawDrones(ctx: SimContext, dt: number, refX: number, inView: (x: number, y: number, m?: number) => boolean): void {
     drawDronesImpl({ g: this.droneMarks, at: this.droneAt, time: this.time }, ctx, dt, refX, inView);
   }
@@ -711,6 +745,10 @@ function drawDronesImpl(r: { g: Phaser.GameObjects.Graphics; at: Map<string, { x
   for (const key of [...r.at.keys()]) if (!live.has(key)) r.at.delete(key);
 }
 
+/**
+ * The row a walker at column x stands on: the first solid tile or liquid surface found going down
+ * from a little above the terrain's surface line (loaded chunks only — callers draw only in view).
+ */
 /** Fill colour of a liquid in tanks and pipes. */
 function liquidColor(type: number): number {
   return type === LIQ_LAVA ? 0xff7a28 : type === LIQ_OIL ? 0x5a4630 : 0x3a8ae8;

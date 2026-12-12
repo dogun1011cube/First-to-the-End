@@ -7,7 +7,7 @@ import Phaser from 'phaser';
 import type { ContentDB } from '../../sim/content/loader';
 import type { TileRegistry } from '../../sim/content/tiles';
 import { buildTileAtlas, buildWallAtlas, tileColor } from '../art/tileart';
-import { paintObject, paintPlayer, paintCreature, PLAYER_FW, PLAYER_FH, PF, type Appearance, type SpriteFrames } from '../art/sprites';
+import { paintCaravan, paintObject, paintPlayer, paintCreature, PLAYER_FW, PLAYER_FH, PF, type Appearance, type SpriteFrames } from '../art/sprites';
 import { paintIcon, ICON } from '../art/icons';
 import { PixelBuf, type RGBA } from '../art/pixel';
 
@@ -106,6 +106,19 @@ export class ArtLibrary {
     }
     return key;
   }
+
+  /** The walking trade caravan (four frames). */
+  caravanTexture(): { key: string; w: number; h: number; fps: number } {
+    const key = 'caravan';
+    if (!this.scene.textures.exists(key)) {
+      const s = paintCaravan();
+      this.addFrames(key, s.frames, s.w, s.h);
+      this.caravanFps = s.fps;
+    }
+    const f = this.scene.textures.getFrame(key, 0);
+    return { key, w: f.width, h: f.height, fps: this.caravanFps };
+  }
+  private caravanFps = 0.16;
 
   creatureTexture(species: string): { key: string; w: number; h: number } | null {
     const key = `cr:${species}`;

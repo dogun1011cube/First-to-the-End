@@ -191,7 +191,7 @@ export function updateSpawning(ctx: SimContext): void {
       }
     }
     const surf = w.surfaceY(p.location.x);
-    const pzone = zoneAt(p.location.y, surf);
+    const pzone = zoneAt(p.location.y, w.groundLine(p.location.x));
     const cap = Math.round((pzone === 'surface' || pzone === 'sky' ? 9 : 7) * Math.max(0.3, density));
     if (nearby >= cap) continue;
     const rng = ctx.rng(`spawn:${p.id}`);

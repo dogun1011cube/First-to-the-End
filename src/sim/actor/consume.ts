@@ -25,7 +25,7 @@ export function useConsumable(ctx: SimContext, p: PlayerState, slot: number): st
   // Summoning items act first and are only used up if the boss actually appears.
   for (const e of def.consumable.effects) {
     if (e.type !== 'summon') continue;
-    if (e.zones && !e.zones.includes(zoneAt(p.location.y, ctx.world.surfaceY(p.location.x)))) return 'wrong_depth';
+    if (e.zones && !e.zones.includes(zoneAt(p.location.y, ctx.world.groundLine(p.location.x)))) return 'wrong_depth';
     if (Object.values(ctx.state.creatures).some((c) => c.species === e.species)) return 'boss_present';
     if (!summonBoss(ctx, e.species, p.location.x + p.location.facing * 8, p.location.y, p.id)) return 'no_room';
   }

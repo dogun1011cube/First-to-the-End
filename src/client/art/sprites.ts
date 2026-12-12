@@ -707,6 +707,67 @@ export function paintObject(def: ObjectDef): SpriteFrames {
   return { w: W, h: H, frames, fps: info.fps };
 }
 
+// ───────────────────────── caravans ─────────────────────────
+
+/**
+ * A trade caravan walking east: a pack mule with two loads and its driver leading it with a lantern
+ * on a pole. Four walking frames (legs and a little bob); the renderer mirrors it for west.
+ */
+export function paintCaravan(): SpriteFrames {
+  const W = 28, H = 18;
+  const fur = hex('#7a5a3a'), furD = hex('#4e3822'), furL = hex('#9a7650'), hoof = hex('#2a2018');
+  const canvas = hex('#c8b080'), canvasD = hex('#8e7a52'), rope = hex('#5a4630'), red = hex('#9a3a2a');
+  const skin = hex('#e0b088'), cloak = hex('#3a5a8a'), cloakD = hex('#263c5e'), boot = hex('#2a2420');
+  const pole = hex('#6a4e30'), lamp = hex('#ffd860');
+  const log = hex('#6e4e2c'), logD = hex('#4a321c'), foam = hex('#cfe6f4'), wave = hex('#4a8ad0');
+  const frames: PixelBuf[] = [];
+  // Frames 0..3 walk; frames 4..7 stand on a log raft for crossing water (no stride, a slow sway).
+  for (let i = 0; i < 8; i++) {
+    const raft = i >= 4, f = i % 4;
+    const b = new PixelBuf(W, H);
+    const bob = raft ? (f < 2 ? 0 : 1) : f % 2;
+    // Mule legs (front and back pairs swing opposite ways).
+    const swing = raft ? 0 : [0, 1, 0, -1][f]!;
+    for (const [lx, s] of [[3, swing], [5, -swing], [10, -swing], [12, swing]] as const) {
+      b.vline(lx + (s > 0 ? 1 : 0), 12, 15, s ? furD : fur);
+      b.set(lx + (s > 0 ? 1 : 0), 16, hoof);
+    }
+    // Body, belly shade, tail.
+    b.rect(2, 7 + bob, 12, 5, fur);
+    b.hline(3, 12, 11 + bob, furD);
+    b.hline(3, 12, 7 + bob, furL);
+    b.vline(1, 7 + bob, 10 + bob, furD);
+    // Neck and head.
+    b.rect(13, 5 + bob, 2, 4, fur);
+    b.rect(14, 4 + bob, 4, 3, fur);
+    b.set(17, 6 + bob, furD); b.set(15, 3 + bob, furD); b.set(16, 5 + bob, hoof);
+    // Two loads lashed over the back.
+    b.rect(3, 3 + bob, 4, 5, canvas); b.vline(3, 3 + bob, 7 + bob, canvasD);
+    b.rect(8, 4 + bob, 4, 4, red); b.hline(8, 11, 4 + bob, shade(red, 1.25));
+    b.hline(2, 12, 6 + bob, rope);
+    // Driver: boots, cloak, head with hood.
+    const step = raft ? 0 : [0, 1, 0, -1][(f + 1) % 4]!;
+    b.vline(21 + (step > 0 ? 1 : 0), 13, 16, boot); b.vline(23 - (step > 0 ? 1 : 0), 13, 16, boot);
+    b.rect(20, 7, 5, 6, cloak); b.vline(20, 7, 12, cloakD); b.hline(20, 24, 12, cloakD);
+    b.rect(21, 3, 3, 3, skin); b.hline(20, 24, 2, cloakD); b.set(20, 3, cloakD); b.set(20, 4, cloakD);
+    b.set(23, 4, hoof);
+    // Lead rope back to the mule, and a lantern on a pole ahead.
+    b.line(20, 9, 17, 7 + bob, rope);
+    b.vline(26, 1, 15, pole); b.hline(25, 26, 8, skin);
+    b.set(27, 2, lamp); b.set(27, 3, shade(lamp, 0.7)); b.set(26, 1, pole);
+    if (raft) {
+      // Lashed logs under everyone, with foam lapping at the ends and a ripple running along.
+      b.rect(0, 15, W, 2, log);
+      for (let x = 4; x < W; x += 5) b.vline(x, 15, 16, logD);
+      b.hline(0, W - 1, 17, wave);
+      b.set(0, 16, foam); b.set(W - 1, 16, foam);
+      for (let x = (f * 3) % 7; x < W; x += 7) b.set(x, 17, foam);
+    }
+    frames.push(b);
+  }
+  return { w: W, h: H, frames, fps: 0.16 };
+}
+
 // ───────────────────────── player ─────────────────────────
 
 export const PLAYER_FW = 16, PLAYER_FH = 24;

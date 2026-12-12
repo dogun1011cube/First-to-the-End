@@ -230,7 +230,7 @@ export class Hud {
     // World info.
     const W = ctx.world;
     const x = p.location.x, y = p.location.y;
-    const surface = W.surfaceY(x);
+    const surface = W.groundLine(x);
     const zone = zoneAt(y, surface);
     const time = ctx.state.meta.time;
     const season = seasonOf(time).season;

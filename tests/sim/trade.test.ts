@@ -9,11 +9,11 @@ import { makeSim, makePlayer, give, count } from '../helpers';
 import type { Simulation } from '../../src/sim/sim';
 import type { ObjectState, PlayerState } from '../../src/sim/state';
 import { BID_CAP, burn, ensureGood, refreshPrice, ledger, marketIdFor, marketsDay, mint, moneySupply, quoteBuy, quoteSell, RESTOCK_RATE, TREASURY_REFILL } from '../../src/sim/economy/market';
-import { LEG_MIN, routeList, routeTargets, tradeState } from '../../src/sim/economy/routes';
+import { LEG_MIN, WORLD_ROUTE, caravanAt, caravanGround, routeList, routeTargets, tradeState } from '../../src/sim/economy/routes';
 import { DAY } from '../../src/sim/state';
 import { placeObject, removeObject } from '../../src/sim/world/objects';
-import { planTraderCamp } from '../../src/sim/world/structures';
-import { META_PLACED } from '../../src/sim/world/constants';
+import { FAR_CAMP_SPACING, planTraderCamp } from '../../src/sim/world/structures';
+import { LIQ_FULL, LIQ_WATER, META_PLACED, zoneAt } from '../../src/sim/world/constants';
 
 /** Money that exists beyond what the ledger accounts for: must never change. */
 const unaccounted = (sim: Simulation) => {
@@ -172,6 +172,78 @@ describe('trading', () => {
       expect(sim.world.solidAt(stall!.x + 1, stall!.y + 1), seed).toBe(true);
       expect(sim.world.solidAt(stall!.x + 1, stall!.y - 1), seed).toBe(false);
     }
+  });
+
+  it('far trader camps send caravans to each other once both are found; caravans walk between them', () => {
+    const sim = makeSim({ seed: 'test-seed' });
+    const p = makePlayer(sim);
+    sim.advance(0.5);
+    const { ctx } = sim;
+    const W = sim.world.width;
+    const camps = sim.world.gen.structures.filter((s) => s.kind === 'trader_camp');
+    expect(camps.length).toBe(1 + Math.max(1, Math.round(W / FAR_CAMP_SPACING)));
+    expect(camps[0]!.id).toBe('trader_camp');
+    for (let i = 0; i < camps.length; i++) for (let j = i + 1; j < camps.length; j++) {
+      const d = Math.abs(camps[i]!.x - camps[j]!.x) % W;
+      expect(Math.min(d, W - d)).toBeGreaterThanOrEqual(400);
+    }
+    const base = unaccounted(sim);
+    // Only the home camp found: no camp route yet.
+    const gen = (c: typeof camps[number]) => { for (let x = c.x; x < c.x + c.w; x += 8) for (let y = c.y; y < c.y + c.h; y += 8) sim.world.tiles.fg(x, y); };
+    gen(camps[0]!);
+    sim.advance(65);
+    expect(routeList(ctx)).toHaveLength(0);
+    // The far camp found too: within a minute they link up.
+    gen(camps[1]!);
+    sim.advance(65);
+    const routes = routeList(ctx);
+    expect(routes).toHaveLength(1);
+    const r = routes[0]!;
+    expect(r.by).toBe(WORLD_ROUTE);
+    const stalls = Object.values(sim.state.objects).filter((o) => o.def === 'trader_stall').map((o) => marketIdFor(o.id)).sort();
+    expect([r.a, r.b].sort()).toEqual(stalls);
+    // The caravan walks from one end toward the other.
+    const a = sim.state.markets[r.a]!, b = sim.state.markets[r.b]!;
+    const at0 = caravanAt(ctx, r)!;
+    expect(at0.progress).toBeLessThan(0.05);
+    const half = caravanAt(ctx, r, r.next - r.leg / 2)!;
+    expect(half.progress).toBeCloseTo(0.5, 5);
+    let dx = Math.abs(half.x - (a.x ?? 0)) % W;
+    dx = Math.min(dx, W - dx);
+    let span = Math.abs((b.x ?? 0) - (a.x ?? 0)) % W;
+    span = Math.min(span, W - span);
+    expect(dx).toBeCloseTo(span / 2, 0);
+    // It arrives and turns round; money stays conserved; nobody is told.
+    const notes: string[] = [];
+    ctx.events.on('notice', (e) => { notes.push(e.key); });
+    sim.state.meta.time = r.next + 1;
+    sim.advance(12);
+    expect(r.trips).toBe(1);
+    expect(r.to).toBe('a');
+    expect(notes).not.toContain('msg.caravanHome');
+    expect(unaccounted(sim)).toBe(base);
+    void p;
+  });
+
+  it('a caravan stands on the ground, and on open water it rides at the top of the water', () => {
+    const sim = makeSim({ seed: 'test-seed' });
+    sim.advance(0.5);
+    const { ctx } = sim;
+    const w = sim.world;
+    const x = sim.state.world.spawn.x + 30;
+    const dry = caravanGround(ctx, x)!;
+    expect(dry.wet).toBe(false);
+    expect(w.solidAt(x, dry.y)).toBe(true);
+    expect(w.solidAt(x, dry.y - 1)).toBe(false);
+    // A sea: the ground line is its floor, and the water stands 60 rows deep above it.
+    const floor = w.surfaceY(x);
+    for (let y = floor - 60; y < floor; y++) { w.tiles.setFg(x, y, 0, 0); w.tiles.setLiquid(x, y, LIQ_FULL, LIQ_WATER); }
+    for (let y = floor - 90; y < floor - 60; y++) { w.tiles.setFg(x, y, 0, 0); w.tiles.setLiquid(x, y, 0, 0); }
+    const sea = caravanGround(ctx, x)!;
+    expect(sea).toEqual({ y: floor - 60, wet: true });
+    // Depth zones are measured from the water's top too: floating there is the surface, not the sky.
+    expect(w.groundLine(x)).toBe(floor - 60);
+    expect(zoneAt(floor - 61, w.groundLine(x))).toBe('surface');
   });
 
   it('a trade route carries a glut from the post to the camp, which pays for it; coin and goods are conserved', () => {

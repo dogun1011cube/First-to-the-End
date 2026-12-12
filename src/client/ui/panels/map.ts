@@ -1,7 +1,7 @@
 /**
  * World map: explored chunks only (from the simulation's exploration bitset), drawn 1 pixel per
  * tile from tile/wall/liquid colors, with the player, the world spawn, the respawn point, the
- * trader camp and the structures the player has found.
+ * trader camps, the structures the player has found and caravans on the road.
  * Drag to pan, wheel to zoom; the map wraps horizontally like the world. Chunk images are cached
  * per world and refreshed when a loaded chunk changes; explored chunks that are not in memory
  * (after loading a save) are regenerated a few per frame.
@@ -14,6 +14,7 @@ import { CHUNK, CHUNK_ROWS, WORLD_HEIGHT, LIQ_LAVA, LIQ_OIL } from '../../../sim
 import { oilFields } from '../../../sim/world/oil';
 import { isExplored } from '../../../sim/world/explore';
 import type { Chunk } from '../../../sim/world/chunks';
+import { caravanAt, caravanGround, routeList } from '../../../sim/economy/routes';
 
 interface CachedChunk {
   canvas: HTMLCanvasElement;
@@ -201,6 +202,14 @@ export class MapPanel extends Panel {
     for (const st of sim.world.gen.structures) {
       if (st.kind !== 'trader_camp' && !p?.knowledge.structures.includes(st.id)) continue;
       mark(st.x + st.w / 2, st.y + st.h / 2, st.kind === 'trader_camp' ? '#7ae07a' : '#c0a0ff', t(`structure.${st.kind}`), 3);
+    }
+    // Caravans on the road, where you have seen that stretch of ground.
+    for (const r of routeList(ctx)) {
+      const c = caravanAt(ctx, r);
+      if (!c) continue;
+      const cy = caravanGround(ctx, c.x)?.y ?? sim.world.surfaceY(Math.floor(c.x));
+      if (!isExplored(ctx, Math.floor(c.x / CHUNK), Math.floor(cy / CHUNK))) continue;
+      mark(c.x, cy - 2, '#e0b060', t('map.caravan'), 2.5);
     }
     if (p?.status.respawn) mark(p.status.respawn.x, p.status.respawn.y - 1, '#ff80c0', t('map.bed'), 3.5);
     for (const other of Object.values(sim.state.players)) {

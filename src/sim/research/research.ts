@@ -189,7 +189,7 @@ export function updateDiscoveries(ctx: SimContext): void {
     const biome = w.biomeAt(p.location.x).id;
     if (!p.knowledge.biomes.includes(biome)) p.knowledge.biomes.push(biome);
     discover(ctx, p, `biome:${biome}`, 'biome', 8);
-    const zone = zoneAt(p.location.y, w.surfaceY(p.location.x));
+    const zone = zoneAt(p.location.y, w.groundLine(p.location.x));
     if (zone !== 'surface') discover(ctx, p, `zone:${zone}`, 'depth', zone === 'abyss' ? 40 : zone === 'cavern' ? 20 : 6);
     for (const st of w.gen.structures) {
       const dx = wrapDx(p.location.x, st.x + st.w / 2, w.width);

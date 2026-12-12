@@ -150,6 +150,17 @@ export class WorldRuntime {
     return this.geo.surface[Math.floor(x) & this.wmask]!;
   }
 
+  /**
+   * The line you stand or float on: the ground line, or on open water (seas and lakes, whose ground
+   * line is their floor) the water's top row. Depth zones are measured from this.
+   */
+  groundLine(x: number): number {
+    const xi = Math.floor(x);
+    let y = this.surfaceY(xi);
+    while (y > 1 && this.tiles.liq(xi, y - 1) > 0 && !this.solidAt(xi, y - 1)) y--;
+    return y;
+  }
+
   biomeAt(x: number): BiomeDef {
     return this.geo.biomes[this.geo.biome[Math.floor(x) & this.wmask]!]!;
   }
