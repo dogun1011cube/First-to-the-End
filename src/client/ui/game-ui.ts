@@ -19,6 +19,7 @@ import { TradePanel } from './panels/trade';
 import { MachinePanel } from './panels/machine';
 import { SettlerPanel, VillagePanel } from './panels/settlement';
 import { FactoryPanel } from './panels/factory';
+import { OrbitPanel } from './panels/orbit';
 import { settingsView, helpView, confirmDialog } from './menus';
 import { h, clear } from './dom';
 import { button } from './widgets';
@@ -30,7 +31,7 @@ import { audio } from '../audio';
 
 const LEFT = ['inventory', 'container', 'machine'];
 const RIGHT = ['crafting'];
-const CENTER = ['character', 'research', 'map', 'market', 'settler', 'village', 'factory'];
+const CENTER = ['character', 'research', 'map', 'market', 'settler', 'village', 'factory', 'orbit'];
 const PANEL_KEYS: Partial<Record<Action, string>> = { inventory: 'inventory', crafting: 'crafting', character: 'character', research: 'research', map: 'map', village: 'village', factory: 'factory' };
 
 export interface GameUiCallbacks {
@@ -59,10 +60,11 @@ export class GameUi implements UiHost {
       settler: new SettlerPanel(this),
       village: new VillagePanel(this),
       factory: new FactoryPanel(this),
+      orbit: new OrbitPanel(this),
     };
     const dock = h('div.panel-dock', null,
       h('div.dock-left', null, this.panels.inventory!.root, this.panels.container!.root, this.panels.machine!.root),
-      h('div.dock-center', null, this.panels.character!.root, this.panels.research!.root, this.panels.map!.root, this.panels.market!.root, this.panels.settler!.root, this.panels.village!.root, this.panels.factory!.root),
+      h('div.dock-center', null, this.panels.character!.root, this.panels.research!.root, this.panels.map!.root, this.panels.market!.root, this.panels.settler!.root, this.panels.village!.root, this.panels.factory!.root, this.panels.orbit!.root),
       h('div.dock-right', null, this.panels.crafting!.root),
     );
     this.root = h('div.game-ui', null, this.hud.root, dock);
@@ -123,6 +125,7 @@ export class GameUi implements UiHost {
     }
     if (id === 'settler') (p as SettlerPanel).npcId = opts.npcId ?? '';
     if (id === 'machine') (p as MachinePanel).objectId = opts.objectId ?? '';
+    if (id === 'orbit') (p as OrbitPanel).objectId = opts.objectId ?? '';
     if (id === 'inventory' && this.panels.container!.isOpen) this.panels.container!.close();
     const group = LEFT.includes(id) ? LEFT : RIGHT.includes(id) ? RIGHT : CENTER;
     for (const other of group) if (other !== id && this.panels[other]!.isOpen) this.panels[other]!.close();

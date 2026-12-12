@@ -148,6 +148,13 @@ function nextWeather(ctx: SimContext, zone: number, current: WeatherKind): Weath
   const moist = g.moist[cx]!;
   const biome = ctx.world.biomeAt(cx).id;
   const cold = temp < 1;
+  // No air, no weather; thin air carries dust but no rain, snow or fog.
+  const air = g.params.atmosphere ?? 1;
+  if (air < 0.05) return 'clear';
+  if (air < 0.5) {
+    const dry: Array<[WeatherKind, number]> = [['clear', 4], ['cloudy', 1.5], ['heatwave', temp > 20 ? 1 : 0], ['sandstorm', biome === 'rust_dunes' || biome === 'desert' ? 1.4 : 0.4]];
+    return ctx.rng(`weather:${zone}`).weighted(dry.filter((w) => w[1] > 0), (w) => w[1])[0];
+  }
   const weights: Array<[WeatherKind, number]> = [
     ['clear', 3 + (1 - moist) * 3],
     ['cloudy', 2 + moist * 2],

@@ -32,7 +32,7 @@ const equip = S.obj({
 
 const consumableEffect: Schema = S.obj({ type: S.str({ enum: ['vital', 'effect', 'cure', 'summon'] }), vital: S.opt(S.str()), amount: S.opt(S.num()), id: S.opt(ID), duration: S.opt(S.num()), ids: S.opt(S.arr(ID)), species: S.opt(ID), zones: S.opt(S.arr(S.str({ enum: ['sky', 'surface', 'underground', 'cavern', 'abyss'] }))) });
 
-const objectFunction: Schema = S.obj({ type: S.str({ enum: ['workstation', 'storage', 'bed', 'door', 'light', 'heat', 'research', 'comfort', 'loot', 'market', 'power', 'crafter', 'conveyor', 'inserter', 'fluid', 'sorter', 'merger', 'droneport', 'barrier', 'guardpost', 'fuse', 'watchtower'] }) }, { additional: true });
+const objectFunction: Schema = S.obj({ type: S.str({ enum: ['workstation', 'storage', 'bed', 'door', 'light', 'heat', 'research', 'comfort', 'loot', 'market', 'power', 'crafter', 'conveyor', 'inserter', 'fluid', 'sorter', 'merger', 'droneport', 'barrier', 'guardpost', 'fuse', 'watchtower', 'launchpad'] }) }, { additional: true });
 
 export const CONTENT_SCHEMAS: Record<ContentKind, Schema> = {
   attributes: S.obj({ id: ID, name: S.text(), desc: S.text(true), base: S.num(), min: S.num(), max: S.num() }),
@@ -85,7 +85,7 @@ export const CONTENT_SCHEMAS: Record<ContentKind, Schema> = {
     solid: S.opt(S.str({ enum: ['none', 'full', 'top'] })), ladder: S.opt(S.int({ min: 0, max: 7 })), anchor: S.str({ enum: ['floor', 'wall', 'ceiling', 'floorOrWall', 'any'] }),
     hardness: S.num({ min: -1 }), item: S.opt(ID), drops: S.opt(S.arr(stack)), light: S.opt(rgb), functions: S.opt(S.arr(objectFunction)),
     requires: S.opt(S.obj({ skills: S.opt(S.arr(ID)), techs: S.opt(S.arr(ID)) })),
-    art: S.obj({ sprite: S.str(), colors: S.arr(COLOR, { minItems: 1 }) }), natural: S.bool(true),
+    art: S.obj({ sprite: S.str(), colors: S.arr(COLOR, { minItems: 1 }), tall: S.opt(S.int({ min: 1, max: 16 })) }), natural: S.bool(true),
   }),
   trees: S.obj({
     id: ID, name: S.text(), trunk: ID, leaves: S.opt(ID), shape: S.str({ enum: ['round', 'pine', 'palm', 'tall', 'cactus', 'dead', 'mushroom', 'bush'] }),

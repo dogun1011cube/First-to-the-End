@@ -612,6 +612,36 @@ const OBJ: Record<string, ObjPainter> = {
       b.set(4 + d * 2, 1, c); b.set(4 + d * 3, 0, c2); b.set(4 - d * 2, 2, c2); b.set(4 + d, 0, c);
     }
   },
+  launchpad(b, p, f, W, H) {
+    // A steel deck on legs (the bottom tile row) with a service tower; frames 1–2 stand a rocket on
+    // it (2: fuelled, its lights green).
+    const deck = H - TS;
+    b.rect(0, deck, W, 3, p[1]!); b.hline(0, W - 1, deck, p[2]!); b.hline(0, W - 1, deck + 3, p[0]!);
+    for (let x = 2; x < W - 2; x += 6) b.set(x, deck + 1, p[3]!);
+    for (const x of [1, W - 3]) b.rect(x, deck + 4, 2, H - deck - 4, p[0]!);
+    for (let x = 4; x < W - 4; x += 4) b.set(x, deck + 5 + ((x >> 2) % 2), p[0]!);
+    // Service tower on the right.
+    const tx = W - 6;
+    b.vline(tx, 6, deck - 1, p[1]!); b.vline(tx + 4, 6, deck - 1, p[1]!);
+    for (let y = 8; y < deck; y += 5) { b.hline(tx, tx + 4, y, p[1]!); b.set(tx + 2, y + 2, p[0]!); }
+    b.set(tx + 2, 5, f === 2 ? hex('#6ad070') : p[3]!);
+    if (f === 0) return;
+    // The rocket: nose cone, body with a window and bands, fins, nozzle.
+    const cx = Math.floor(W / 2) - 2, rw = 9, top = 4, bot = deck - 1;
+    const x0 = cx - Math.floor(rw / 2);
+    for (let y = top; y < top + 8; y++) {
+      const half = Math.max(1, Math.round(((y - top + 1) / 8) * (rw / 2)));
+      b.hline(cx - half + 1, cx + half - 1, y, y < top + 3 ? p[3]! : p[2]!);
+    }
+    b.rect(x0, top + 8, rw, bot - top - 12, p[2]!);
+    b.vline(x0, top + 8, bot - 5, shade(p[2]!, 0.75)); b.vline(x0 + rw - 1, top + 8, bot - 5, shade(p[2]!, 0.7));
+    b.vline(x0 + 2, top + 9, bot - 6, mix(p[2]!, hex('#ffffff'), 0.35));
+    b.rect(cx - 1, top + 12, 3, 3, hex('#203048')); b.set(cx - 1, top + 12, hex('#9ac8f0'));
+    for (const y of [top + 20, bot - 12]) b.hline(x0, x0 + rw - 1, y, p[3]!);
+    b.rect(x0 - 3, bot - 8, 3, 6, p[3]!); b.rect(x0 + rw, bot - 8, 3, 6, p[3]!);
+    b.rect(cx - 2, bot - 4, 5, 4, p[0]!); b.hline(cx - 1, cx + 1, bot, shade(p[0]!, 0.6));
+    if (f === 2) { b.set(x0 + 1, top + 16, hex('#6ad070')); b.set(x0 + rw - 2, top + 16, hex('#6ad070')); }
+  },
   terminal(b, p, f, W, H) {
     b.rect(2, 4, W - 4, H - 4, p[1]!);
     b.rect(0, H - 3, W, 3, p[0]!);
@@ -631,10 +661,13 @@ const OBJ_FRAMES: Record<string, { n: number; fps: number }> = {
   // Pipes: one frame per set of joined sides. Outlets: closed/open. Pumps and sprinklers run like machines.
   ramp: { n: 4, fps: 0.1 }, sorter: { n: 4, fps: 0.1 }, merger: { n: 4, fps: 0.1 }, steamengine: { n: 4, fps: 0.18 }, lavagen: { n: 4, fps: 0.3 }, pumpjack: { n: 4, fps: 0.22 }, droneport: { n: 2, fps: 0.5 }, refinery: { n: 4, fps: 0.2 }, fusebox: { n: 2, fps: 0 }, arcsmelter: { n: 4, fps: 0.12 }, circuitfab: { n: 4, fps: 0.25 }, assembly: { n: 4, fps: 0.3 },
   pipe: { n: 16, fps: 0 }, pump: { n: 3, fps: 0.15 }, outlet: { n: 2, fps: 0 }, sprinkler: { n: 3, fps: 0.2 },
+  // Launch pads: empty, rocket standing, rocket fuelled (chosen by the pad's state, not animated).
+  launchpad: { n: 3, fps: 0 },
 };
 
 export function paintObject(def: ObjectDef): SpriteFrames {
-  const W = def.size[0] * TS, H = def.size[1] * TS;
+  // Tall sprites (a rocket on its pad) reach above the footprint; the sprite's origin is its bottom.
+  const W = def.size[0] * TS, H = Math.max(def.size[1], def.art.tall ?? 0) * TS;
   const p = palette(def.art.colors, 4);
   const info = OBJ_FRAMES[def.art.sprite] ?? { n: 1, fps: 0 };
   const painter = OBJ[def.art.sprite];

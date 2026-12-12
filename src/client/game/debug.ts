@@ -55,11 +55,25 @@ export interface DebugTools {
   clearCreatures(r: number): number;
   /** Start a village event now (the director's own functions). Returns the npc id, raider count or true; null without a village. */
   eventNow(kind: 'raid' | 'visitor' | 'festival' | 'sickness'): string | number | boolean | null;
+  /** Leave for another planet now, without a rocket (as a launch would). Returns false if already there or unknown. */
+  travel(to: string): boolean;
+  /** Where the world in play is (planet id) and which worlds wait in the save. */
+  where(): { here: string; away: string[] } | null;
 }
 
 export function debugTools(scene: WorldScene): DebugTools {
   const ctx = () => scene.session?.sim.ctx ?? null;
   return {
+    travel(to) {
+      const c = ctx();
+      if (!c || !c.content.maps.planets.has(to) || (c.state.world.location ?? 'home') === to) return false;
+      c.transient.travel = { to };
+      return true;
+    },
+    where() {
+      const c = ctx();
+      return c ? { here: c.state.world.location ?? 'home', away: Object.keys(c.state.away ?? {}) } : null;
+    },
     give(item, count = 1) {
       const s = scene.session;
       const p = s?.player;

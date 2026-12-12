@@ -915,6 +915,30 @@
   "icon": "🚀"
  },
  {
+  "id": "launch_pad",
+  "name": {
+   "en": "Launch Pad",
+   "ko": "발사대"
+  },
+  "desc": {
+   "en": "A rocket stands on it once it holds 4 rocket parts.",
+   "ko": "로켓 부품 4개를 넣으면 로켓이 섭니다."
+  },
+  "category": "placeable",
+  "material": "steel",
+  "stackSize": 5,
+  "weight": 60,
+  "volume": 30,
+  "value": 1500,
+  "color": "#5a626e",
+  "place": {
+   "object": "launch_pad"
+  },
+  "art": {
+   "shape": "object"
+  }
+ },
+ {
   "id": "thruster_core",
   "name": {
    "en": "Thruster Core",

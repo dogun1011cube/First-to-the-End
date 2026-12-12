@@ -424,3 +424,24 @@ details.advanced summary { cursor: pointer; color: var(--dim); }
 .goal-reward { font-size: 12px; color: var(--dim); margin-top: 4px; }
 .prio-pick button.active { background: var(--accent2); color: #141722; border-color: var(--accent2); }
 .prio-pick { gap: 4px; }
+
+/* ── orbit map ── */
+.panel-orbit { width: min(820px, 100%); }
+.orbit { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: start; }
+.orbit-map { display: flex; flex-direction: column; gap: 6px; }
+.orbit-canvas { width: 300px; height: 300px; image-rendering: auto; border-radius: 6px; border: 1px solid var(--line, #2c3444); cursor: pointer; }
+.orbit-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.orbit-list { display: flex; flex-direction: column; gap: 4px; }
+.orbit-dest { display: grid; grid-template-columns: 12px 1fr auto; gap: 8px; align-items: center; text-align: left; padding: 6px 8px; border-radius: 6px; border: 1px solid transparent; background: rgba(255,255,255,0.04); color: inherit; font: inherit; cursor: pointer; }
+.orbit-dest:hover, .orbit-dest:focus-visible { border-color: rgba(255,255,255,0.25); }
+.orbit-dest.active { border-color: #ffd040; background: rgba(255,208,64,0.08); }
+.orbit-dest .ok { color: #6ad070; }
+.orbit-dot { width: 10px; height: 10px; border-radius: 50%; }
+.orbit-desc { line-height: 1.45; }
+.orbit-facts { display: flex; flex-wrap: wrap; gap: 4px; }
+.orbit-facts .chip, .rocket-status .chip { cursor: default; }
+.chip.good { border-color: #4a9a5a; color: #9ae0a8; }
+.orbit-cost { font-variant-numeric: tabular-nums; }
+.orbit-return.warn { color: #f0c060; }
+.orbit-launch[disabled] { opacity: 0.5; cursor: not-allowed; }
+@media (max-width: 720px) { .orbit { grid-template-columns: 1fr; } .orbit-canvas { width: 100%; height: auto; } }

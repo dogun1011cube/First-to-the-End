@@ -104,7 +104,13 @@ export function updateVillage(ctx: SimContext): void {
     moveIn(ctx, n, best);
     notify(ctx, undefined, 'msg.settlerMovedIn', { nameKo: n.name.ko, nameEn: n.name.en }, 'good');
   }
-  arrivals(ctx);
+  // Settlers only come to worlds with air they can breathe.
+  if (breathableWorld(ctx)) arrivals(ctx);
+}
+
+/** Is the open air of this world breathable (settlers, merchants and raiders come only there)? */
+export function breathableWorld(ctx: SimContext): boolean {
+  return (ctx.world.geo.params.atmosphere ?? 1) >= 0.5;
 }
 
 function arrivals(ctx: SimContext): void {

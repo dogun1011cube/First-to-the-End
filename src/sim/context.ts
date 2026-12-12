@@ -111,6 +111,8 @@ export interface Transient {
   creatureMotion: Record<string, { grounded: boolean; stuck: number; jumpCd: number }>;
   /** Extra creature targets (see TargetProvider). */
   targets: TargetProvider[];
+  /** A rocket has lifted off: the host swaps worlds (see world/travel `departTo`) and starts anew. */
+  travel?: { to: string; rocket?: { parts: number; owner?: string } };
 }
 
 export interface SimContext {

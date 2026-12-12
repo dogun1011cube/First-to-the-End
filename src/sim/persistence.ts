@@ -71,7 +71,13 @@ export function validateGameState(state: GameState, content?: ContentDB): string
   }
   for (const c of Object.values(state.creatures ?? {})) if (![c.x, c.y, c.hp, c.maxHp].every(Number.isFinite) || !c.ai) errs.push(`creature ${c.id} invalid`);
   for (const m of Object.values(state.markets)) if (!Number.isFinite(m.treasury) || m.treasury < -0.01) errs.push(`market ${m.id} treasury invalid`);
-  void content;
+  // Other planets: each a whole world with its own chunks.
+  for (const [id, a] of Object.entries(state.away ?? {})) {
+    const aw = a?.world?.width;
+    if (!a || !a.world || !a.objects || !a.inventories || !a.chunks?.palette || !Number.isInteger(aw) || aw < 32 || (aw & (aw - 1)) !== 0) errs.push(`away world ${id} invalid`);
+    else if (a.world.location !== id) errs.push(`away world ${id} misfiled`);
+  }
+  if (content && state.world.location && content.maps.planets.size && !content.maps.planets.has(state.world.location)) errs.push(`unknown planet ${state.world.location}`);
   return errs;
 }
 
@@ -81,6 +87,20 @@ export function validateGameState(state: GameState, content?: ContentDB): string
  */
 export function repairContent(state: GameState, content: ContentDB): string[] {
   const warnings: string[] = [];
+  // Worlds nobody is on are repaired the same way as the one in play.
+  for (const w of [state, ...Object.values(state.away ?? {})]) repairWorld(w, content, warnings);
+  for (const p of Object.values(state.players)) {
+    for (const [slot, s] of Object.entries(p.equipment)) {
+      if (s && !content.maps.items.has(s.item)) {
+        warnings.push(`removed unknown equipment ${s.item}`);
+        delete p.equipment[slot as keyof typeof p.equipment];
+      }
+    }
+  }
+  return warnings;
+}
+
+function repairWorld(state: Pick<GameState, 'inventories' | 'objects' | 'creatures' | 'drops'>, content: ContentDB, warnings: string[]): void {
   for (const inv of Object.values(state.inventories)) {
     inv.slots = inv.slots.map((s) => {
       if (s && !content.maps.items.has(s.item)) {
@@ -90,14 +110,6 @@ export function repairContent(state: GameState, content: ContentDB): string[] {
       return s;
     });
   }
-  for (const p of Object.values(state.players)) {
-    for (const [slot, s] of Object.entries(p.equipment)) {
-      if (s && !content.maps.items.has(s.item)) {
-        warnings.push(`removed unknown equipment ${s.item}`);
-        delete p.equipment[slot as keyof typeof p.equipment];
-      }
-    }
-  }
   for (const o of Object.values(state.objects)) {
     if (!content.maps.objects.has(o.def)) {
       warnings.push(`removed unknown object ${o.def}`);
@@ -106,7 +118,6 @@ export function repairContent(state: GameState, content: ContentDB): string[] {
   }
   for (const c of Object.values(state.creatures)) if (!content.maps.species.has(c.species)) delete state.creatures[c.id];
   for (const d of Object.values(state.drops)) if (!content.maps.items.has(d.stack.item)) delete state.drops[d.id];
-  return warnings;
 }
 
 export function loadGame(raw: unknown, content: ContentDB): LoadResult<GameState> {

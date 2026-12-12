@@ -2455,6 +2455,39 @@
   }
  },
  {
+  "id": "launch_pad",
+  "category": "space",
+  "inputs": [
+   {
+    "item": "steel_frame",
+    "count": 6
+   },
+   {
+    "item": "concrete",
+    "count": 10
+   },
+   {
+    "item": "circuit",
+    "count": 4
+   }
+  ],
+  "outputs": [
+   {
+    "item": "launch_pad",
+    "count": 1
+   }
+  ],
+  "time": 20,
+  "station": "assembler",
+  "xp": 20,
+  "energy": 1200,
+  "requires": {
+   "techs": [
+    "rocketry"
+   ]
+  }
+ },
+ {
   "id": "life_support_unit",
   "category": "space",
   "inputs": [

@@ -83,6 +83,7 @@ export function resolveParams(content: ContentDB, params: Record<string, string 
   if (typeof params.boss === 'string') out.boss = speciesName(content, params.boss);
   if (typeof params.species === 'string') out.species = speciesName(content, params.species);
   if (typeof params.tech === 'string') out.tech = techName(content, params.tech);
+  if (typeof params.planet === 'string') out.planet = planetName(content, params.planet);
   if (typeof params.attr === 'string') out.attr = attrName(content, params.attr);
   if (typeof params.cause === 'string') out.cause = causeName(params.cause, content);
   if (typeof params.key === 'string') out.key = discoveryName(content, params.key);
@@ -102,6 +103,10 @@ export function resolveParams(content: ContentDB, params: Record<string, string 
     out.trait = tr ? L(tr.name, params.trait) : params.trait;
   }
   return out;
+}
+
+export function planetName(content: ContentDB, id: string): string {
+  return L(content.maps.planets.get(id)?.name, id);
 }
 
 /** Localize an error code returned by a command (`need_tech:forge` → "Research required"). */

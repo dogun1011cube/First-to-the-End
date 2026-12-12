@@ -25,7 +25,7 @@ import { iconUrl } from '../render/art';
 import { t, L, setLang } from '../i18n';
 import { h, clear, append, download, pickFile } from './dom';
 import { button } from './widgets';
-import { itemName, fmt, escapeHtml } from './format';
+import { itemName, fmt, escapeHtml, planetName } from './format';
 import { audio } from '../audio';
 
 export interface MenuHost {
@@ -328,7 +328,7 @@ export async function loadScreen(host: MenuHost): Promise<HTMLElement> {
       const row = h('div', { class: `world ${m.damaged ? 'damaged' : ''}` },
         h('div.world-main', null,
           h('div.world-name', null, m.name),
-          h('div.dim', null, [m.playerName, t('load.day', { d: m.day }), t(`preset.${m.preset}`), `${m.size}`, t('load.saved', { t: saved.toLocaleString() }), t('load.size', { kb: fmt(m.bytes / 1024, 0) })].filter(Boolean).join(' · ')),
+          h('div.dim', null, [m.playerName, t('load.day', { d: m.day }), t(`preset.${m.preset}`), m.location ? t('load.away', { planet: planetName(host.content, m.location) }) : '', `${m.size}`, t('load.saved', { t: saved.toLocaleString() }), t('load.size', { kb: fmt(m.bytes / 1024, 0) })].filter(Boolean).join(' · ')),
           m.damaged ? h('div.warn', { html: escapeHtml(t('load.damaged', { err: m.damaged })) }) : null,
         ),
         h('div.world-actions', null,

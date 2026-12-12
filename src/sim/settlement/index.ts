@@ -10,7 +10,7 @@ import { settlement } from './state';
 import { NEED_SPAN, npcTargetProvider, remember, updateNeeds } from './npcs';
 import { motionOfNpc, settlerKilled, updateNpcs } from './ai';
 import { updateMerchant } from './merchant';
-import { houseGone, recheckHousesNear, updateVillage } from './village';
+import { breathableWorld, houseGone, recheckHousesNear, updateVillage } from './village';
 import { raidKilled, updateDirector } from './director';
 import { updateGoals } from './goals';
 import { checkFood } from './stores';
@@ -26,8 +26,10 @@ export function settlementModule(sim: Simulation): void {
     id: 'settlement', tier: 'slow', update: (c) => {
       if (!c.authority) return;
       updateVillage(c);
-      updateMerchant(c);
-      updateDirector(c);
+      if (breathableWorld(c)) {
+        updateMerchant(c);
+        updateDirector(c);
+      }
       updateGoals(c);
       checkFood(c);
     },

@@ -84,3 +84,150 @@ describe('ore rules and planets', () => {
     expect(gen.structures).toEqual([]);
   });
 });
+
+// ───────────────────────── travel ─────────────────────────
+import { makeSim, makePlayer, content as testContent } from '../helpers';
+import { Simulation } from '../../src/sim/sim';
+import type { ObjectState, PlayerState } from '../../src/sim/state';
+import { Transaction, countItem, getInventory } from '../../src/sim/actor/inventory';
+import { placeObject } from '../../src/sim/world/objects';
+import { primaryFaction } from '../../src/sim/research/research';
+import { META_PLACED } from '../../src/sim/world/constants';
+import { departTo, STATION_FLOOR, travelLog } from '../../src/sim/world/travel';
+import { launchCheck } from '../../src/sim/world/rocket';
+import { loadGame, makeBundle } from '../../src/sim/persistence';
+
+function padBeside(sim: Simulation, p: PlayerState): ObjectState {
+  const wd = sim.world;
+  const x = Math.floor(p.location.x) + 3;
+  let gy = Math.floor(p.location.y) - 1;
+  for (let i = -1; i <= 6; i++) {
+    for (let y = gy - 12; y <= gy; y++) wd.tiles.setFg(x + i, y, 0, 0);
+    wd.tiles.setFg(x + i, gy + 1, wd.reg.tid('stone'), META_PLACED);
+  }
+  return placeObject(sim.ctx, sim.ctx.content.object('launch_pad'), x, gy, p.id);
+}
+
+function fill(sim: Simulation, o: ObjectState, items: Record<string, number>): void {
+  const tx = new Transaction(sim.ctx);
+  for (const [k, n] of Object.entries(items)) tx.addItem(o.inventoryId!, k, n);
+  expect(tx.commit().ok).toBe(true);
+}
+
+/** What a host does after a launch: swap worlds and start a new simulation on the chunks. */
+function fly(sim: Simulation): Simulation {
+  const req = sim.ctx.transient.travel!;
+  expect(req).toBeTruthy();
+  const exp = sim.world.tiles.exportChunks(false);
+  const { state, chunks } = departTo(sim.state, testContent(), { palette: exp.palette, chunks: exp.chunks }, req.to, { rocket: req.rocket });
+  const next = new Simulation(state, testContent(), { chunks });
+  next.advance(0.1);
+  return next;
+}
+
+describe('travel between planets', () => {
+  it('a rocket flies everybody to Ember and back; each world keeps its own things', () => {
+    let sim = makeSim();
+    const p0 = makePlayer(sim);
+    sim.advance(0.5);
+    const pid = p0.id;
+    const pad = padBeside(sim, p0);
+    const homeChest = placeObject(sim.ctx, sim.ctx.content.object('chest'), pad.x + 7, pad.y, pid);
+    fill(sim, homeChest, { stone: 7 });
+    p0.location.x = pad.x + 2.5;
+    // Not yet: no rocket, then no research, then too little fuel.
+    expect(sim.command(pid, { type: 'rocketLaunch', objectId: pad.id, to: 'ember' }).error).toBe('need_tech:rocketry');
+    sim.state.factions[primaryFaction(p0)]!.techs.push('rocketry');
+    expect(sim.command(pid, { type: 'rocketLaunch', objectId: pad.id, to: 'ember' }).error).toBe('no_rocket');
+    fill(sim, pad, { rocket_part: 4, rocket_fuel: 5 });
+    expect(pad.state.rocket).toBe(1);
+    expect(launchCheck(sim.ctx, p0, pad.id, 'ember')).toMatchObject({ error: 'need_fuel', fuel: 5, fuelNeeded: 20 });
+    expect(sim.command(pid, { type: 'rocketLaunch', objectId: pad.id, to: 'station' }).error).toBe('need_tech:orbital_mechanics');
+    fill(sim, pad, { rocket_fuel: 17 });
+    expect(pad.state.rocket).toBe(2);
+    expect(sim.command(pid, { type: 'rocketLaunch', objectId: pad.id, to: 'home' }).error).toBe('already_here');
+    expect(sim.command(pid, { type: 'rocketLaunch', objectId: pad.id, to: 'ember' }).ok).toBe(true);
+    expect(countItem(getInventory(sim.ctx, pad.inventoryId!), 'rocket_fuel')).toBe(2);
+    expect(countItem(getInventory(sim.ctx, pad.inventoryId!), 'rocket_part')).toBe(0);
+
+    sim = fly(sim);
+    const st = sim.state;
+    expect(st.world.location).toBe('ember');
+    expect(st.world.planet.gravity).toBeCloseTo(0.7);
+    expect(st.world.width).toBe(2048);
+    expect(st.away?.home?.objects[pad.id]).toBeTruthy();
+    expect(st.objects[pad.id]).toBeUndefined();
+    expect(st.inventories[homeChest.inventoryId!]).toBeUndefined();
+    expect(st.away!.home!.inventories[homeChest.inventoryId!]).toBeTruthy();
+    expect(st.inventories[st.players[pid]!.inventoryId]).toBeTruthy();
+    // The rocket came down on a pad of its own with the travellers on it.
+    const emberPad = Object.values(st.objects).find((o) => o.def === 'launch_pad')!;
+    expect(emberPad).toBeTruthy();
+    expect(countItem(getInventory(sim.ctx, emberPad.inventoryId!), 'rocket_part')).toBe(4);
+    expect(emberPad.state.rocket).toBe(1);
+    const p1 = st.players[pid]!;
+    expect(Math.abs(p1.location.y - emberPad.y)).toBeLessThan(0.01);
+    expect(travelLog(sim.ctx)).toEqual({ visited: ['ember'], trips: 1 });
+    expect(sim.takeNotices(pid).some((n) => n.key === 'msg.landedFirst')).toBe(true);
+    // Thin air: the open air of Ember cannot be breathed without a suit.
+    sim.advance(3);
+    expect(p1.vitals.oxygen).toBeLessThan(95);
+    p1.vitals.oxygen = 100;
+
+    // Leave a mark on Ember and fly home (12 fuel to leave Ember).
+    const markX = emberPad.x - 4, markY = emberPad.y - 3;
+    sim.world.tiles.setFg(markX, markY, sim.world.reg.tid('glass_block'), META_PLACED);
+    fill(sim, emberPad, { rocket_fuel: 12 });
+    expect(sim.command(pid, { type: 'rocketLaunch', objectId: emberPad.id, to: 'home' }).ok).toBe(true);
+    sim = fly(sim);
+    expect(sim.state.world.location).toBe('home');
+    expect(sim.state.objects[pad.id]).toBeTruthy();
+    expect(sim.state.objects[homeChest.id]).toBeTruthy();
+    expect(countItem(getInventory(sim.ctx, homeChest.inventoryId!), 'stone')).toBe(7);
+    // The rocket landed back on the home pad (the owner's empty pad), not on a new one.
+    expect(Object.values(sim.state.objects).filter((o) => o.def === 'launch_pad')).toHaveLength(1);
+    expect(countItem(getInventory(sim.ctx, pad.inventoryId!), 'rocket_part')).toBe(4);
+    expect(sim.state.away?.ember?.chunks.chunks).toBeTruthy();
+
+    // A save round trip keeps the away world, and a second trip finds the mark again.
+    const bundle = makeBundle(sim.state, { palette: sim.world.reg.palette(), chunks: sim.world.tiles.exportChunks(false).chunks }, 'slot');
+    const loaded = loadGame(JSON.parse(JSON.stringify(bundle.envelope)), testContent());
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) return;
+    sim = new Simulation(loaded.state!, testContent(), { chunks: bundle.chunks });
+    const pad2 = sim.state.objects[pad.id]!;
+    fill(sim, pad2, { rocket_fuel: 20 });
+    sim.state.players[pid]!.location.x = pad2.x + 2;
+    expect(sim.command(pid, { type: 'rocketLaunch', objectId: pad.id, to: 'ember' }).ok).toBe(true);
+    sim = fly(sim);
+    expect(sim.state.world.location).toBe('ember');
+    expect(sim.world.tiles.fg(markX, markY)).toBe(sim.world.reg.tid('glass_block'));
+    expect(sim.state.objects[emberPad.id]).toBeTruthy();
+    expect(countItem(getInventory(sim.ctx, emberPad.inventoryId!), 'rocket_part')).toBe(4);
+    expect(travelLog(sim.ctx).trips).toBe(3);
+  });
+
+  it('the station gets a docking platform and has no air', () => {
+    let sim = makeSim();
+    const p = makePlayer(sim);
+    sim.advance(0.5);
+    sim.state.factions[primaryFaction(p)]!.techs.push('rocketry', 'orbital_mechanics');
+    const pad = padBeside(sim, p);
+    p.location.x = pad.x + 2.5;
+    fill(sim, pad, { rocket_part: 4, rocket_fuel: 20 });
+    expect(sim.command(p.id, { type: 'rocketLaunch', objectId: pad.id, to: 'station' }).ok).toBe(true);
+    sim = fly(sim);
+    expect(sim.state.world.location).toBe('station');
+    expect(sim.state.world.width).toBe(256);
+    const hull = sim.world.reg.tid('hull_block');
+    const sx = Math.floor(sim.state.world.spawn.x);
+    for (let dx = -12; dx <= 12; dx++) expect(sim.world.tiles.fg(sx + dx, STATION_FLOOR)).toBe(hull);
+    const dock = Object.values(sim.state.objects).find((o) => o.def === 'launch_pad')!;
+    expect(dock.y).toBe(STATION_FLOOR - 1);
+    const me = sim.state.players[p.id]!;
+    sim.advance(2);
+    expect(me.location.y).toBeCloseTo(STATION_FLOOR - 1, 1);
+    expect(me.vitals.oxygen).toBeLessThan(95);
+    expect(Object.keys(sim.state.creatures)).toHaveLength(0);
+  });
+});

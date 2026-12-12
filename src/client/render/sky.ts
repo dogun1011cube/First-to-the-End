@@ -135,14 +135,20 @@ export class SkyRenderer {
    * @param sunEl sun elevation -1..1, @param cloud 0..1, @param depth tiles below local surface
    * (negative above), @param scrollX/scrollY world camera scroll in pixels, @param tint biome tint
    */
-  update(dt: number, w: number, h: number, sunEl: number, dayFrac: number, cloud: number, depth: number, scrollX: number, scrollY: number, biomeTint: RGBA, flash = 0): void {
-    // Sky gradient colors.
+  update(dt: number, w: number, h: number, sunEl: number, dayFrac: number, cloud: number, depth: number, scrollX: number, scrollY: number, biomeTint: RGBA, flash = 0, alien?: { air: number; sky?: RGBA; horizon?: RGBA }, space = false): void {
+    // Sky gradient colors (another planet's thin air takes its biome's colours; vacuum is black).
     const day = clamp((sunEl + 0.15) / 0.45, 0, 1);
     const dusk = clamp(1 - Math.abs(sunEl) / 0.3, 0, 1);
-    let zen = mix(hex('#060a1c'), hex('#3d7fd0'), day);
-    let hor = mix(hex('#141c3a'), hex('#a8d4f2'), day);
-    hor = mix(hor, hex('#f09a5a'), dusk * 0.75);
-    zen = mix(zen, hex('#3a3a7a'), dusk * 0.4);
+    const vacuum = !!alien && alien.air < 0.05;
+    const dayZen = vacuum ? hex('#04060c') : alien?.sky ?? hex('#3d7fd0');
+    const dayHor = vacuum ? hex('#0a0e1a') : alien?.horizon ?? hex('#a8d4f2');
+    let zen = mix(hex('#060a1c'), dayZen, vacuum ? 0 : day);
+    let hor = mix(hex('#141c3a'), dayHor, vacuum ? 0.3 : day);
+    if (!vacuum) {
+      hor = mix(hor, hex('#f09a5a'), dusk * 0.75);
+      zen = mix(zen, hex('#3a3a7a'), dusk * 0.4);
+    }
+    if (vacuum) cloud = 0;
     const grey = mix(hex('#20242c'), hex('#8a929c'), day);
     zen = mix(zen, grey, cloud * 0.6);
     hor = mix(hor, grey, cloud * 0.55);
@@ -164,7 +170,7 @@ export class SkyRenderer {
     }
     this.grad.setDisplaySize(w, h);
     // Stars fade in at night.
-    this.stars.setSize(w, h).setAlpha(clamp(-sunEl * 3, 0, 1) * (1 - cloud) * (1 - under));
+    this.stars.setSize(w, h).setAlpha((vacuum ? 1 : clamp(-sunEl * 3, 0, 1) * (1 - cloud)) * (1 - under));
     this.stars.tilePositionX = scrollX * 0.02;
     // Sun/moon arcs (dayFrac 0.25 = sunrise, 0.5 = noon).
     const arc = (f: number) => {
@@ -187,7 +193,7 @@ export class SkyRenderer {
       const px = (((bx - scrollX * 0.05 * depthF) % span) + span) % span - 200;
       c.setPosition(px, (c.getData('by') as number | undefined) ?? c.y);
       if (c.getData('by') === undefined) c.setData('by', c.y);
-      c.setScale(scale * depthF).setAlpha(cloudAlpha * (i < 3 + cloud * 6 ? 1 : 0)).setTint(tintCloud);
+      c.setScale(scale * depthF).setAlpha(vacuum ? 0 : cloudAlpha * (i < 3 + cloud * 6 ? 1 : 0)).setTint(tintCloud);
     });
     // Parallax ranges, tinted by daylight and biome.
     const pscale = Math.max(2, Math.round(h / 300));
@@ -202,7 +208,7 @@ export class SkyRenderer {
       ts.tilePositionX = (scrollX * factors[i]!) / pscale;
       const horizon = h * (0.62 + i * 0.08) - (scrollY * factors[i]! * 0.25) % h;
       ts.setPosition(0, lerp(horizon, h + 400, under));
-      ts.setAlpha(1 - under);
+      ts.setAlpha(space ? 0 : 1 - under);
     });
     // Cave backdrop.
     const cs = Math.max(2, Math.round(h / 240));

@@ -13,6 +13,7 @@
 import type { SaveEnvelope } from '../../core/serialize';
 import type { GameState } from '../../sim/state';
 import { DAY } from '../../sim/state';
+import { DEFAULT_HOME } from '../../sim/world/planets';
 import type { ContentDB } from '../../sim/content/loader';
 import { loadGame, serializeGame, validateChunks } from '../../sim/persistence';
 import type { SavedChunks, TileWorld } from '../../sim/world/chunks';
@@ -25,6 +26,8 @@ export interface WorldMeta {
   name: string;
   seed: string;
   size: number;
+  /** Planet the players were on when saved; absent = home. */
+  location?: string;
   createdAt: string;
   savedAt: string;
   day: number;
@@ -134,7 +137,7 @@ export class SaveStore {
     states.put({ id, env, prev: prevRec?.env, palette: exp.palette } satisfies StateRecord);
     const p = Object.values(state.players)[0];
     const meta: WorldMeta = {
-      id, name: state.meta.name, seed: state.meta.seed, size: state.world.width, createdAt: state.meta.createdAt, savedAt: new Date().toISOString(),
+      id, name: state.meta.name, seed: state.meta.seed, size: homeWidth(state), location: awayAt(state), createdAt: state.meta.createdAt, savedAt: new Date().toISOString(),
       day: Math.floor(state.meta.time / DAY) + 1, playerName: opts.playerName ?? p?.identity.name ?? '', mode: p?.status.mode ?? 'survival',
       preset: state.meta.settings.preset, gameVersion: state.meta.gameVersion, saveVersion: state.version,
       bytes: (existing && !full ? existing.bytes - (prevRec?.env.length ?? 0) : 0) + bytes, chunks: full ? exp.dirty.length : Math.max(existing?.chunks ?? 0, exp.dirty.length),
@@ -236,11 +239,23 @@ export class SaveStore {
     }
     const p = Object.values(state.players)[0];
     tx.objectStore('meta').put({
-      id, name: state.meta.name, seed: state.meta.seed, size: state.world.width, createdAt: state.meta.createdAt, savedAt: new Date().toISOString(),
+      id, name: state.meta.name, seed: state.meta.seed, size: homeWidth(state), location: awayAt(state), createdAt: state.meta.createdAt, savedAt: new Date().toISOString(),
       day: Math.floor(state.meta.time / DAY) + 1, playerName: p?.identity.name ?? '', mode: p?.status.mode ?? 'survival', preset: state.meta.settings.preset,
       gameVersion: state.meta.gameVersion, saveVersion: state.version, bytes, chunks: Object.keys(chunks.chunks).length,
     } satisfies WorldMeta);
     await done(tx);
     return { ok: true, id, warnings: res.warnings };
   }
+}
+
+/** The home world's width, even while the players are on another planet. */
+function homeWidth(state: GameState): number {
+  const at = state.world.location;
+  if (!at || at === DEFAULT_HOME) return state.world.width;
+  return state.away?.[DEFAULT_HOME]?.world.width ?? state.world.width;
+}
+
+function awayAt(state: GameState): string | undefined {
+  const at = state.world.location;
+  return at && at !== DEFAULT_HOME ? at : undefined;
 }

@@ -316,6 +316,27 @@ export interface GameState {
   history: HistoryEntry[];
   /** Extension slots for later systems (each system owns one key). Kept JSON-only. */
   ext: Record<string, unknown>;
+  /** Worlds not in play (other planets), each kept whole while nobody is there (see world/travel). */
+  away?: Record<string, AwayWorld>;
+}
+
+/** A world nobody is on: everything that lives on it, frozen until someone comes back. */
+export interface AwayWorld {
+  world: WorldState;
+  objects: Record<string, ObjectState>;
+  creatures: Record<string, CreatureState>;
+  drops: Record<string, DropState>;
+  markets: Record<string, MarketState>;
+  /** Inventories of its objects, settlers, drones and dropped packs. */
+  inventories: Record<string, InventoryState>;
+  /** Its share of `ext` (settlement, drones, trade routes, weather, climate). */
+  ext: Record<string, unknown>;
+  /** Its modified chunks, as a save stores them. */
+  chunks: { palette: { tiles: string[]; walls: string[] }; chunks: Record<string, string> };
+  /** Respawn points players chose on it. */
+  respawn: Record<string, Vec2>;
+  /** Game time it was left at. */
+  left: number;
 }
 
 export const REGION_W = 256;

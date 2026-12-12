@@ -18,6 +18,7 @@ import { stat } from '../../../sim/actor/stats';
 import { audio } from '../../audio';
 import { isMachine, machineSection, machineSignature, type MachineSection } from './machine';
 import { MAX_REQUESTS, logisticsCapable, portsInRange, requestStatus, requestsOf } from '../../../sim/industry/drones';
+import { locationOf } from '../../../sim/world/planets';
 
 const SLOT_ICONS: Record<string, string> = { head: '⛑', body: '👕', hands: '🧤', legs: '👖', feet: '👢', accessory: '💍', accessory2: '💍', mainhand: '🗡', offhand: '🛡', back: '🎒' };
 
@@ -289,10 +290,33 @@ export class ContainerPanel extends SlotPanel {
         h('span.dim', null, t('inv.weight', { w: fmt(inventoryWeight(ctx, box), 1), max: fmt(box.maxWeight, 0) })),
       ),
       ...(o ? this.logisticsRow(o) : []),
+      ...(o ? this.rocketRow(o) : []),
       h('div.section-title', null, t('container.yours')),
       this.grid(0, inv.slots.length),
       h('div.hint', null, t('container.hint')),
     );
+  }
+
+  /** A launch pad: what its rocket still needs, and the way to the orbit map. */
+  private rocketRow(o: ObjectState): HTMLElement[] {
+    const fn = this.content.fn(o.def, 'launchpad');
+    const p = this.player;
+    if (!fn || !p) return [];
+    const ctx = this.session.sim.ctx;
+    const here = locationOf(this.content, ctx.state.world);
+    const box = this.box();
+    const parts = box ? countItem(box, 'rocket_part') : 0, fuel = box ? countItem(box, 'rocket_fuel') : 0;
+    const need = this.content.maps.planets.get(here)?.launchFuel ?? 0;
+    const state = parts < fn.parts ? 'rocket.noRocket' : fuel < need ? 'rocket.needFuel' : 'rocket.ready';
+    return [
+      h('div.section-title', null, t('rocket.title')),
+      h('div.machine-pick.rocket-status', null,
+        h('span', { class: `chip ${parts >= fn.parts ? 'good' : ''}` }, t('rocket.parts', { n: parts, need: fn.parts })),
+        h('span', { class: `chip ${fuel >= need ? 'good' : ''}` }, t('rocket.fuel', { n: fuel, need })),
+        h('span.dim', null, t(state)),
+      ),
+      h('div.row', null, button(t('rocket.openMap'), () => this.host.open('orbit', { objectId: o.id }), 'primary rocket-map')),
+    ];
   }
 
   /**

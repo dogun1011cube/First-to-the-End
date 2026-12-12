@@ -178,7 +178,8 @@ export function updateSpawning(ctx: SimContext): void {
       delete ctx.transient.creatureMotion[c.id];
     }
   }
-  if (!players.length) return;
+  // Nothing lives in empty space.
+  if (!players.length || w.geo.params.void) return;
   const night = isNight(ctx);
   const density = settings.enemies.density ?? 1;
   for (const p of players) {

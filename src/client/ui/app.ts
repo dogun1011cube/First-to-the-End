@@ -20,6 +20,8 @@ import { Simulation } from '../../sim/sim';
 import { createGameState, type CreateWorldOptions } from '../../sim/world/create';
 import type { CreatePlayerInput } from '../../sim/actor/player';
 import { DAY } from '../../sim/state';
+import { departTo } from '../../sim/world/travel';
+import { planetName } from './format';
 import { GameUi } from './game-ui';
 import { titleScreen, type MenuHost } from './menus';
 import { h, clear } from './dom';
@@ -228,6 +230,9 @@ export class App implements MenuHost {
     clear(this.screenEl);
     this.demo = null;
     this.session = session;
+    session.on((e) => {
+      if (e.type === 'travel') void this.travel(session);
+    });
     this.scene.attach(session);
     this.mountGameUi(session);
     input.enabled = true;
@@ -235,6 +240,42 @@ export class App implements MenuHost {
     saveSettings(this.settings);
     const p = session.player;
     if (p && !isNew) this.toast(t('msg.welcome', { name: p.identity.name }), 'good');
+  }
+
+  /**
+   * A rocket lifted off: pack the world being left (with all its modified chunks) into the save,
+   * bring out the world arrived at, start a new simulation there and save at once (the chunk store
+   * is rewritten for the new world; the old one's chunks travel inside the save).
+   */
+  async travel(session: Session): Promise<void> {
+    const trip = session.sim.ctx.transient.travel;
+    if (!trip || this.session !== session) return;
+    this.busy = true;
+    try {
+      for (let i = 0; i < 50 && session.saving; i++) await new Promise((r) => setTimeout(r, 50));
+      this.showLoading(t('travel.flying', { planet: planetName(this.content, trip.to) }));
+      await new Promise((r) => setTimeout(r, 60));
+      const exp = session.sim.world.tiles.exportChunks(false);
+      const { state, chunks } = departTo(session.sim.state, this.content, { palette: exp.palette, chunks: exp.chunks }, trip.to, { rocket: trip.rocket });
+      this.gameUi?.destroy();
+      this.gameUi = null;
+      this.session = null;
+      this.scene.detach();
+      const sim = new Simulation(state, this.content, { chunks });
+      const next = new Session(sim, this.content, session.playerId, this.store, this.settings);
+      next.fullPending = true;
+      this.enter(next, true);
+      // The world in the chunk store is now the new one; a failed save here is retried by autosave.
+      if (this.store) await next.save({ full: true, quiet: true });
+    } catch (e) {
+      // Nothing was swapped (departTo throws before changing anything): stay where we are.
+      clear(this.screenEl);
+      this.toast(t('travel.failed', { err: (e as Error).message }), 'bad');
+      session.sim.ctx.transient.travel = undefined;
+      session.sim.paused = false;
+    } finally {
+      this.busy = false;
+    }
   }
 
   async quitToTitle(): Promise<void> {

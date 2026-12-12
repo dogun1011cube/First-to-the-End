@@ -284,6 +284,8 @@ export type ObjectFunction =
   | { type: 'fuse'; cut?: number }
   /** A lookout: archers stand on its top and shoot raiders from above (`archers`: how many fit). */
   | { type: 'watchtower'; archers: number }
+  /** A rocket stands on it once it holds `parts` rocket parts; fuel in it flies the rocket (see world/rocket). */
+  | { type: 'launchpad'; parts: number }
   | { type: 'droneport'; drones: number; range: number; /** tiles a second */ speed?: number; /** items a drone carries */ carry: number }
   /** Moves items from the storage behind it to the belt or storage in front, `rate` items/s (needs power). */
   | { type: 'inserter'; rate: number }
@@ -316,8 +318,8 @@ export interface ObjectDef {
   light?: [number, number, number];
   functions?: ObjectFunction[];
   requires?: { skills?: string[]; techs?: string[] };
-  /** Procedural sprite id (src/client/art/sprites) and palette. */
-  art: { sprite: string; colors: string[] };
+  /** Procedural sprite id (src/client/art/sprites) and palette; `tall`: drawn this many tiles high (above the footprint). */
+  art: { sprite: string; colors: string[]; tall?: number };
   /** Worldgen-only object (ancient chests, terminals). */
   natural?: boolean;
 }

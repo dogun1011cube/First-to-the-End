@@ -38,6 +38,8 @@ import { registerLogisticsListeners, updateBelts, updateInserters } from './indu
 import { registerFactoryStats, sampleFactory } from './industry/stats';
 import { registerDroneListeners, updateDrones } from './industry/drones';
 import { settlementModule } from './settlement';
+import { updateArrival } from './world/travel';
+import { registerRocketListeners } from './world/rocket';
 
 export const FRAME_DT = 1 / 60;
 const MAX_STEPS_PER_CALL = 12;
@@ -93,6 +95,7 @@ export class Simulation {
     registerFactoryStats(ctx);
     registerDroneListeners(ctx);
     registerPlayerListeners(ctx);
+    registerRocketListeners(ctx);
     this.registerCore();
     for (const m of MODULES) m(this);
     this.scheduler.build();
@@ -117,7 +120,8 @@ export class Simulation {
       },
       hurtTile: (p: PlayerState, dps: number) => damagePlayer(ctx, p, dps * 0.5, 'physical', 'thorns'),
     };
-    this.system({ id: 'physics', tier: 'frame', update: (c, dt) => updatePlayerPhysics(c, dt, hooks) });
+    this.system({ id: 'travel.arrival', tier: 'frame', update: (c) => updateArrival(c) });
+    this.system({ id: 'physics', tier: 'frame', dependsOn: ['travel.arrival'], update: (c, dt) => updatePlayerPhysics(c, dt, hooks) });
     this.system({ id: 'use', tier: 'frame', dependsOn: ['physics'], update: (c, dt) => updateUse(c, dt) });
     this.system({ id: 'creatures', tier: 'frame', update: (c, dt) => updateCreatures(c, dt) });
     this.system({ id: 'projectiles', tier: 'frame', update: (c, dt) => updateProjectiles(c, dt) });

@@ -481,7 +481,10 @@ export class WorldScene extends Phaser.Scene {
 
     const biome = world.biomeAt(wx);
     const tint = biome.colors?.mid ? hex(biome.colors.mid) : hex('#5a8a5a');
-    this.sky.update(dt, sw, sh, el, dayFraction(time), wdef.cloud, depth, cx * zoom, cy * zoom, tint, this.effects.flash);
+    // Thin air shows the biome's own sky colours (Ember's rust); no air shows black space.
+    const air = world.geo.params.atmosphere ?? 1;
+    const alien = air < 0.5 && biome.colors ? { air, sky: hex(biome.colors.sky), horizon: hex(biome.colors.horizon) } : air < 0.5 ? { air } : undefined;
+    this.sky.update(dt, sw, sh, el, dayFraction(time), wdef.cloud, depth, cx * zoom, cy * zoom, tint, this.effects.flash, alien, !!world.geo.params.void);
     // Weather particles near the surface only.
     const outside = depth < 10;
     let precip: 'rain' | 'snow' | 'sand' | null = outside ? precipitationAt(ctx, wx, Math.max(0, this.camY)) : null;
