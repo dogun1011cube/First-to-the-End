@@ -4331,6 +4331,38 @@
   }
  },
  {
+  "id": "signal_belt",
+  "category": "power",
+  "inputs": [
+   {
+    "item": "conveyor_belt",
+    "count": 1
+   },
+   {
+    "item": "circuit",
+    "count": 1
+   },
+   {
+    "item": "wire",
+    "count": 2
+   }
+  ],
+  "outputs": [
+   {
+    "item": "signal_belt",
+    "count": 1
+   }
+  ],
+  "time": 4,
+  "xp": 4,
+  "station": "electronics",
+  "requires": {
+   "techs": [
+    "electronics"
+   ]
+  }
+ },
+ {
   "id": "steam_engine",
   "category": "power",
   "inputs": [

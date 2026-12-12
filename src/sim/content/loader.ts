@@ -266,6 +266,7 @@ function crossValidate(db: ContentDB): string[] {
       }
       if (f.type === 'door' && f.auto !== undefined && !(Number(f.auto) > 0)) e.push(`object ${b.id}: door auto must be > 0 seconds`);
       if (f.type === 'watchtower' && (b.solid !== 'top' || b.ladder === undefined || b.size[1] < 4)) e.push(`object ${b.id}: a watchtower needs a solid top, a ladder and at least 4 rows`);
+      if (f.type === 'gate' && !(b.functions ?? []).some((g) => g.type === 'conveyor' && !g.ramp)) e.push(`object ${b.id}: a gate must also be a flat conveyor`);
       if ((f.type === 'sorter' || f.type === 'merger') && !(b.functions ?? []).some((g) => g.type === 'conveyor' && !g.ramp)) e.push(`object ${b.id}: a ${f.type} must also be a flat conveyor`);
       if (f.type === 'inserter') {
         if (!(Number(f.rate) > 0)) e.push(`object ${b.id}: inserter needs rate`);

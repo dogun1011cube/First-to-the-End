@@ -263,6 +263,7 @@ export class ContainerPanel extends SlotPanel {
         toggle: () => { this.cmd({ type: 'fluidToggle', objectId: o.id }, false); this.invalidate(); },
         setPriority: (prio) => { this.cmd({ type: 'setPriority', objectId: o.id, prio }, false); this.invalidate(); },
         fuse: (a) => { this.cmd('replace' in a ? { type: 'replaceFuse', objectId: o.id } : { type: 'setFuseCut', objectId: o.id, cut: a.cut }, false); this.invalidate(); },
+        setCondition: (c) => { this.cmd({ type: 'setCondition', objectId: o.id, ...(c ? c : {}) }, false); this.invalidate(); },
       })
       : null;
     if (this.machine) this.body.appendChild(this.machine.el);

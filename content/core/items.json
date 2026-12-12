@@ -4671,6 +4671,30 @@
   }
  },
  {
+  "id": "signal_belt",
+  "name": {
+   "en": "Signal Belt",
+   "ko": "신호 벨트"
+  },
+  "desc": {
+   "en": "A belt that runs only while its chest condition holds.",
+   "ko": "상자 조건이 맞을 때만 움직이는 벨트입니다."
+  },
+  "category": "placeable",
+  "material": "iron",
+  "stackSize": 99,
+  "weight": 1,
+  "volume": 2,
+  "value": 42,
+  "color": "#4ac0e0",
+  "art": {
+   "shape": "object"
+  },
+  "place": {
+   "object": "signal_belt"
+  }
+ },
+ {
   "id": "steam_engine",
   "name": {
    "en": "Steam Engine",

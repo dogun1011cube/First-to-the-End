@@ -24,6 +24,7 @@ import { inReach, tillError } from '../../sim/actor/use';
 import { powerLinks } from '../../sim/industry/power';
 import { fluidFn, fluidNetworkOf } from '../../sim/industry/fluids';
 import { droneList } from '../../sim/industry/drones';
+import { conditionHolds } from '../../sim/industry/circuits';
 import { LIQ_LAVA, LIQ_OIL } from '../../sim/world/constants';
 import { beltAt } from '../../sim/world/belts';
 import { wrapDx } from '../../sim/world/constants';
@@ -201,6 +202,9 @@ export class EntityRenderer {
       if (fluid && fluid.role !== 'pump' && fluid.role !== 'intake') {
         frame = this.fluidFrame(ctx, o, fluid.role, spr.frames.length, spr.fps);
         this.drawFluid(ctx, o, fluid.role, x, def.size);
+      } else if (ctx.content.fn(o.def, 'gate')) {
+        // Signal belts: running frames with a green lamp, or the last frame (red lamp) while held.
+        frame = conditionHolds(ctx, o) ? Math.floor(this.time / spr.fps) % (spr.frames.length - 1) : spr.frames.length - 1;
       } else if (ctx.content.fn(o.def, 'conveyor')) {
         // Belts run in one phase so the chevrons flow across tile joins.
         frame = Math.floor(this.time / spr.fps) % spr.frames.length;

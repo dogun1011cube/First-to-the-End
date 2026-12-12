@@ -25,6 +25,7 @@ import { canUseObject } from '../world/objects';
 import { LIQ_FULL, LIQ_LAVA, LIQ_OIL, LIQ_WATER } from '../world/constants';
 import { oilUnder } from '../world/oil';
 import { registerFluidSupply, sinkShare, registerSinkDemand, registerSourceFeed, type PowerFn, type SourceFeed } from './power';
+import { conditionHolds } from './circuits';
 
 export type FluidFn = Extract<ObjectFunction, { type: 'fluid' }>;
 
@@ -161,6 +162,7 @@ export function outletCell(ctx: SimContext, o: ObjectState): [number, number] {
 
 /** Whether a pump has something to do (power demand): liquid to take and room to put it. */
 export function pumpWants(ctx: SimContext, o: ObjectState): boolean {
+  if (!conditionHolds(ctx, o)) return false;
   const n = fluidNetworkOf(ctx, o.id);
   if (!n || n.amount >= n.capacity) return false;
   return intakeAvailable(ctx, o, n.type).amount > 0;
@@ -173,6 +175,7 @@ export function wellRichness(ctx: SimContext, o: ObjectState): number {
 
 /** Whether a pump jack has something to do: oil under it and room for oil in its network. */
 export function wellWants(ctx: SimContext, o: ObjectState): boolean {
+  if (!conditionHolds(ctx, o)) return false;
   const n = fluidNetworkOf(ctx, o.id);
   if (!n || n.amount >= n.capacity || (n.type && n.type !== LIQ_OIL)) return false;
   return wellRichness(ctx, o) > 0;
@@ -216,6 +219,7 @@ export function updateFluids(ctx: SimContext, dt: number): void {
         const sat = ctx.content.fn(o.def, 'power') ? sinkShare(ctx, o) : 1;
         const room = n.capacity - n.amount;
         const avail = intakeAvailable(ctx, o, n.type);
+        if (!conditionHolds(ctx, o)) { o.state.status = 'waiting'; o.state.running = false; continue; }
         if (avail.amount <= 0) { o.state.status = 'no_liquid'; o.state.running = false; continue; }
         if (room <= 0) { o.state.status = 'full'; o.state.running = false; continue; }
         if (sat <= 0) { o.state.status = 'no_power'; o.state.running = false; continue; }
@@ -236,6 +240,7 @@ export function updateFluids(ctx: SimContext, dt: number): void {
         const sat = sinkShare(ctx, o);
         const rich = wellRichness(ctx, o);
         const stop = (status: string) => { o.state.status = status; o.state.running = false; };
+        if (!conditionHolds(ctx, o)) { stop('waiting'); continue; }
         if (rich <= 0) { stop('no_oil'); continue; }
         if (n.type && n.type !== LIQ_OIL) { stop('wrong_liquid'); continue; }
         if (n.amount >= n.capacity) { stop('full'); continue; }
@@ -252,7 +257,7 @@ export function updateFluids(ctx: SimContext, dt: number): void {
     for (const o of objs) {
       const f = fluidFn(ctx, o.def)!;
       if (f.role === 'outlet') {
-        if (o.state.closed || n.amount <= 0) { o.state.running = false; continue; }
+        if (o.state.closed || n.amount <= 0 || !conditionHolds(ctx, o)) { o.state.running = false; continue; }
         const [x, y] = outletCell(ctx, o);
         const a = T.liq(x, y), t = T.liqType(x, y);
         if (ctx.world.solidAt(x, y) || (a > 0 && t !== n.type)) { o.state.running = false; continue; }

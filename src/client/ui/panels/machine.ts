@@ -26,15 +26,16 @@ import { LIQ_FULL, wrapDx } from '../../../sim/world/constants';
 import { FUSE_ITEM, FUSE_RESET, fuseCut, fuseFn } from '../../../sim/industry/overload';
 import { countItem } from '../../../sim/actor/inventory';
 import { lifeFn } from '../../../sim/world/lifesupport';
+import { FILL, MAX_COUNT, circuitKind, circuitReading, conditionOf, watchedChest, type CircuitKind } from '../../../sim/industry/circuits';
 
 export function isMachine(session: Session, o: ObjectState | undefined): boolean {
-  return !!o && (!!powerFn(session.sim.ctx, o.def) || !!fluidFn(session.sim.ctx, o.def) || !!sorterFn(session.sim.ctx, o.def));
+  return !!o && (!!powerFn(session.sim.ctx, o.def) || !!fluidFn(session.sim.ctx, o.def) || !!sorterFn(session.sim.ctx, o.def) || !!circuitKind(session.sim.ctx, o.def));
 }
 
 export function machineSignature(session: Session, o: ObjectState): string {
   const st = o.state;
   const fl = fluidFn(session.sim.ctx, o.def) ? fluidNetworkOf(session.sim.ctx, o.id) : undefined;
-  return `${st.recipe ?? ''}|${st.status ?? ''}|${st.prio ?? ''}|${st.powered ?? ''}|${st.blown ?? ''}|${st.cut ?? ''}|${st.tripped ?? ''}|${st.running ?? ''}|${st.dir ?? ''}|${st.filter ?? ''}|${networkOf(session.sim.ctx, o.id)?.members.length ?? 0}|${st.closed ?? ''}|${fl?.members.length ?? ''}`;
+  return `${st.cond ?? ''}|${st.recipe ?? ''}|${st.status ?? ''}|${st.prio ?? ''}|${st.powered ?? ''}|${st.blown ?? ''}|${st.cut ?? ''}|${st.tripped ?? ''}|${st.running ?? ''}|${st.dir ?? ''}|${st.filter ?? ''}|${networkOf(session.sim.ctx, o.id)?.members.length ?? 0}|${st.closed ?? ''}|${fl?.members.length ?? ''}`;
 }
 
 export interface MachineActions {
@@ -47,6 +48,8 @@ export interface MachineActions {
   setPriority(prio: number): void;
   /** Fuse box: put in a new fuse, or choose which priorities it cuts (3 low, 2 normal and low). */
   fuse(action: { replace: true } | { cut: number }): void;
+  /** Set or clear (null) a circuit condition. */
+  setCondition(c: { item: string; op: '<' | '>'; count: number } | null): void;
 }
 
 /** "3 right, 2 up" from the machine to where its air leaks. */
@@ -374,6 +377,8 @@ export function machineSection(session: Session, o: ObjectState, act: MachineAct
       el.appendChild(h('div.hint', null, t('fluid.refineryHint')));
     } else el.appendChild(h('div.hint', null, t('machine.crafterHint')));
   }
+  const kind = circuitKind(ctx, o.def);
+  if (kind) circuitSection(session, o, kind, act, el, live);
   const refresh = () => { for (const fn of live) fn(); };
   refresh();
   return { el, refresh };
@@ -423,7 +428,61 @@ export class MachinePanel extends Panel {
       toggle: () => { this.cmd({ type: 'fluidToggle', objectId: o.id }, false); this.invalidate(); },
       setPriority: (prio) => { this.cmd({ type: 'setPriority', objectId: o.id, prio }, false); this.invalidate(); },
       fuse: (a) => { this.cmd('replace' in a ? { type: 'replaceFuse', objectId: o.id } : { type: 'setFuseCut', objectId: o.id, cut: a.cut }, false); this.invalidate(); },
+      setCondition: (c) => { this.cmd({ type: 'setCondition', objectId: o.id, ...(c ? c : {}) }, false); this.invalidate(); },
     });
     this.body.appendChild(this.section.el);
   }
+}
+
+/**
+ * The circuit condition of an inserter, signal belt or pump: what to count, `<` or `>`, how many,
+ * and the live reading. A signal belt also gets its direction switch here (right-click opens this).
+ */
+function circuitSection(session: Session, o: ObjectState, kind: CircuitKind, act: MachineActions, el: HTMLElement, live: Array<() => void>): void {
+  const ctx = session.sim.ctx;
+  const gate = !!ctx.content.fn(o.def, 'gate');
+  if (gate) {
+    el.appendChild(h('div.machine-pick', null, h('span', null, t('machine.dir')), h('span', null, dirOf(o) === 1 ? t('machine.dirRight') : t('machine.dirLeft')),
+      button(t('machine.flip'), () => act.rotate(), 'small')));
+  }
+  const cur = conditionOf(o);
+  el.appendChild(h('div.machine-head', null, t('circuit.title')));
+  let item = cur?.item ?? (kind === 'fill' ? FILL : '');
+  const row = h('div.machine-pick.circuit-row');
+  if (kind === 'items') {
+    const items = new Set<string>();
+    const chest = watchedChest(ctx, o);
+    if (chest?.inventoryId) for (const st of ctx.state.inventories[chest.inventoryId]?.slots ?? []) if (st) items.add(st.item);
+    const p = session.player;
+    if (p) for (const st of ctx.state.inventories[p.inventoryId]?.slots ?? []) if (st) items.add(st.item);
+    if (cur) items.add(cur.item);
+    items.delete('death_pack');
+    const sel = h('select.machine-filter.circuit-item', { 'aria-label': t('circuit.item') }) as HTMLSelectElement;
+    sel.appendChild(h('option', { value: '' }, t('circuit.none')));
+    for (const it of [...items].sort((a, b) => itemName(session.content, a).localeCompare(itemName(session.content, b)))) sel.appendChild(h('option', { value: it }, itemName(session.content, it)));
+    sel.value = item;
+    sel.addEventListener('change', () => { item = sel.value; if (!item) act.setCondition(null); });
+    row.appendChild(sel);
+  } else row.appendChild(h('span', null, t('circuit.fill')));
+  const op = h('select.circuit-op', { 'aria-label': t('circuit.op') }) as HTMLSelectElement;
+  for (const v of ['<', '>'] as const) op.appendChild(h('option', { value: v }, v));
+  op.value = cur?.op ?? '<';
+  const count = h('input.circuit-count', { type: 'number', min: '0', max: String(kind === 'fill' ? 100 : MAX_COUNT), value: String(cur?.count ?? (kind === 'fill' ? 50 : 100)), 'aria-label': t('circuit.count') }) as HTMLInputElement;
+  const apply = button(t('circuit.apply'), () => {
+    if (!item) return act.setCondition(null);
+    act.setCondition({ item, op: op.value as '<' | '>', count: Math.max(0, Math.floor(Number(count.value) || 0)) });
+  }, 'small');
+  row.append(op, count, apply);
+  if (cur) row.appendChild(button(t('circuit.clear'), () => act.setCondition(null), 'small'));
+  el.appendChild(row);
+  const status = h('div.machine-status');
+  live.push(() => {
+    const c = conditionOf(o);
+    const r = circuitReading(ctx, o);
+    if (!c || !r) { status.textContent = t('circuit.off'); status.classList.remove('bad'); return; }
+    const what = c.item === FILL ? t('circuit.fillNow', { n: r.value ?? 0 }) : r.value === null ? '' : t('circuit.countNow', { item: itemName(session.content, c.item), n: r.value, chest: r.chest ? objectName(session.content, ctx.state.objects[r.chest]?.def ?? '') : '' });
+    status.textContent = r.value === null ? t(c.item === FILL ? 'circuit.noPipe' : 'circuit.noChest') : `${what} ${c.op} ${c.count} → ${t(r.ok ? 'circuit.run' : 'circuit.hold')}`;
+    status.classList.toggle('bad', !r.ok);
+  });
+  el.append(status, h('div.hint', null, t(kind === 'fill' ? 'circuit.hintFill' : ctx.content.fn(o.def, 'inserter') ? 'circuit.hintInserter' : 'circuit.hintBelt')));
 }

@@ -445,3 +445,8 @@ details.advanced summary { cursor: pointer; color: var(--dim); }
 .orbit-return.warn { color: #f0c060; }
 .orbit-launch[disabled] { opacity: 0.5; cursor: not-allowed; }
 @media (max-width: 720px) { .orbit { grid-template-columns: 1fr; } .orbit-canvas { width: 100%; height: auto; } }
+/* Circuit conditions */
+.machine-head { font-weight: 600; margin-top: 8px; font-size: 12px; color: var(--dim, #a8b0bc); text-transform: none; }
+.circuit-row .circuit-op { flex: 0 0 auto; width: 44px; }
+.circuit-row .circuit-count { width: 72px; flex: 0 0 auto; }
+.circuit-row .btn.small { margin-left: 0; }

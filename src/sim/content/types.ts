@@ -256,6 +256,8 @@ export type ObjectFunction =
   | { type: 'bed' }
   /** `airtight`: holds air in when closed (see world/lifesupport); `auto`: closes itself this many seconds after opening. */
   | { type: 'door'; hp?: number; airtight?: boolean; auto?: number }
+  /** A conveyor that carries only while its circuit condition holds (see industry/circuits). */
+  | { type: 'gate' }
   /** Oxygen generator: with power, a sealed room of up to `area` tiles around it holds air kept at least `warm` °C. */
   | { type: 'lifesupport'; area: number; warm?: number }
   /** A wall piece monsters batter (to `hp`) rather than climb; settlers cannot pass it (see world/doors). */

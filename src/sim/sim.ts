@@ -41,6 +41,7 @@ import { settlementModule } from './settlement';
 import { updateArrival } from './world/travel';
 import { registerRocketListeners } from './world/rocket';
 import { updateLifeSupport } from './world/lifesupport';
+import { updateCircuits } from './industry/circuits';
 
 export const FRAME_DT = 1 / 60;
 const MAX_STEPS_PER_CALL = 12;
@@ -133,8 +134,9 @@ export class Simulation {
     this.system({ id: 'survival', tier: 'fast', update: (c, dt) => survivalUpdate(c, dt) });
     this.system({ id: 'spawning', tier: 'fast', update: (c) => updateSpawning(c) });
     this.system({ id: 'exploration', tier: 'fast', update: (c) => updateExploration(c) });
-    this.system({ id: 'inserters', tier: 'fast', update: (c, dt) => updateInserters(c, dt) });
-    this.system({ id: 'fluids', tier: 'fast', update: (c, dt) => updateFluids(c, dt) });
+    this.system({ id: 'circuits', tier: 'fast', update: (c) => updateCircuits(c) });
+    this.system({ id: 'inserters', tier: 'fast', dependsOn: ['circuits'], update: (c, dt) => updateInserters(c, dt) });
+    this.system({ id: 'fluids', tier: 'fast', dependsOn: ['circuits'], update: (c, dt) => updateFluids(c, dt) });
     this.system({ id: 'drones', tier: 'fast', update: (c, dt) => updateDrones(c, dt) });
     this.system({ id: 'calendar', tier: 'medium', update: (c) => this.calendar(c) });
     this.system({ id: 'weather', tier: 'medium', dependsOn: ['calendar'], update: (c) => updateWeather(c) });

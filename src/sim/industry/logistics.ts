@@ -34,6 +34,7 @@ import { spawnDrop } from '../world/drops';
 import { wrapDx } from '../world/constants';
 import { beltAt, dirOf } from '../world/belts';
 import { crafterFn, fuelValue, powerFn, powerNetworks, sinkShare } from './power';
+import { conditionHolds } from './circuits';
 
 export { beltAt, dirOf };
 
@@ -192,7 +193,9 @@ export function updateBelts(ctx: SimContext, dt: number): void {
     const key = `${b.o.y}:${b.dir}`;
     let g = groups.get(key);
     if (!g) groups.set(key, (g = []));
-    g.push({ d, belt: b.o, dir: b.dir, speed: b.speed });
+    // A signal belt stands still while its condition does not hold.
+    const speed = ctx.content.fn(b.o.def, 'gate') && !conditionHolds(ctx, b.o) ? 0 : b.speed;
+    g.push({ d, belt: b.o, dir: b.dir, speed });
   }
   const W = ctx.world.width;
   for (const g of groups.values()) {
@@ -262,7 +265,7 @@ export function updateBelts(ctx: SimContext, dt: number): void {
 
 // ───────────────────────── inserters ─────────────────────────
 
-export type InserterStatus = 'working' | 'no_source' | 'no_target' | 'empty' | 'blocked';
+export type InserterStatus = 'working' | 'no_source' | 'no_target' | 'empty' | 'blocked' | 'waiting';
 
 interface InserterPlan {
   status: InserterStatus;
@@ -304,7 +307,7 @@ export function inserterSource(ctx: SimContext, o: ObjectState): ObjectState | u
 
 /** Whether an inserter has something to move (used by the power system to count its demand). */
 export function inserterReady(ctx: SimContext, o: ObjectState): InserterStatus {
-  const st = plan(ctx, o).status;
+  const st = conditionHolds(ctx, o) ? plan(ctx, o).status : 'waiting';
   o.state.status = st;
   return st;
 }
@@ -334,6 +337,7 @@ export function updateInserters(ctx: SimContext, dt: number): void {
       const f = inserterFn(ctx, o.def);
       if (!f) continue;
       const share = sinkShare(ctx, o);
+      if (!conditionHolds(ctx, o)) { o.state.status = 'waiting'; continue; }
       if (o.state.status !== 'working' || share <= 0) continue;
       const prog = Number(o.state.progress ?? 0) + dt * f.rate * share;
       if (prog < 1) { o.state.progress = prog; continue; }

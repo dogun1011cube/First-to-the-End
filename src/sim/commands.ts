@@ -25,6 +25,7 @@ import { setLogistics } from './industry/drones';
 import { replaceFuse, setFuseCut } from './industry/overload';
 import { rotateObject, setInserterFilter } from './industry/logistics';
 import { toggleFluid } from './industry/fluids';
+import { setCondition } from './industry/circuits';
 
 export type Command = { type: string; [k: string]: unknown };
 
@@ -188,6 +189,10 @@ registerCommand('setLogistics', { schema: S.obj({ type: str, objectId: str, mode
 registerCommand('setPriority', { schema: S.obj({ type: str, objectId: str, prio: S.int({ min: 1, max: 3 }) }), run: (ctx, p, c) => setPriority(ctx, p, c.objectId, c.prio) });
 registerCommand('rotate', { schema: S.obj({ type: str, objectId: str }), run: (ctx, p, c) => rotateObject(ctx, p, c.objectId) });
 registerCommand('fluidToggle', { schema: S.obj({ type: str, objectId: str }), run: (ctx, p, c) => toggleFluid(ctx, p, c.objectId) });
+registerCommand('setCondition', {
+  schema: S.obj({ type: str, objectId: str, item: S.opt(S.str({ maxLength: 64 })), op: S.opt(S.str({ enum: ['<', '>'] })), count: S.opt(S.num({ min: 0, max: 99999 })) }),
+  run: (ctx, p, c) => setCondition(ctx, p, c.objectId, c.item, c.op, c.count),
+});
 registerCommand('setFilter', { schema: S.obj({ type: str, objectId: str, item: S.opt(S.str()) }), run: (ctx, p, c) => setInserterFilter(ctx, p, c.objectId, c.item ?? null) });
 registerCommand('buy', { schema: S.obj({ type: str, market: str, item: str, count: int }), run: (ctx, p, c) => buyFromMarket(ctx, p, c.market, c.item, c.count) });
 registerCommand('openTradeRoute', {

@@ -524,6 +524,14 @@ const OBJ: Record<string, ObjPainter> = {
     b.vline(3, 3, H - 1, p[3]!); b.vline(4, 3, H - 1, shade(p[3]!, 0.6));
     b.set(2, 0, p[3]!); b.set(5, 0, p[3]!);
   },
+  gatebelt(b, p, f, W, H) {
+    // A flat belt with a signal lamp in its frame: frames 0-3 run (green), frame 4 stands (red).
+    const held = f >= 4;
+    OBJ.belt!(b, p, held ? 0 : f, W, H);
+    b.rect(2, 4, 4, 2, p[0]!);
+    b.rect(3, 4, 2, 1, held ? hex('#e04040') : hex('#6ad070'));
+    b.set(3, 5, held ? hex('#801818') : hex('#2a7030'));
+  },
   inserter(b, p, f, W, H) {
     // Base with a direction arrow, a pillar and a swinging arm. Frame 0 = idle (arm back);
     // 1..4 = one swing back → front → back. Drawn facing right; mirrored for left.
@@ -679,6 +687,8 @@ const OBJ_FRAMES: Record<string, { n: number; fps: number }> = {
   // Launch pads: empty, rocket standing, rocket fuelled (chosen by the pad's state, not animated).
   launchpad: { n: 3, fps: 0 },
   oxygen: { n: 4, fps: 0.2 },
+  // Signal belts: four running frames (as a belt) and one held.
+  gatebelt: { n: 5, fps: 0.1 },
 };
 
 export function paintObject(def: ObjectDef): SpriteFrames {
