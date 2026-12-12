@@ -20,6 +20,7 @@ import { h, clear } from './dom';
 import { bar, setBar, fillSlot, slotEl, button, type BarEls } from './widgets';
 import { bindItemTip } from './tooltip';
 import type { ClientSettings } from '../settings';
+import { airAt } from '../../sim/world/lifesupport';
 
 export class Hud {
   readonly root: HTMLElement;
@@ -234,14 +235,15 @@ export class Hud {
     const time = ctx.state.meta.time;
     const season = seasonOf(time).season;
     const weather = weatherAt(ctx, x).kind;
-    const temp = localTemperature(ctx, x, y - 1);
+    const room = airAt(ctx, x, y - 1);
+    const temp = room === undefined ? localTemperature(ctx, x, y - 1) : Math.max(room, localTemperature(ctx, x, y - 1));
     const depthM = Math.round(y - surface);
     const zoneText = hasKey(`zone.${zone}`) ? t(`zone.${zone}`) : zone;
     clear(this.info);
     this.info.append(
       h('div.info-time', null, t('hud.day', { d: dayNumber(time) + 1, time: clockText(time) })),
       h('div', null, `${t(`season.${season}`)} · ${t(`weather.${weather}`)} · ${fmt(temp, 0)}°C`),
-      h('div', null, depthM > 0 ? t('hud.depth', { zone: zoneText, d: depthM }) : t('hud.surfaceAlt', { zone: zoneText, d: -depthM })),
+      h('div', null, W.geo.params.void ? t(room === undefined ? 'hud.space' : 'hud.spaceRoom') : depthM > 0 ? t('hud.depth', { zone: zoneText, d: depthM }) : t('hud.surfaceAlt', { zone: zoneText, d: -depthM })),
       h('div.info-biome', null, biomeName(content, W.biomeAt(x).id)),
     );
     if (p.status.mode === 'creative') this.info.append(h('div.badge', null, t('hud.creative')));

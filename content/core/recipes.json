@@ -2488,6 +2488,109 @@
   }
  },
  {
+  "id": "airlock",
+  "category": "space",
+  "inputs": [
+   {
+    "item": "hull_plate",
+    "count": 3
+   },
+   {
+    "item": "steel_frame",
+    "count": 1
+   },
+   {
+    "item": "circuit",
+    "count": 1
+   }
+  ],
+  "outputs": [
+   {
+    "item": "airlock",
+    "count": 1
+   }
+  ],
+  "time": 10,
+  "station": "assembler",
+  "xp": 10,
+  "energy": 400,
+  "requires": {
+   "techs": [
+    "orbital_mechanics"
+   ]
+  }
+ },
+ {
+  "id": "oxygen_generator",
+  "category": "space",
+  "inputs": [
+   {
+    "item": "hull_plate",
+    "count": 4
+   },
+   {
+    "item": "fluid_tank",
+    "count": 1
+   },
+   {
+    "item": "motor",
+    "count": 2
+   },
+   {
+    "item": "circuit",
+    "count": 3
+   }
+  ],
+  "outputs": [
+   {
+    "item": "oxygen_generator",
+    "count": 1
+   }
+  ],
+  "time": 16,
+  "station": "assembler",
+  "xp": 16,
+  "energy": 800,
+  "requires": {
+   "techs": [
+    "orbital_mechanics"
+   ]
+  }
+ },
+ {
+  "id": "solar_wing",
+  "category": "power",
+  "inputs": [
+   {
+    "item": "solar_cell",
+    "count": 10
+   },
+   {
+    "item": "steel_frame",
+    "count": 2
+   },
+   {
+    "item": "wire",
+    "count": 6
+   }
+  ],
+  "outputs": [
+   {
+    "item": "solar_wing",
+    "count": 1
+   }
+  ],
+  "time": 14,
+  "station": "assembler",
+  "xp": 14,
+  "energy": 600,
+  "requires": {
+   "techs": [
+    "orbital_mechanics"
+   ]
+  }
+ },
+ {
   "id": "life_support_unit",
   "category": "space",
   "inputs": [

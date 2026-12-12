@@ -22,9 +22,10 @@ import { canUseObject } from '../../../sim/world/objects';
 import { fluidFn, fluidNetworkOf, liquidName, machineLiquid, wellRichness } from '../../../sim/industry/fluids';
 import { dronesOf, portFn, portsInRange, requestStatus } from '../../../sim/industry/drones';
 import { plansInReach } from '../../../sim/industry/dronebuild';
-import { LIQ_FULL } from '../../../sim/world/constants';
+import { LIQ_FULL, wrapDx } from '../../../sim/world/constants';
 import { FUSE_ITEM, FUSE_RESET, fuseCut, fuseFn } from '../../../sim/industry/overload';
 import { countItem } from '../../../sim/actor/inventory';
+import { lifeFn } from '../../../sim/world/lifesupport';
 
 export function isMachine(session: Session, o: ObjectState | undefined): boolean {
   return !!o && (!!powerFn(session.sim.ctx, o.def) || !!fluidFn(session.sim.ctx, o.def) || !!sorterFn(session.sim.ctx, o.def));
@@ -46,6 +47,16 @@ export interface MachineActions {
   setPriority(prio: number): void;
   /** Fuse box: put in a new fuse, or choose which priorities it cuts (3 low, 2 normal and low). */
   fuse(action: { replace: true } | { cut: number }): void;
+}
+
+/** "3 right, 2 up" from the machine to where its air leaks. */
+function leakWhere(width: number, o: ObjectState): string {
+  if (typeof o.state.leakX !== 'number' || typeof o.state.leakY !== 'number') return '';
+  const dx = wrapDx(o.x, o.state.leakX, width), dy = o.state.leakY - o.y;
+  const parts: string[] = [];
+  if (dx) parts.push(t(dx > 0 ? 'air.right' : 'air.left', { n: Math.abs(dx) }));
+  if (dy) parts.push(t(dy < 0 ? 'air.up' : 'air.down', { n: Math.abs(dy) }));
+  return parts.length ? parts.join(', ') : t('air.here');
 }
 
 const kj = (j: number) => fmt(Math.round(j / 100) / 10);
@@ -104,6 +115,19 @@ export function machineSection(session: Session, o: ObjectState, act: MachineAct
     net.classList.toggle('bad', !!n && (n.demand > 0 && n.satisfaction < 1 || (n.overload ?? 1) > 1 || !!n.cut));
   });
   if (f) el.appendChild(net);
+
+  // Oxygen generator: whether the room holds air, and where it leaks.
+  const life = lifeFn(ctx, o.def);
+  if (life) {
+    const air = h('div.machine-status');
+    live.push(() => {
+      const s = String(o.state.status ?? 'no_power');
+      air.textContent = t(`air.status.${s}`, { n: Number(o.state.room ?? 0), max: life.area, warm: life.warm ?? 18, where: leakWhere(ctx.world.width, o) });
+      air.classList.toggle('bad', s !== 'working');
+    });
+    el.appendChild(air);
+    el.appendChild(h('div.hint', null, t('air.hint', { max: life.area })));
+  }
 
   if (f?.role === 'source') {
     const out = h('div');

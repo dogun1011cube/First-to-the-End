@@ -17,6 +17,7 @@ import { applyEffect, removeByTrigger, setConditional, tickEffects, hasEffect } 
 import { getInventory, inventoryWeight } from './inventory';
 import { damagePlayer, healPlayer } from '../combat/damage';
 import { motionOf, PLAYER_H } from './physics';
+import { airAt } from '../world/lifesupport';
 
 export const DIFFICULTY_MULT: Record<string, number> = { peaceful: 0.5, easy: 0.75, normal: 1, hard: 1.3 };
 const HUNGER_DAYS = 1.6;
@@ -95,7 +96,9 @@ export interface Exposure {
 
 export function exposure(ctx: SimContext, p: PlayerState): Exposure {
   const { x, y } = p.location;
-  const ambient = localTemperature(ctx, x, y - 1);
+  const room = airAt(ctx, x, y - 1);
+  const outside = localTemperature(ctx, x, y - 1);
+  const ambient = room === undefined ? outside : Math.max(outside, room);
   const shelter = shelterAt(ctx, x, y - 1);
   const heat = heatAt(ctx, x, y - 1);
   const m = motionOf(ctx, p);
@@ -112,7 +115,7 @@ export function exposure(ctx: SimContext, p: PlayerState): Exposure {
   const comfortLow = COMFORT_LOW - prot.insulation - stat(ctx, p, 'cold_resist', ['cold']);
   const comfortHigh = COMFORT_HIGH + prot.heat + stat(ctx, p, 'heat_resist', ['hot']);
   const atmo = ctx.state.world.planet.atmosphere ?? 1;
-  const breathable = gearHasTag(ctx, p, 'breathing') || atmo >= 0.5;
+  const breathable = gearHasTag(ctx, p, 'breathing') || atmo >= 0.5 || room !== undefined;
   return { ambient, effective, comfortLow, comfortHigh, shelter, heat, inWater, underwater, raining, breathable };
 }
 

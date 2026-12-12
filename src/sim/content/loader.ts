@@ -259,6 +259,12 @@ function crossValidate(db: ContentDB): string[] {
           if (b.size[0] !== 1 || b.size[1] !== 1 || b.solid !== 'none') e.push(`object ${b.id}: a ramp conveyor must be 1×1 and not solid`);
         } else if (b.size[0] !== 1 || b.size[1] !== 1 || b.solid !== 'top') e.push(`object ${b.id}: a conveyor must be 1×1 with a solid top`);
       }
+      if (f.type === 'lifesupport') {
+        if (!(Number(f.area) >= 4 && Number(f.area) <= 2000)) e.push(`object ${b.id}: lifesupport area must be 4–2000 tiles`);
+        if (b.solid === 'full') e.push(`object ${b.id}: a lifesupport object must not be fully solid (the air fills from its tiles)`);
+        if (!(b.functions ?? []).some((g) => g.type === 'power' && g.role === 'sink')) e.push(`object ${b.id}: lifesupport needs power (sink)`);
+      }
+      if (f.type === 'door' && f.auto !== undefined && !(Number(f.auto) > 0)) e.push(`object ${b.id}: door auto must be > 0 seconds`);
       if (f.type === 'watchtower' && (b.solid !== 'top' || b.ladder === undefined || b.size[1] < 4)) e.push(`object ${b.id}: a watchtower needs a solid top, a ladder and at least 4 rows`);
       if ((f.type === 'sorter' || f.type === 'merger') && !(b.functions ?? []).some((g) => g.type === 'conveyor' && !g.ramp)) e.push(`object ${b.id}: a ${f.type} must also be a flat conveyor`);
       if (f.type === 'inserter') {

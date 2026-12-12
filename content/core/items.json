@@ -939,6 +939,78 @@
   }
  },
  {
+  "id": "airlock",
+  "name": {
+   "en": "Airlock",
+   "ko": "에어록"
+  },
+  "desc": {
+   "en": "An airtight door that closes itself behind you.",
+   "ko": "지나가면 스스로 닫히는, 공기가 새지 않는 문입니다."
+  },
+  "category": "placeable",
+  "material": "steel",
+  "stackSize": 10,
+  "weight": 30,
+  "volume": 6,
+  "value": 420,
+  "color": "#e0b040",
+  "place": {
+   "object": "airlock"
+  },
+  "art": {
+   "shape": "object"
+  }
+ },
+ {
+  "id": "oxygen_generator",
+  "name": {
+   "en": "Oxygen Generator",
+   "ko": "산소 발생기"
+  },
+  "desc": {
+   "en": "Fills a sealed, powered room with breathable warm air.",
+   "ko": "전력이 있으면 밀폐된 방을 숨 쉴 수 있는 따뜻한 공기로 채웁니다."
+  },
+  "category": "placeable",
+  "material": "steel",
+  "stackSize": 5,
+  "weight": 40,
+  "volume": 10,
+  "value": 900,
+  "color": "#8a929c",
+  "place": {
+   "object": "oxygen_generator"
+  },
+  "art": {
+   "shape": "object"
+  }
+ },
+ {
+  "id": "solar_wing",
+  "name": {
+   "en": "Solar Wing",
+   "ko": "태양 날개"
+  },
+  "desc": {
+   "en": "A long solar array: 160 W, day and night in orbit.",
+   "ko": "긴 태양 전지 판입니다. 160W, 궤도에서는 밤낮없이 돌아갑니다."
+  },
+  "category": "placeable",
+  "material": "steel",
+  "stackSize": 10,
+  "weight": 25,
+  "volume": 12,
+  "value": 700,
+  "color": "#28408a",
+  "place": {
+   "object": "solar_wing"
+  },
+  "art": {
+   "shape": "object"
+  }
+ },
+ {
   "id": "thruster_core",
   "name": {
    "en": "Thruster Core",

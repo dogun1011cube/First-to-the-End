@@ -129,6 +129,8 @@ export function windAt(ctx: SimContext, x: number): number {
 
 /** Solar irradiance factor 0..1 (solar power, plant growth). */
 export function sunlight(ctx: SimContext, x: number, time = ctx.now): number {
+  // In orbit the sun never sets behind the ground, and nothing clouds it.
+  if (ctx.world.geo.params.void) return 1;
   const w = WEATHER[weatherAt(ctx, x).kind];
   return clamp(sunElevation(time), 0, 1) * (1 - w.cloud * 0.75);
 }

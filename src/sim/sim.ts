@@ -40,6 +40,7 @@ import { registerDroneListeners, updateDrones } from './industry/drones';
 import { settlementModule } from './settlement';
 import { updateArrival } from './world/travel';
 import { registerRocketListeners } from './world/rocket';
+import { updateLifeSupport } from './world/lifesupport';
 
 export const FRAME_DT = 1 / 60;
 const MAX_STEPS_PER_CALL = 12;
@@ -143,6 +144,7 @@ export class Simulation {
     this.system({ id: 'discovery', tier: 'medium', update: (c) => updateDiscoveries(c) });
     this.system({ id: 'power', tier: 'medium', update: (c, dt) => updatePower(c, dt) });
     this.system({ id: 'factoryStats', tier: 'medium', dependsOn: ['power'], update: (c) => sampleFactory(c) });
+    this.system({ id: 'lifesupport', tier: 'medium', dependsOn: ['power'], update: (c) => updateLifeSupport(c) });
     this.system({ id: 'spoilage', tier: 'slow', update: (c, dt) => updateSpoilage(c, dt) });
     this.system({ id: 'doors.mend', tier: 'slow', update: (c) => { if (c.authority) mendDoors(c); } });
     this.system({ id: 'routes', tier: 'slow', update: (c) => updateRoutes(c) });

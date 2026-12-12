@@ -642,6 +642,21 @@ const OBJ: Record<string, ObjPainter> = {
     b.rect(cx - 2, bot - 4, 5, 4, p[0]!); b.hline(cx - 1, cx + 1, bot, shade(p[0]!, 0.6));
     if (f === 2) { b.set(x0 + 1, top + 16, hex('#6ad070')); b.set(x0 + rw - 2, top + 16, hex('#6ad070')); }
   },
+  oxygen(b, p, f, W, H) {
+    // Upright tank with a glass column; bubbles rise through it while the machine runs.
+    b.rect(1, 2, W - 2, H - 4, p[1]!);
+    b.vline(1, 2, H - 3, p[0]!); b.vline(W - 2, 2, H - 3, p[0]!);
+    b.rect(2, 0, W - 4, 2, p[2]!); b.hline(3, W - 4, 0, p[3]!);
+    b.rect(0, H - 2, W, 2, p[0]!);
+    const gx = 4, gw = W - 8;
+    b.rect(gx, 4, gw, H - 9, f > 0 ? mix(p[3]!, hex('#7ad0f0'), 0.7) : shade(hex('#7ad0f0'), 0.35));
+    b.vline(gx - 1, 4, H - 6, p[0]!); b.vline(gx + gw, 4, H - 6, p[0]!);
+    if (f > 0) for (let i = 0; i < 4; i++) {
+      const y = 4 + ((H - 10) - ((f * 3 + i * 4) % (H - 9)));
+      b.set(gx + 1 + ((i * 3) % (gw - 2)), y, hex('#e8f8ff'));
+    }
+    b.set(W - 3, H - 4, f > 0 ? hex('#6ad070') : hex('#803030'));
+  },
   terminal(b, p, f, W, H) {
     b.rect(2, 4, W - 4, H - 4, p[1]!);
     b.rect(0, H - 3, W, 3, p[0]!);
@@ -663,6 +678,7 @@ const OBJ_FRAMES: Record<string, { n: number; fps: number }> = {
   pipe: { n: 16, fps: 0 }, pump: { n: 3, fps: 0.15 }, outlet: { n: 2, fps: 0 }, sprinkler: { n: 3, fps: 0.2 },
   // Launch pads: empty, rocket standing, rocket fuelled (chosen by the pad's state, not animated).
   launchpad: { n: 3, fps: 0 },
+  oxygen: { n: 4, fps: 0.2 },
 };
 
 export function paintObject(def: ObjectDef): SpriteFrames {

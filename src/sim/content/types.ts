@@ -254,7 +254,10 @@ export type ObjectFunction =
   /** `village`: a storehouse — settlers keep the village's food and tools here first. */
   | { type: 'storage'; slots: number; maxWeight: number; tags?: string[]; village?: boolean }
   | { type: 'bed' }
-  | { type: 'door'; hp?: number }
+  /** `airtight`: holds air in when closed (see world/lifesupport); `auto`: closes itself this many seconds after opening. */
+  | { type: 'door'; hp?: number; airtight?: boolean; auto?: number }
+  /** Oxygen generator: with power, a sealed room of up to `area` tiles around it holds air kept at least `warm` °C. */
+  | { type: 'lifesupport'; area: number; warm?: number }
   /** A wall piece monsters batter (to `hp`) rather than climb; settlers cannot pass it (see world/doors). */
   | { type: 'barrier'; hp?: number }
   /** Where guards gather when a raid comes from this side of the village (see settlement/director). */
