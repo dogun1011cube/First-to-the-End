@@ -45,10 +45,14 @@ src/sim/                 순수 게임 규칙(DOM·Phaser 의존 없음) — 브
   sim.ts                 Simulation: 상태 + 컨텍스트 + 스케줄러 + 시스템 등록
   persistence.ts         세이브 봉투, 검증, 마이그레이션, 콘텐츠 복구
 src/client/
-  art/                   절차적 픽셀 아트(PixelBuf → 캔버스 텍스처): 타일·벽·물체·생물·플레이어·아이콘
-  render/                청크 렌더러, 조명 맵, 하늘·시차 배경, 엔티티, 파티클·날씨
+  art/                   절차적 픽셀 아트(PixelBuf → 캔버스 텍스처): 타일·벽·물체·생물·플레이어·아이콘,
+                         하늘 배경(skyart.ts: 해·달·구름·설산·언덕·떠 있는 섬, 가로로 이음매 없이 반복),
+                         HUD 아이콘(uiicons.ts). 모두 Node에서도 돌아가 tests/client/art.test.ts로 검사
+  render/                청크 렌더러, 조명 맵, 하늘·시차 배경(sky.ts가 바이옴 색·낮밤·날씨로 물들임), 엔티티, 파티클·날씨
   game/                  WorldScene(Phaser 씬), Session(시뮬레이션 + 자동 저장), 입력, 디버그 도구
-  ui/                    DOM UI: 메뉴, HUD, 패널(인벤토리·상자·제작·캐릭터·연구·지도), 툴팁, 포맷터
+  ui/                    DOM UI: 메뉴, HUD(왼쪽 위 초상화·레벨·상태 바·빠른 버튼, 가운데 위 시각·바이옴·기온,
+                         오른쪽 위 미니맵·다음 목표, 왼쪽 아래 메시지, 가운데 아래 단축칸, 오른쪽 아래 창 버튼),
+                         패널(인벤토리·상자·제작·캐릭터·연구·지도), 툴팁, 포맷터. 남색 판·밝은 테두리·금색 강조 테마
   storage/saves.ts       IndexedDB 저장소
   storage/mods.ts        설치한 모드(localStorage)
   i18n.ts, settings.ts, audio.ts

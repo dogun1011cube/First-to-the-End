@@ -20,11 +20,25 @@ type Painter = (b: PixelBuf, p: RGBA[], acc: RGBA[], r: Rng, v: number) => void;
 const fill = (b: PixelBuf, c: RGBA) => b.rect(0, 0, b.w, b.h, c);
 const specks = (b: PixelBuf, r: Rng, c: RGBA, n: number) => { for (let i = 0; i < n; i++) b.set(r.int(0, b.w - 1), r.int(0, b.h - 1), c); };
 
+/** Small grey stone with a highlight, set into soil. */
+function pebble(b: PixelBuf, x: number, y: number): void {
+  b.rect(x, y, 2, 2, hex('#8c909c'));
+  b.set(x, y, hex('#c0c4ce'));
+  b.set(x + 1, y + 1, hex('#5e5a5c'));
+  b.hline(x, x + 1, y + 2, hex('#4a3026', 160));
+}
+
 const PAINTERS: Record<string, Painter> = {
   soil(b, p, _a, r) {
     fill(b, p[1]!);
-    specks(b, r, p[0]!, 7); specks(b, r, p[2]!, 6); specks(b, r, p[3]!, 2);
-    if (r.chance(0.5)) { const x = r.int(1, 5), y = r.int(1, 5); b.rect(x, y, 2, 1, p[2]!); b.set(x, y + 1, p[0]!); }
+    // Warm clumps, dark specks, a short vertical streak (cliff grain) and now and then a pebble.
+    for (let i = 0; i < 2; i++) b.ellipse(r.int(0, 7), r.int(0, 7), r.range(1.3, 2.4), r.range(0.9, 1.5), p[2]!);
+    specks(b, r, p[0]!, 3); specks(b, r, p[3]!, 1);
+    if (r.chance(0.35)) { const x = r.int(0, 7), y = r.int(0, 4); b.vline(x, y, y + r.int(1, 2), p[0]!); }
+    if (r.chance(0.18)) pebble(b, r.int(0, 5), r.int(1, 5));
+  },
+  grass(b, p, a, r, v) {
+    PAINTERS.soil!(b, p, a, r, v);
   },
   mud(b, p, _a, r) {
     fill(b, p[1]!);
@@ -171,15 +185,25 @@ const PAINTERS: Record<string, Painter> = {
     for (let i = 0; i < 2; i++) b.vline(r.int(1, 6), r.int(0, 3), r.int(4, 7), p[1]!);
   },
   leaves(b, p, _a, r) {
+    // Dense foliage: round leaf clusters lit from the upper left, no holes.
     fill(b, p[1]!);
-    for (let i = 0; i < 6; i++) { const x = r.int(0, 6), y = r.int(0, 6); b.rect(x, y, 2, 2, p[2]!); b.set(x, y, p[3]!); }
-    specks(b, r, p[0]!, 6);
-    for (let i = 0; i < 2; i++) b.clearPx(r.int(0, 7), r.int(0, 7));
+    for (let i = 0; i < 3; i++) {
+      const x = r.int(0, 6), y = r.int(0, 6);
+      b.disc(x + 1, y + 1, 1.6, p[2]!);
+      b.set(x, y, p[3]!);
+      b.set(x + 2, y + 2, p[0]!);
+    }
+    specks(b, r, p[0]!, 3);
   },
-  needles(b, p, a, r) {
-    fill(b, p[0]!);
-    for (let i = 0; i < 9; i++) { const x = r.int(0, 7), y = r.int(0, 7); b.line(x, y, x + (r.chance(0.5) ? 1 : -1), y + 1, p[r.int(1, 3)]!); }
-    if (a.length) specks(b, r, a[a.length - 1]!, 3);
+  needles(b, p, _a, r, v) {
+    // Layered boughs: a lit band on top of each tier, a shaded band underneath.
+    fill(b, p[1]!);
+    for (let y = 0; y < TS; y++) {
+      const tier = (y + v) % 4;
+      if (tier === 0) for (let x = 0; x < TS; x++) b.set(x, y, (x + y) % 3 === 0 ? p[3]! : p[2]!);
+      else if (tier === 3) for (let x = 0; x < TS; x++) if ((x + v) % 3 !== 1) b.set(x, y, p[0]!);
+    }
+    specks(b, r, p[2]!, 2);
   },
   fronds(b, p, _a, r) {
     for (let i = 0; i < 4; i++) {
@@ -315,20 +339,34 @@ function applyMask(base: PixelBuf, def: TileDef | WallDef, mask: number, kindCod
     return b;
   }
   if (kindCode === 5 /* leaves */) {
-    // Ragged foliage edges.
+    // Puffy canopy: scalloped edges (two bumps per tile side) with a dark outline, a bright rim
+    // on top and a shaded rim underneath.
+    const ol = shade(p[0]!, 0.62);
+    const bump = (i: number) => [1, 0, 0, 1][(i + variant) % 4]!;
     for (let i = 0; i < TS; i++) {
-      if (mask & M_TOP && r.chance(0.55)) b.clearPx(i, 0);
-      if (mask & M_BOTTOM && r.chance(0.55)) b.clearPx(i, 7);
-      if (mask & M_LEFT && r.chance(0.55)) b.clearPx(0, i);
-      if (mask & M_RIGHT && r.chance(0.55)) b.clearPx(7, i);
+      const d = bump(i);
+      if (mask & M_TOP) { for (let y = 0; y < d; y++) b.clearPx(i, y); b.set(i, d, ol); b.set(i, d + 1, p[3]!); }
+      if (mask & M_BOTTOM) { for (let y = 0; y < d; y++) b.clearPx(i, 7 - y); b.set(i, 7 - d, ol); b.set(i, 6 - d, p[0]!); }
+      if (mask & M_LEFT) { for (let x = 0; x < d; x++) b.clearPx(x, i); if (b.alpha(d, i)) b.set(d, i, ol); }
+      if (mask & M_RIGHT) { for (let x = 0; x < d; x++) b.clearPx(7 - x, i); if (b.alpha(7 - d, i)) { b.set(7 - d, i, ol); if (b.alpha(6 - d, i)) b.set(6 - d, i, mix(b.get(6 - d, i), p[0]!, 0.6)); } }
     }
-    if (mask & M_TOP) for (let i = 0; i < TS; i++) if (b.alpha(i, 1) > 0 && r.chance(0.5)) b.set(i, 1, p[3]!);
-    if (art.accent && mask & M_TOP) { const a = palette(art.accent, 2); for (let i = 0; i < TS; i++) if (b.alpha(i, 0) > 0 || r.chance(0.6)) b.set(i, r.chance(0.7) ? 0 : 1, a[a.length - 1]!); }
+    // Round off outer corners.
+    const corner = (cx: number, cy: number, ix: number, iy: number) => { b.clearPx(cx, cy); b.clearPx(cx + ix, cy); b.clearPx(cx, cy + iy); b.set(cx + ix, cy + iy, ol); };
+    if ((mask & (M_TOP | M_LEFT)) === (M_TOP | M_LEFT)) corner(0, 0, 1, 1);
+    if ((mask & (M_TOP | M_RIGHT)) === (M_TOP | M_RIGHT)) corner(7, 0, -1, 1);
+    if ((mask & (M_BOTTOM | M_LEFT)) === (M_BOTTOM | M_LEFT)) corner(0, 7, 1, -1);
+    if ((mask & (M_BOTTOM | M_RIGHT)) === (M_BOTTOM | M_RIGHT)) corner(7, 7, -1, -1);
+    if (art.accent && mask & M_TOP) {
+      // Snow (or blossom) lying on the canopy.
+      const a = palette(art.accent, 2);
+      for (let i = 0; i < TS; i++) { const d = bump(i) + 1; if (b.alpha(i, d)) b.set(i, d, a[a.length - 1]!); if (r.chance(0.5) && b.alpha(i, d + 1)) b.set(i, d + 1, a[0]!); }
+    }
     return b;
   }
   if (kindCode === 4 /* trunk */) {
-    if (mask & M_LEFT) b.vline(0, 0, 7, shade(p[0]!, 0.8));
-    if (mask & M_RIGHT) b.vline(7, 0, 7, shade(p[0]!, 0.8));
+    const ol = shade(p[0]!, 0.6);
+    if (mask & M_LEFT) { b.vline(0, 0, 7, ol); b.vline(1, 0, 7, mix(b.get(1, 3), p[3]!, 0.45)); }
+    if (mask & M_RIGHT) { b.vline(7, 0, 7, ol); b.vline(6, 0, 7, mix(b.get(6, 3), p[0]!, 0.5)); }
     if (mask & M_TOP && style !== 'stem') { b.hline(1, 6, 0, p[3]!); b.hline(2, 5, 1, p[2]!); }
     return b;
   }
@@ -338,35 +376,38 @@ function applyMask(base: PixelBuf, def: TileDef | WallDef, mask: number, kindCod
     return b;
   }
   if (!EDGE_STYLES_SOLID.has(style) && kindCode !== 1) return b;
-  const outline = shade(p[0]!, 0.72);
-  const hi = mix(p[2]!, p[3]!, 0.6);
-  if (mask & M_TOP) { for (let x = 0; x < TS; x++) { b.set(x, 0, hi); b.set(x, 1, mix(b.get(x, 1), p[3]!, 0.25)); } }
-  if (mask & M_BOTTOM) for (let x = 0; x < TS; x++) b.set(x, 7, outline);
-  if (mask & M_LEFT) for (let y = 0; y < TS; y++) b.set(0, y, mix(b.get(0, y), outline, 0.75));
-  if (mask & M_RIGHT) for (let y = 0; y < TS; y++) b.set(7, y, outline);
-  // Grass / moss fringes.
-  if (style === 'grass' && art.accent) {
+  // Cartoon edges: a dark outline on the sides and bottom, a bright lip on top.
+  const outline = shade(p[0]!, 0.55);
+  const hi = mix(p[2]!, p[3]!, 0.7);
+  const grassy = style === 'grass' && !!art.accent;
+  if (mask & M_TOP && !grassy) { for (let x = 0; x < TS; x++) { b.set(x, 0, hi); b.set(x, 1, mix(b.get(x, 1), p[3]!, 0.3)); } }
+  if (mask & M_BOTTOM) for (let x = 0; x < TS; x++) { b.set(x, 7, outline); b.set(x, 6, mix(b.get(x, 6), outline, 0.35)); }
+  if (mask & M_LEFT) for (let y = 0; y < TS; y++) { b.set(0, y, outline); b.set(1, y, mix(b.get(1, y), p[3]!, 0.25)); }
+  if (mask & M_RIGHT) for (let y = 0; y < TS; y++) { b.set(7, y, outline); b.set(6, y, mix(b.get(6, y), outline, 0.35)); }
+  if (grassy) {
+    // Thick grass cap: bright tips, a lit band, a darker underside with drips and a shadow on the soil.
     const a = palette(art.accent, 4);
     if (mask & M_TOP) {
       for (let x = 0; x < TS; x++) {
-        const d = r.int(2, 3);
-        for (let y = 0; y < d; y++) b.set(x, y, a[y === 0 ? 3 : y === d - 1 ? 1 : 2]!);
-        if (r.chance(0.3)) b.set(x, d, a[0]!);
+        const d = 4 + (r.chance(0.35) ? 1 : 0) + (r.chance(0.15) ? 1 : 0);
+        for (let y = 0; y < d; y++) b.set(x, y, y === 0 ? (r.chance(0.25) ? a[2]! : a[3]!) : y === 1 ? a[2]! : y === d - 1 ? a[0]! : a[1]!);
+        b.set(x, d, mix(b.get(x, d), shade(p[0]!, 0.6), 0.6));
       }
+      if (r.chance(0.6)) { const x = r.int(1, 6); b.set(x, 1, mix(a[3]!, hex('#ffffff'), 0.35)); }
     }
     for (const side of [M_LEFT, M_RIGHT] as const) {
       if (!(mask & side)) continue;
-      const x = side === M_LEFT ? 0 : 7;
-      const d = mask & M_TOP ? r.int(3, 5) : r.int(1, 3);
-      for (let y = 0; y < d; y++) b.set(x, y, a[y === 0 ? 2 : 1]!);
+      const x = side === M_LEFT ? 0 : 7, xi = side === M_LEFT ? 1 : 6;
+      const d = mask & M_TOP ? r.int(4, 6) : r.int(1, 3);
+      for (let y = 0; y < d; y++) { b.set(x, y, a[0]!); b.set(xi, y, a[y === 0 ? 3 : y < d - 1 ? 1 : 0]!); }
     }
   }
-  if (style === 'snow' && mask & M_TOP) b.hline(0, 7, 0, hex('#ffffff'));
+  if (style === 'snow' && mask & M_TOP) { b.hline(0, 7, 0, hex('#ffffff')); b.hline(0, 7, 1, mix(b.get(3, 1), hex('#ffffff'), 0.6)); }
   // Rounded outer corners.
   if ((mask & (M_TOP | M_LEFT)) === (M_TOP | M_LEFT)) b.clearPx(0, 0);
   if ((mask & (M_TOP | M_RIGHT)) === (M_TOP | M_RIGHT)) b.clearPx(7, 0);
-  if ((mask & (M_BOTTOM | M_LEFT)) === (M_BOTTOM | M_LEFT)) b.clearPx(0, 7);
-  if ((mask & (M_BOTTOM | M_RIGHT)) === (M_BOTTOM | M_RIGHT)) b.clearPx(7, 7);
+  if ((mask & (M_BOTTOM | M_LEFT)) === (M_BOTTOM | M_LEFT)) { b.clearPx(0, 7); b.set(1, 6, outline); }
+  if ((mask & (M_BOTTOM | M_RIGHT)) === (M_BOTTOM | M_RIGHT)) { b.clearPx(7, 7); b.set(6, 6, outline); }
   return b;
 }
 

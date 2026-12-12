@@ -47,7 +47,7 @@ export class GameUi implements UiHost {
   private unsub: () => void;
 
   constructor(readonly session: Session, readonly scene: WorldScene, readonly settings: ClientSettings, private readonly cb: GameUiCallbacks) {
-    this.hud = new Hud(session, scene, settings);
+    this.hud = new Hud(session, scene, settings, { toggle: (id) => this.toggle(id), menu: () => this.openPause() });
     this.panels = {
       inventory: new InventoryPanel(this),
       container: new ContainerPanel(this),
@@ -236,6 +236,12 @@ export class GameUi implements UiHost {
 
   private update(dt: number): void {
     this.hud.update(dt);
+    // Docked panels take the screen edges: hide the minimap column under the right dock, and the
+    // whole corner furniture while a center panel is up.
+    const open = (ids: string[]) => ids.some((id) => this.panels[id]?.isOpen);
+    this.root.classList.toggle('right-open', open(['crafting']));
+    this.root.classList.toggle('left-open', open(['inventory', 'container', 'machine']));
+    this.root.classList.toggle('center-open', open(CENTER));
     for (const p of Object.values(this.panels)) p.update(dt);
   }
 }

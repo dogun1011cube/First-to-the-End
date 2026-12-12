@@ -66,6 +66,7 @@ describe('i18n', () => {
     const { db } = loadGameContent();
     const need = [
       ...ACHIEVEMENTS.map((a) => `ach.${a.id}`),
+      ...ACHIEVEMENTS.map((a) => `goal.${a.id}`),
       ...[...new Set([...db.maps.skills.values()].map((s) => s.category))].map((c) => `skillcat.${c}`),
       ...[...new Set([...db.maps.techs.values()].map((x) => x.field))].map((f) => `field.${f}`),
       ...[...new Set([...db.maps.techs.values()].flatMap((x) => x.unlocks?.capabilities ?? []))].map((c) => `cap.${c}`),

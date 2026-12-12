@@ -240,7 +240,7 @@ function blend(d: number, s: number, a: number): number {
 
 // Little-endian ABGR packed colors.
 const pack = (r: number, g: number, b: number, a: number) => ((a << 24) | (b << 16) | (g << 8) | r) >>> 0;
-const WATER = pack(38, 110, 214, 150), WATER_TOP = pack(150, 200, 255, 190), WATER_DEEP = pack(28, 86, 186, 165);
+const WATER = pack(58, 150, 236, 150), WATER_TOP = pack(225, 245, 255, 235), WATER_DEEP = pack(40, 118, 214, 165), WATER_LIT = pack(150, 214, 255, 175);
 const LAVA = pack(236, 92, 18, 245), LAVA_TOP = pack(255, 210, 90, 255), LAVA_HOT = pack(255, 150, 40, 250);
 const OIL = pack(30, 24, 20, 235), OIL_TOP = pack(120, 96, 70, 245), OIL_SHEEN = pack(70, 58, 84, 235);
 
@@ -250,6 +250,7 @@ function drawLiquid(dst: Uint32Array, dx: number, dy: number, h: number, type: n
     for (let x = 0; x < TS; x++) {
       let c: number;
       if (surface && y === TS - h) c = lava ? LAVA_TOP : oil ? OIL_TOP : WATER_TOP;
+      else if (surface && y === TS - h + 1 && !lava && !oil) c = ((x + hash) & 3) === 0 ? WATER_TOP : WATER_LIT;
       else if (lava) c = ((x + y + hash) & 7) === 0 ? LAVA_HOT : LAVA;
       else if (oil) c = ((x * 5 + y * 3 + hash) & 15) === 0 ? OIL_SHEEN : OIL;
       else c = ((x * 3 + y * 5 + hash) & 15) === 0 ? WATER_DEEP : WATER;

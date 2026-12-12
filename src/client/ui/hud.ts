@@ -1,7 +1,10 @@
 /**
- * In-game HUD: vitals, hotbar (click to select), world info (day, time, season, weather,
- * temperature, zone/depth, biome), toasts, the name of whatever is under the cursor, the death
- * screen, autosave indicator, FPS and the F3 diagnostics overlay.
+ * In-game HUD, laid out like a cozy storybook game: a player card (portrait, level, vital bars,
+ * quick panel buttons) top left; a pill with time, biome and temperature top center; a minimap and
+ * the next goals (closest unearned achievements) top right; a message box bottom left; the
+ * numbered hotbar bottom center and the inventory / crafting / map / menu buttons bottom right.
+ * Also the name of whatever is under the cursor, the boss bar, the death screen, autosave
+ * indicator, FPS and the F3 diagnostics overlay.
  */
 import type { Session } from '../game/session';
 import type { WorldScene } from '../game/scene';
@@ -17,10 +20,22 @@ import { isWatered } from '../../sim/world/growth';
 import { t, L, hasKey } from '../i18n';
 import { clockText, biomeName, causeName, fmt, itemName, objectName } from './format';
 import { h, clear } from './dom';
-import { bar, setBar, fillSlot, slotEl, button, type BarEls } from './widgets';
+import { bar, setBar, fillSlot, slotEl, button, uiIcon, type BarEls } from './widgets';
+import { paintPlayer } from '../art/sprites';
+import { bufToCanvas } from '../render/art';
+import { nextGoals } from '../../sim/actor/progression';
+import { LIQ_LAVA, LIQ_OIL, CHUNK_SHIFT } from '../../sim/world/constants';
 import { bindItemTip } from './tooltip';
 import type { ClientSettings } from '../settings';
 import { airAt } from '../../sim/world/lifesupport';
+
+/** What the HUD's buttons do (wired by GameUi). */
+export interface HudActions {
+  toggle(panel: string): void;
+  menu(): void;
+}
+
+const MINI_W = 100, MINI_H = 64;
 
 export class Hud {
   readonly root: HTMLElement;
@@ -54,17 +69,48 @@ export class Hud {
   private intro: HTMLElement;
   private introduced = new Set<string>();
 
-  constructor(private readonly session: Session, private readonly scene: WorldScene, private readonly settings: ClientSettings) {
+  // Player card.
+  private portrait: HTMLCanvasElement;
+  private portraitSig = '';
+  private level: HTMLElement;
+  private name: HTMLElement;
+  // Info pill.
+  private pillTime: HTMLElement;
+  private pillBiome: HTMLElement;
+  private pillTemp: HTMLElement;
+  private sunIcon: HTMLImageElement;
+  private moonIcon: HTMLImageElement;
+  private infoSub: HTMLElement;
+  // Minimap and goals.
+  private mini: HTMLCanvasElement;
+  private miniImg: ImageData | null = null;
+  private miniTimer = 0;
+  private goals: HTMLElement;
+  private goalsSig = '';
+
+  constructor(private readonly session: Session, private readonly scene: WorldScene, private readonly settings: ClientSettings, actions: HudActions = { toggle: () => {}, menu: () => {} }) {
     const content = session.content;
     this.bars = {
-      health: bar(t('hud.health'), '#d84848', '♥'),
-      stamina: bar(t('hud.stamina'), '#e0b840', '⚡'),
-      hunger: bar(t('hud.hunger'), '#c88a48', '🍖'),
-      thirst: bar(t('hud.thirst'), '#4aa0e0', '💧'),
-      oxygen: bar(t('hud.oxygen'), '#a0e8ff', '○'),
-      temp: bar(t('hud.temp'), '#e07040', '🌡'),
+      health: bar(t('hud.health'), '#ff4a5a', 'heart'),
+      stamina: bar(t('hud.stamina'), '#38b4f4', 'bolt'),
+      hunger: bar(t('hud.hunger'), '#5cc84a', 'food'),
+      thirst: bar(t('hud.thirst'), '#4a8cf0', 'drop'),
+      oxygen: bar(t('hud.oxygen'), '#8ae0ff', 'bubble'),
+      temp: bar(t('hud.temp'), '#ff7040', 'flame'),
     };
+    // Top left: portrait, level and name, vital bars, quick panel buttons.
+    this.portrait = h('canvas.hud-portrait', { width: 64, height: 60 });
+    this.level = h('div.hud-level');
+    this.name = h('div.hud-name');
     const vitals = h('div.hud-vitals', null, ...Object.values(this.bars).map((b) => b.root));
+    const quick = (panel: string, icon: string) => h('button.hud-qbtn', { 'data-tip': t(`hud.tip.${panel}`), onclick: (e: Event) => { e.stopPropagation(); actions.toggle(panel); } }, uiIcon(icon));
+    const card = h('div.hud-card', null,
+      h('div.hud-card-top', null,
+        h('div.hud-portrait-frame', { 'data-tip': t('hud.tip.character'), onclick: () => actions.toggle('character') }, this.portrait),
+        h('div.hud-card-main', null, h('div.hud-card-head', null, this.level, this.name), vitals)),
+      h('div.hud-quick', null, quick('character', 'character'), quick('research', 'research'), quick('village', 'village'), quick('factory', 'factory')),
+    );
+    // Hotbar with number keys and a "more" button that opens the bag.
     const hb = h('div.hud-hotbar');
     for (let i = 0; i < HOTBAR; i++) {
       const s = slotEl('hot');
@@ -74,9 +120,35 @@ export class Hud {
       this.hotbar.push(s);
       hb.appendChild(s);
     }
+    hb.appendChild(h('button.slot.hud-more', { 'data-tip': t('hud.tip.more'), onclick: (e: Event) => { e.stopPropagation(); actions.toggle('inventory'); } }, uiIcon('more')));
     this.heldName = h('div.hud-held');
-    this.info = h('div.hud-info');
+    // Top center: time · biome · temperature, with season, weather and height underneath.
+    this.pillTime = h('span.pill-text');
+    this.pillBiome = h('span.pill-text');
+    this.pillTemp = h('span.pill-text');
+    this.sunIcon = uiIcon('sun');
+    this.moonIcon = uiIcon('moon');
+    this.infoSub = h('div.info-sub');
+    this.info = h('div.hud-info', null,
+      h('div.hud-pill', null,
+        h('span.pill-part', null, this.sunIcon, this.moonIcon, this.pillTime), h('span.pill-sep'),
+        h('span.pill-part', null, uiIcon('tree'), this.pillBiome), h('span.pill-sep'),
+        h('span.pill-part', null, uiIcon('thermo'), this.pillTemp)),
+      this.infoSub);
+    // Top right: minimap (click for the full map) and the next goals.
+    this.mini = h('canvas.hud-minimap-canvas', { width: MINI_W, height: MINI_H });
+    this.goals = h('div.hud-goals');
+    const side = h('div.hud-side', null, h('div.hud-minimap', { 'data-tip': t('hud.tip.minimap'), onclick: () => actions.toggle('map') }, this.mini), this.goals);
+    // Bottom right: the big panel buttons.
+    const big = (panel: string, icon: string, run: () => void) => h('button.hud-bigbtn', { 'data-tip': t(`hud.tip.${panel}`), onclick: (e: Event) => { e.stopPropagation(); run(); } }, uiIcon(icon), h('span', null, t(`hud.btn.${panel}`)));
+    const buttons = h('div.hud-buttons', null,
+      big('inventory', 'backpack', () => actions.toggle('inventory')),
+      big('crafting', 'anvil', () => actions.toggle('crafting')),
+      big('map', 'map', () => actions.toggle('map')),
+      big('menu', 'menu', () => actions.menu()));
+    // Bottom left: message box (the latest notices; older ones fade).
     this.toasts = h('div.hud-toasts');
+    const log = h('div.hud-log', null, uiIcon('smile', 'log-face'), this.toasts);
     this.hover = h('div.hud-hover');
     this.deathCause = h('div.death-cause');
     this.death = h('div.hud-death', null, h('div.death-title', null, t('hud.dead')), this.deathCause, button(t('hud.respawn'), () => session.command({ type: 'respawn' }), 'primary'));
@@ -92,7 +164,9 @@ export class Hud {
     this.bossText = h('div.boss-text');
     this.boss = h('div.hud-boss', { role: 'status' }, this.bossName, h('div.boss-track', null, this.bossLag, this.bossFill, this.bossMarks, this.bossText), this.bossTitle);
     this.intro = h('div.hud-boss-intro');
-    this.root = h('div.hud', null, vitals, this.info, this.boss, this.intro, h('div.hud-bottom', null, this.heldName, hb), this.toasts, this.hover, this.death, this.diag, this.fps, this.saving, this.plan);
+    this.root = h('div.hud', null, card, this.info, side, this.boss, this.intro, h('div.hud-bottom', null, this.heldName, hb), buttons, h('div.hud-bl', null, this.hover, log), this.death, this.diag, this.fps, this.saving, this.plan);
+    const p = session.player;
+    if (p) this.toast(t('hud.welcome', { name: p.identity.name }), 'good');
   }
 
   /** The nearest awake boss within a screen or two of the player. */
@@ -151,12 +225,13 @@ export class Hud {
   }
 
   toast(text: string, kind: 'info' | 'good' | 'warn' | 'bad' = 'info'): void {
-    // Merge with an identical recent toast instead of stacking duplicates.
+    // Merge with an identical recent message instead of stacking duplicates.
     const last = this.toasts.lastElementChild as HTMLElement | null;
     if (last && last.dataset.text === text) {
       const n = Number(last.dataset.n ?? '1') + 1;
       last.dataset.n = String(n);
       last.textContent = `${text} ×${n}`;
+      last.classList.remove('old');
       last.style.animation = 'none';
       void last.offsetWidth;
       last.style.animation = '';
@@ -165,8 +240,9 @@ export class Hud {
     const el = h('div', { class: `toast ${kind}` }, text);
     el.dataset.text = text;
     this.toasts.appendChild(el);
-    while (this.toasts.children.length > 6) this.toasts.firstElementChild?.remove();
-    setTimeout(() => el.remove(), 4800);
+    while (this.toasts.children.length > 3) this.toasts.firstElementChild?.remove();
+    // Messages dim after a while; the newest one stays readable.
+    setTimeout(() => { if (el !== this.toasts.lastElementChild) el.remove(); else el.classList.add('old'); }, 6000);
   }
 
   setSaving(on: boolean): void {
@@ -239,14 +315,22 @@ export class Hud {
     const temp = room === undefined ? localTemperature(ctx, x, y - 1) : Math.max(room, localTemperature(ctx, x, y - 1));
     const depthM = Math.round(y - surface);
     const zoneText = hasKey(`zone.${zone}`) ? t(`zone.${zone}`) : zone;
-    clear(this.info);
-    this.info.append(
-      h('div.info-time', null, t('hud.day', { d: dayNumber(time) + 1, time: clockText(time) })),
-      h('div', null, `${t(`season.${season}`)} · ${t(`weather.${weather}`)} · ${fmt(temp, 0)}°C`),
-      h('div', null, W.geo.params.void ? t(room === undefined ? 'hud.space' : 'hud.spaceRoom') : depthM > 0 ? t('hud.depth', { zone: zoneText, d: depthM }) : t('hud.surfaceAlt', { zone: zoneText, d: -depthM })),
-      h('div.info-biome', null, biomeName(content, W.biomeAt(x).id)),
+    const night = time % DAY > DAY * 0.75 || time % DAY < DAY * 0.25;
+    this.sunIcon.style.display = night ? 'none' : '';
+    this.moonIcon.style.display = night ? '' : 'none';
+    this.pillTime.textContent = t('hud.day', { d: dayNumber(time) + 1, time: clockText(time) });
+    this.pillBiome.textContent = biomeName(content, W.biomeAt(x).id);
+    this.pillTemp.textContent = `${fmt(temp, 0)}°C`;
+    clear(this.infoSub);
+    this.infoSub.append(
+      h('span', null, `${t(`season.${season}`)} · ${t(`weather.${weather}`)} · `),
+      h('span', null, W.geo.params.void ? t(room === undefined ? 'hud.space' : 'hud.spaceRoom') : depthM > 0 ? t('hud.depth', { zone: zoneText, d: depthM }) : t('hud.surfaceAlt', { zone: zoneText, d: -depthM })),
     );
-    if (p.status.mode === 'creative') this.info.append(h('div.badge', null, t('hud.creative')));
+    if (p.status.mode === 'creative') this.infoSub.append(h('span.badge', null, t('hud.creative')));
+    this.updateCard(p);
+    this.updateGoals(p);
+    this.miniTimer -= 0.2;
+    if (this.miniTimer <= 0) { this.miniTimer = 0.6; this.drawMinimap(p); }
     // Thing under the cursor.
     const aim = this.scene.aimTile;
     let hover = '';
@@ -286,6 +370,79 @@ export class Hud {
         t('diag.tick', { n: ctx.state.meta.tick }),
       ].map((l) => `<div>${l}</div>`).join('');
     }
+  }
+
+  /** Portrait (the head of the player's own sprite), level and name. */
+  private updateCard(p: PlayerState): void {
+    const a = p.identity.appearance;
+    const sig = JSON.stringify(a);
+    if (sig !== this.portraitSig) {
+      this.portraitSig = sig;
+      const head = bufToCanvas(paintPlayer(a));
+      const g = this.portrait.getContext('2d');
+      if (g) {
+        g.imageSmoothingEnabled = false;
+        g.clearRect(0, 0, this.portrait.width, this.portrait.height);
+        // Frame 0 (idle), top 15 rows: hair, face and scarf.
+        g.drawImage(head, 0, 0, 16, 15, 0, 0, 64, 60);
+      }
+    }
+    this.level.textContent = t('hud.level', { n: p.progression.level });
+    this.name.textContent = p.identity.name;
+  }
+
+  /** The two unearned achievements closest to done, with progress. */
+  private updateGoals(p: PlayerState): void {
+    const goals = nextGoals(p, 2);
+    const sig = goals.map((g) => `${g.id}:${g.have}`).join('|');
+    if (sig === this.goalsSig) return;
+    this.goalsSig = sig;
+    clear(this.goals);
+    if (!goals.length) { this.goals.style.display = 'none'; return; }
+    this.goals.style.display = '';
+    this.goals.append(h('div.goals-head', null, h('span.goals-mark', null, '!'), t('hud.goals')));
+    for (const g of goals) {
+      const have = g.have;
+      this.goals.append(h('div.hgoal', null,
+        h('span.hgoal-name', null, t(`goal.${g.id}`)),
+        h('span.hgoal-count', null, `${fmt(have)}/${fmt(g.target)}`),
+        h('div.hgoal-track', null, h('div.hgoal-fill', { style: `width:${((have / g.target) * 100).toFixed(1)}%` }))));
+    }
+  }
+
+  /** A small map of the area around the player, from loaded chunks only (never generates terrain). */
+  private drawMinimap(p: PlayerState): void {
+    const art = this.scene.art;
+    const g = this.mini.getContext('2d');
+    if (!art || !g) return;
+    const W = this.session.sim.world, T = W.tiles;
+    if (!this.miniImg) this.miniImg = g.createImageData(MINI_W, MINI_H);
+    const d = this.miniImg.data;
+    const x0 = Math.floor(p.location.x) - (MINI_W >> 1), y0 = Math.floor(p.location.y) - (MINI_H >> 1);
+    for (let i = 0; i < MINI_W; i++) {
+      const x = W.wrap(x0 + i);
+      const surf = W.surfaceY(x);
+      for (let j = 0; j < MINI_H; j++) {
+        const y = y0 + j, o = (j * MINI_W + i) * 4;
+        let r: number, gg: number, b: number;
+        if (y < 0) { r = 120; gg = 190; b = 250; }
+        else if (y >= T.height || !T.hasChunk(x >> CHUNK_SHIFT, y >> CHUNK_SHIFT)) { r = 22; gg = 26; b = 44; }
+        else {
+          const fg = T.fg(x, y);
+          if (fg) { const c = art.tileRGB[fg]!; r = c[0]; gg = c[1]; b = c[2]; }
+          else if (T.liq(x, y)) { const lt = T.liqType(x, y); if (lt === LIQ_LAVA) { r = 255; gg = 110; b = 30; } else if (lt === LIQ_OIL) { r = 40; gg = 32; b = 26; } else { r = 60; gg = 150; b = 236; } }
+          else { const bg = T.bg(x, y); if (bg) { const c = art.wallRGB[bg]!; r = c[0] * 0.55; gg = c[1] * 0.55; b = c[2] * 0.55; } else if (y < surf + 2) { r = 120; gg = 190; b = 250; } else { r = 26; gg = 22; b = 34; } }
+        }
+        d[o] = r; d[o + 1] = gg; d[o + 2] = b; d[o + 3] = 255;
+      }
+    }
+    g.putImageData(this.miniImg, 0, 0);
+    // The player: a white dot with a dark ring.
+    const cx = MINI_W >> 1, cy = MINI_H >> 1;
+    g.fillStyle = '#1a1428';
+    g.fillRect(cx - 2, cy - 3, 5, 6);
+    g.fillStyle = '#ffffff';
+    g.fillRect(cx - 1, cy - 2, 3, 4);
   }
 
   /** "Wheat · 45% · farmland · watered" or "Wheat · ready to harvest". */

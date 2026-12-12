@@ -693,7 +693,10 @@ try {
     await page.waitForTimeout(500);
     await page.evaluate(() => window.__ftte.debug.clearCreatures(60));
     const post = await page.evaluate(() => window.__ftte.debug.place('trading_post', 2));
-    if (!post) throw new Error('could not place the trading post');
+    if (!post) {
+      const why = await page.evaluate(() => { const sc = window.__ftte.scene; const c = sc.session.sim.ctx; const p = sc.session.player; const x = Math.floor(p.location.x + 2), gy = Math.floor(p.location.y) - 1; const hits = []; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const o = c.world.objectAt(x + i, gy - j); if (o) hits.push(`${o.def}@${o.x},${o.y}`); } return `player ${p.location.x.toFixed(1)},${p.location.y.toFixed(1)}; in the way: ${[...new Set(hits)].join(' ') || 'nothing'}`; });
+      throw new Error(`could not place the trading post (${why})`);
+    }
     const o = await page.evaluate((id) => { const o = window.__ftte.scene.session.sim.state.objects[id]; return { x: o.x, y: o.y }; }, post);
     await page.evaluate((o) => window.__ftte.debug.teleport(o.x - 1, o.y + 1), o);
     await page.waitForTimeout(300);

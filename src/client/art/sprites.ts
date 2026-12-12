@@ -5,7 +5,7 @@
  */
 import type { ObjectDef, SpeciesArchetypeDef } from '../../sim/content/types';
 import type { Appearance } from '../../sim/state';
-import { PixelBuf, palette, hex, mix, shade, withAlpha, rngFor, type RGBA } from './pixel';
+import { PixelBuf, palette, hex, mix, shade, withAlpha, rngFor, vivid, type RGBA } from './pixel';
 import { TS } from './tileart';
 
 // ───────────────────────── objects ─────────────────────────
@@ -702,7 +702,7 @@ export function paintObject(def: ObjectDef): SpriteFrames {
     const b = new PixelBuf(W, H);
     if (painter) painter(b, p, f, W, H);
     else { b.rect(0, 0, W, H, p[1]!); b.hline(0, W - 1, 0, p[3]!); b.hline(0, W - 1, H - 1, p[0]!); }
-    frames.push(b);
+    frames.push(b.grade(1.15, 1.04));
   }
   return { w: W, h: H, frames, fps: info.fps };
 }
@@ -777,26 +777,32 @@ export const PF = { idle: 0, walk0: 1, walkN: 6, jump: 7, fall: 8, climb0: 9, cl
 export type { Appearance } from '../../sim/state';
 
 /**
- * Paint the full player sheet (PF.total frames side by side), facing right. Builds: 0 average,
- * 1 broad, 2 slim, 3 stout (broad with a belly); height -1/0/1 moves the body down or up a pixel
- * (the legs get shorter or longer). `elder` adds lines under the eyes.
+ * Paint the full player sheet (PF.total frames side by side), facing right, in a chibi style: a
+ * big round head with large shiny eyes and rosy cheeks on a small body, a dark outline around
+ * everything, and a scarf in the trim color fluttering behind. Builds: 0 average, 1 broad,
+ * 2 slim, 3 stout (broad with a belly); height -1/0/1 moves the body down or up a pixel (the legs
+ * get shorter or longer). `elder` adds lines under the eyes.
  */
 export function paintPlayer(a: Appearance, opts: { elder?: boolean } = {}): PixelBuf {
   const sheet = new PixelBuf(PLAYER_FW * PF.total, PLAYER_FH);
   const skin = hex(a.skin), outfit = hex(a.outfit);
   // Grey creeps into the hair with age.
   const hair = a.grey ? mix(hex(a.hair), hex('#d8d8dc'), Math.min(1, a.grey)) : hex(a.hair);
+  const hairL = mix(hair, hex('#ffffff'), 0.28), hairD = shade(hair, 0.72);
   const trim = a.trim ? hex(a.trim) : null;
   const hatC = hex(a.hatColor ?? a.trim ?? '#8a6a3a');
-  const pants = shade(mix(outfit, hex('#2a2a3a'), 0.55), 0.9), shoe = hex('#3a2616'), outline = hex('#14101a');
-  const skinD = shade(skin, 0.78), outfitD = shade(outfit, 0.72), outfitL = mix(outfit, hex('#ffffff'), 0.2);
+  const pants = shade(mix(outfit, hex('#2a2a4a'), 0.6), 0.95), shoe = hex('#5a3420'), shoeL = hex('#7a4a2c'), outline = hex('#1e1426');
+  const skinD = shade(skin, 0.8), skinL = mix(skin, hex('#ffffff'), 0.22), outfitD = shade(outfit, 0.72), outfitL = mix(outfit, hex('#ffffff'), 0.22);
+  const eyeD = hex('#1c1a3a'), eyeC = hex('#3e64c0'), white = hex('#ffffff'), blush = hex('#f2868a', 150);
   const wide = a.body === 1 || a.body === 3 ? 1 : 0, slim = a.body === 2 ? 1 : 0, stout = a.body === 3;
   const lift = Math.max(-1, Math.min(1, a.height ?? 0));
   for (let f = 0; f < PF.total; f++) {
     const b = new PixelBuf(PLAYER_FW, PLAYER_FH);
     if (f === PF.dead) {
-      // Lying down.
-      b.rect(2, 19, 12, 3, outfit); b.rect(12, 18, 4, 4, skin); b.rect(12, 17, 4, 2, hair); b.rect(0, 20, 3, 2, pants);
+      // Lying down, eyes shut.
+      b.rect(1, 20, 4, 2, pants); b.rect(4, 19, 6, 3, outfit); b.hline(4, 9, 19, outfitL);
+      b.rect(9, 15, 7, 7, skin); b.rect(9, 15, 7, 2, hair); b.vline(9, 15, 21, hair);
+      b.hline(12, 13, 19, eyeD); b.set(14, 20, blush);
       b.outline(outline);
       sheet.blit(b, f * PLAYER_FW, 0);
       continue;
@@ -804,76 +810,104 @@ export function paintPlayer(a: Appearance, opts: { elder?: boolean } = {}): Pixe
     let legA = 0, legB = 0, armSwing = 0, bob = 0;
     if (f >= PF.walk0 && f <= PF.walkN) {
       const ph = ((f - PF.walk0) / 6) * Math.PI * 2;
-      legA = Math.round(Math.sin(ph) * 2); legB = -legA; armSwing = Math.round(Math.sin(ph) * 1.5); bob = Math.abs(Math.sin(ph)) > 0.8 ? -1 : 0;
-    } else if (f === PF.jump) { legA = 1; legB = -2; armSwing = -2; }
+      legA = Math.round(Math.sin(ph) * 1.6); legB = -legA; armSwing = Math.round(Math.sin(ph) * 1.5); bob = Math.abs(Math.sin(ph)) > 0.8 ? 1 : 0;
+    } else if (f === PF.jump) { legA = 1; legB = -1; armSwing = -2; }
     else if (f === PF.fall) { legA = -1; legB = 1; armSwing = 2; }
-    const top = 1 + bob - lift;
-    // back leg
-    const legX0 = 5, legX1 = 8 + wide - slim;
-    const leg = (x: number, off: number, c: RGBA) => {
-      const y0 = 16 + top;
-      for (let y = y0; y < 22; y++) { b.set(x + (y > 19 ? off : Math.sign(off) * (y > 17 ? 1 : 0)), y, c); b.set(x + 1 + (y > 19 ? off : Math.sign(off) * (y > 17 ? 1 : 0)), y, c); }
-      b.rect(x + off, 22, 3, 2, shoe);
-    };
-    if (f === PF.climb0 || f === PF.climb1) { leg(legX0, f === PF.climb0 ? 0 : 0, shade(pants, 0.85)); leg(legX1, 0, pants); }
-    else { leg(legX0, legB, shade(pants, 0.85)); leg(legX1, legA, pants); }
-    // back arm
+    // Rows: hat/hair above `top`, head top..top+8, scarf top+9, torso top+10..14, legs to 21, shoes 22-23.
+    // The body dips a row at the long stride. Whatever sits above the head (hair, hat, bun, spikes)
+    // keeps a free row for its outline, so tall characters with hats stand as tall as the rest.
+    const above = headroomOf(a);
+    const top = Math.max(1 + above, Math.min(4, 3 + bob - lift));
+    const climb = f === PF.climb0 || f === PF.climb1;
     const climbUp = f === PF.climb0 ? 1 : f === PF.climb1 ? -1 : 0;
-    if (f < PF.swing0 || f > PF.swing0 + PF.swingN - 1) {
-      const ay = climbUp ? 7 + top : 9 + top;
-      b.rect(4 - (armSwing > 0 ? 1 : 0), ay, 2, climbUp ? 4 : 6, skinD);
-      b.rect(4 - (armSwing > 0 ? 1 : 0), ay, 2, 2, outfitD);
+    const swinging = f >= PF.swing0 && f < PF.swing0 + PF.swingN;
+    // Legs: short and sturdy, with rounded shoes.
+    const leg = (x: number, off: number, c: RGBA) => {
+      for (let y = 15 + top; y < 22; y++) { const o = y > 19 ? off : 0; b.set(x + o, y, c); b.set(x + 1 + o, y, c); }
+      b.rect(x + off, 22, 3, 2, shoe); b.set(x + off, 22, shoeL);
+    };
+    if (climb) { leg(5, climbUp, shade(pants, 0.82)); leg(8 + wide - slim, -climbUp, pants); }
+    else { leg(5, legB, shade(pants, 0.82)); leg(8 + wide - slim, legA, pants); }
+    // Back arm.
+    if (!swinging) {
+      const ay = (climbUp ? 9 : 11) + top;
+      b.rect(3 - (armSwing > 0 ? 1 : 0), ay, 2, 3, outfitD);
+      b.rect(3 - (armSwing > 0 ? 1 : 0), ay + 3, 2, 1, skinD);
     }
-    // torso
+    // Torso: a short tunic with a lit front, a belt and a buckle.
     const tw = 6 + wide - slim;
-    b.rect(5, 8 + top, tw, 8, outfit);
-    if (stout) { b.vline(5 + tw, 10 + top, 14 + top, outfit); b.set(5 + tw, 11 + top, outfitL); } // belly
-    b.vline(5, 8 + top, 15 + top, outfitD); b.hline(6, 3 + tw, 8 + top, outfitL);
-    b.hline(5, 4 + tw + (stout ? 1 : 0), 14 + top, trim ? shade(trim, 0.7) : shade(outfit, 0.5)); b.set(8, 14 + top, trim ?? hex('#c8a040'));
-    if (trim) b.hline(7, 3 + tw, 8 + top, trim); // collar
-    // head
-    b.rect(5, 1 + top, 6, 7, skin);
-    b.vline(5, 2 + top, 7 + top, skinD);
-    b.set(9, 4 + top, hex('#1a1420')); b.set(10, 4 + top, shade(skin, 0.9)); b.set(9, 6 + top, shade(skin, 0.7));
-    if (opts.elder) { b.set(9, 5 + top, skinD); b.set(7, 3 + top, skinD); }
-    // hair
+    b.rect(5, 10 + top, tw, 5, outfit);
+    if (stout) { b.vline(5 + tw, 11 + top, 14 + top, outfit); b.set(5 + tw, 12 + top, outfitL); }
+    b.vline(5, 10 + top, 14 + top, outfitD);
+    b.vline(4 + tw, 11 + top, 13 + top, outfitL);
+    b.hline(5, 4 + tw + (stout ? 1 : 0), 13 + top, shade(outfit, 0.5));
+    b.set(8, 13 + top, hex('#f0c040'));
+    // Head: big and round.
+    const hx = 3, hy = top, hw = 10, hh = 9;
+    b.rect(hx + 1, hy, hw - 2, hh, skin);
+    b.rect(hx, hy + 1, hw, hh - 2, skin);
+    b.vline(hx, hy + 2, hy + hh - 3, skinD);
+    b.hline(hx + 2, hx + hw - 3, hy + hh - 1, skinD);
+    b.set(hx + hw - 2, hy + 3, skinL);
+    // Eyes: two tall shiny eyes on the facing side, cheeks below.
+    for (const ex of [7, 10]) {
+      b.rect(ex, hy + 3, 2, 3, eyeD);
+      b.set(ex, hy + 3, white);
+      b.set(ex + 1, hy + 5, eyeC);
+    }
+    b.set(6, hy + 6, blush); b.set(12, hy + 6, blush);
+    b.set(10, hy + 7, shade(skin, 0.62));
+    if (opts.elder) { b.hline(7, 8, hy + 6, skinD); b.hline(10, 11, hy + 6, skinD); }
+    // Hair: a full cap with a spiky fringe, a shine band and the back of the head covered.
     const hs = a.hairStyle ?? 0;
     if (hs === 6) {
       // Bald: a fringe round the back and sides only, the crown catches the light.
-      b.rect(4, 2 + top, 2, 3, hair); b.set(10, 2 + top, hair);
-      b.hline(6, 9, 1 + top, mix(skin, hex('#ffffff'), 0.25));
+      b.rect(hx, hy + 2, 2, 4, hair); b.set(hx + 1, hy + 1, hair);
+      b.hline(hx + 3, hx + 7, hy, skinL);
     } else {
-      b.rect(5, top, 6, 2, hair); b.rect(4, 1 + top, 2, 4, hair); b.set(10, 1 + top, hair);
-      if (hs === 1) { b.rect(4, 1 + top, 2, 8, hair); b.rect(5, 6 + top, 1, 3, hair); }
-      if (hs === 2) { b.set(6, top - 1, hair); b.set(8, top - 1, hair); b.set(10, top, hair); b.set(11, 1 + top, hair); }
-      if (hs === 3) { b.rect(5, top, 6, 1, shade(hair, 0.8)); b.rect(4, 1 + top, 1, 3, shade(hair, 0.8)); }
-      if (hs === 4) { b.rect(2, 2 + top, 3, 2, hair); b.rect(2, 4 + top, 2, 3, hair); }
-      if (hs === 5) { b.rect(3, top, 3, 3, hair); b.set(3, top, shade(hair, 0.8)); } // bun
-      b.hline(6, 10, top, mix(hair, hex('#ffffff'), 0.2));
+      b.rect(hx + 1, hy - 1, hw - 2, 3, hair);
+      b.rect(hx, hy, 3, 5, hair);
+      b.rect(hx - 1, hy + 1, 1, 3, hair);
+      for (const fx of [6, 8, 11]) b.set(fx, hy + 2, hair);
+      b.set(12, hy + 1, hair);
+      b.hline(hx + 3, hx + 7, hy - 1, hairL); b.set(hx + 2, hy, hairL);
+      b.set(hx + 1, hy + 3, hairD); b.set(hx, hy + 4, hairD);
+      if (hs === 1) { b.rect(hx - 1, hy + 2, 3, 9, hair); b.vline(hx - 1, hy + 4, hy + 10, hairD); } // long
+      if (hs === 2) { b.set(5, hy - 2, hair); b.set(8, hy - 2, hair); b.set(11, hy - 2, hair); b.set(2, hy, hair); } // spiky
+      if (hs === 3) { b.hline(hx + 1, hx + hw - 2, hy - 1, hairD); b.rect(hx - 1, hy + 1, 1, 3, hairD); } // neat crop
+      if (hs === 4) { b.rect(0, hy + 2, 2, 6, hair); b.vline(0, hy + 4, hy + 7, hairD); b.set(2, hy + 2, trim ?? hairD); } // ponytail
+      if (hs === 5) { b.disc(2, hy, 2.2, hair); b.set(1, hy - 1, hairL); } // bun
     }
-    // beard (in the hair's colour, below the mouth and along the jaw)
+    // Beard (in the hair's color, below the mouth and along the jaw).
     const beard = a.beard ?? 0;
-    if (beard === 1) { b.hline(7, 10, 7 + top, mix(hair, skin, 0.5)); b.set(10, 6 + top, mix(hair, skin, 0.5)); }
-    if (beard >= 2) { b.hline(6, 10, 7 + top, hair); b.rect(9, 5 + top, 2, 2, hair); b.set(9, 6 + top, shade(hair, 0.7)); }
-    if (beard === 3) { b.rect(7, 8 + top, 4, 2, hair); b.set(8, 9 + top, shade(hair, 0.85)); }
-    // hat
+    if (beard === 1) { b.hline(8, 11, hy + 8, mix(hair, skin, 0.5)); b.set(12, hy + 7, mix(hair, skin, 0.5)); }
+    if (beard >= 2) { b.hline(6, 12, hy + 8, hair); b.rect(11, hy + 6, 2, 2, hair); b.set(10, hy + 7, hairD); }
+    if (beard === 3) { b.rect(8, hy + 9, 4, 2, hair); b.set(9, hy + 10, hairD); }
+    // Hats.
     const hat = a.hat ?? 0;
     const hatD = shade(hatC, 0.72), hatL = mix(hatC, hex('#ffffff'), 0.25);
-    if (hat === 1) { b.rect(5, top - 1, 6, 2, hatC); b.hline(9, 12, 1 + top, hatD); b.hline(6, 9, top - 1, hatL); } // cap with a peak
-    if (hat === 2) { b.rect(4, top - 1, 7, 2, hatC); b.rect(3, 1 + top, 2, 4, hatC); b.set(2, 4 + top, hatD); b.hline(5, 10, top - 1, hatL); } // headscarf
-    if (hat === 3) { b.hline(2, 13, 1 + top, hatC); b.rect(5, top - 2, 6, 3, hatC); b.hline(5, 10, top - 2, hatL); b.hline(5, 10, top, hatD); } // straw hat
-    if (hat === 4) { b.rect(4, top - 1, 7, 2, hatC); b.rect(3, top, 2, 8, hatC); b.vline(3, top, 7 + top, hatD); b.set(10, top, hatD); } // hood
-    // front arm
-    if (f >= PF.swing0 && f < PF.swing0 + PF.swingN) {
+    if (hat === 1) { b.rect(hx + 1, hy - 2, hw - 2, 3, hatC); b.hline(hx + 2, hx + 6, hy - 2, hatL); b.hline(11, 14, hy + 1, hatD); } // cap with a peak
+    if (hat === 2) { b.rect(hx, hy - 2, hw, 3, hatC); b.hline(hx + 1, hx + 7, hy - 2, hatL); b.rect(1, hy + 1, 2, 4, hatC); b.set(0, hy + 4, hatD); } // headscarf
+    if (hat === 3) { b.hline(0, 15, hy, hatC); b.hline(1, 14, hy + 1, hatD); b.rect(4, hy - 2, 8, 2, hatC); b.hline(4, 11, hy - 2, hatL); b.hline(4, 11, hy - 1, hex('#c84a3a')); } // straw hat
+    if (hat === 4) { b.rect(hx, hy - 2, hw, 3, hatC); b.rect(hx - 1, hy - 1, 3, 10, hatC); b.vline(hx - 1, hy, hy + 8, hatD); b.hline(hx + 1, hx + 7, hy - 2, hatL); } // hood
+    // Scarf (trim color): a band round the neck and a tail fluttering behind.
+    if (trim) {
+      const flap = f >= PF.walk0 && f <= PF.walkN ? (f % 2) : f === PF.jump || f === PF.fall ? 1 : 0;
+      b.hline(4, 4 + tw, 9 + top, trim); b.hline(5, 3 + tw, 10 + top, shade(trim, 0.75));
+      b.rect(2, 10 + top, 2, 2 + flap, trim); b.set(1, 11 + top + flap, trim); b.set(2, 11 + top + flap, shade(trim, 0.75));
+      b.set(7, 9 + top, mix(trim, hex('#ffffff'), 0.3));
+    } else b.hline(6, 3 + tw, 10 + top, outfitL);
+    // Front arm.
+    if (swinging) {
       const i = f - PF.swing0; // 0 = raised behind, 3 = forward/down
       const ang = -2.2 + i * 1.05;
-      const sx = 9, sy = 9 + top;
-      for (let t = 0; t < 6; t++) { const x = sx + Math.cos(ang) * t, y = sy + Math.sin(ang) * t; b.set(x, y, t < 2 ? outfit : skin); b.set(x + 0.5, y + 0.5, t < 2 ? outfitD : skin); }
+      const sx = 9, sy = 11 + top;
+      for (let t = 0; t < 5; t++) { const x = sx + Math.cos(ang) * t, y = sy + Math.sin(ang) * t; b.set(x, y, t < 3 ? outfit : skin); b.set(x + 0.5, y + 0.5, t < 3 ? outfitD : skin); }
     } else {
-      const ay = climbUp ? 7 + top : 9 + top;
-      const ax = 9 + wide - slim + (stout ? 1 : 0) + (armSwing < 0 ? 1 : 0);
-      b.rect(ax, climbUp ? ay - climbUp : ay, 2, climbUp ? 4 : 6, skin);
-      b.rect(ax, climbUp ? ay - climbUp : ay, 2, 2, outfit);
+      const ay = (climbUp ? 9 - climbUp : 11) + top;
+      const ax = 3 + tw + (stout ? 1 : 0) + (armSwing < 0 ? 1 : 0);
+      b.rect(ax, ay, 2, 3, outfit); b.set(ax + 1, ay, outfitL);
+      b.rect(ax, ay + 3, 2, 1, skin);
     }
     b.outline(outline);
     sheet.blit(b, f * PLAYER_FW, 0);
@@ -882,12 +916,19 @@ export function paintPlayer(a: Appearance, opts: { elder?: boolean } = {}): Pixe
 }
 
 /** Hand position (px from frame top-left, facing right) for held items, per frame. */
+/** Rows a look draws above the top of the head: hats, spikes and buns 2, hair 1, bald 0. */
+function headroomOf(a: Appearance): number {
+  const hs = a.hairStyle ?? 0;
+  return (a.hat ?? 0) > 0 || hs === 2 || hs === 5 ? 2 : hs === 6 ? 0 : 1;
+}
+
+/** Where the held tool sits in a player frame (for the default height). */
 export function handOffset(frame: number): [number, number] {
   if (frame >= PF.swing0 && frame < PF.swing0 + PF.swingN) {
     const ang = -2.2 + (frame - PF.swing0) * 1.05;
-    return [9 + Math.cos(ang) * 5, 10 + Math.sin(ang) * 5];
+    return [9 + Math.cos(ang) * 4.5, 14 + Math.sin(ang) * 4.5];
   }
-  return [11, 14];
+  return [11, 17];
 }
 
 // ───────────────────────── creatures ─────────────────────────
@@ -947,11 +988,19 @@ const CREATURES: Record<string, CreaturePainter> = {
   boar: quadruped({ neck: 0, legLen: 0.25, headR: 0.22, tail: 1, tusks: true, bulky: true }),
   bear: quadruped({ neck: 0.05, legLen: 0.3, headR: 0.18, tail: 0, ears: 1, bulky: true }),
   rabbit(b, c, c2, f, W, H) {
+    // Round bunny with tall ears (drawn in the extra headroom), a puff tail and a pink nose.
     const hop = f % 2 ? -1 : 0;
-    b.ellipse(W / 2 - 1, H - 3 + hop, W / 2 - 1.5, 2.6, c);
-    b.disc(W - 3, H - 5 + hop, 2, c);
-    b.vline(W - 4, H - 9 + hop, H - 6 + hop, c); b.vline(W - 3, H - 9 + hop, H - 6 + hop, c2);
-    b.set(1, H - 4 + hop, c2); b.set(W - 2, H - 5 + hop, hex('#141018'));
+    const inner = hex('#f4a8b8');
+    b.ellipse(W / 2 - 1, H - 3 + hop, W / 2 - 1.2, 2.6, c);
+    b.disc(W - 3.5, H - 5 + hop, 2.4, c);
+    for (const [ex, lean] of [[W - 5, 0], [W - 3, 1]] as const) {
+      b.vline(ex, H - 10 + hop + lean, H - 6 + hop, c); b.vline(ex + 1, H - 10 + hop + lean, H - 6 + hop, c);
+      b.vline(ex + (lean ? 1 : 0), H - 9 + hop + lean, H - 7 + hop, inner);
+    }
+    b.disc(1.5, H - 4 + hop, 1.3, c2);
+    b.set(W - 3, H - 6 + hop, hex('#141018')); b.set(W - 4, H - 6 + hop, hex('#ffffff'));
+    b.set(W - 1, H - 5 + hop, inner); b.set(W - 3, H - 4 + hop, hex('#f2868a', 150));
+    b.hline(2, 3, H - 1, shade(c, 0.75)); b.hline(W - 5, W - 4, H - 1, shade(c, 0.75));
   },
   bird(b, c, c2, f, W, H) {
     const up = f % 2 === 0;
@@ -1014,12 +1063,19 @@ const CREATURES: Record<string, CreaturePainter> = {
     for (let i = 0; i < 3; i++) b.set(4 + i * 2 + (f % 2), H - 1, shade(c, 0.7));
   },
   blob(b, c, c2, f, W, H) {
+    // A cute slime: a squishy dome with a shine, big glinting eyes, a smile and rosy cheeks.
     const sq = f % 2 ? 1 : 0;
-    const col = withAlpha(c, 210);
-    b.ellipse(W / 2, H - (H - 1 - sq) / 2 - 0.5, W / 2 - 0.5 + sq * 0.5, (H - 1 - sq) / 2, col);
-    b.hline(2, W - 3, H - 1, shade(c, 0.6));
-    b.set(W / 2 - 1, H / 2, hex('#141018')); b.set(W / 2 + 2, H / 2, hex('#141018'));
-    b.set(3, H / 2 - 1, withAlpha(c2, 220)); b.set(4, H / 2 - 2, withAlpha(c2, 220));
+    const col = withAlpha(c, 225), dark = withAlpha(shade(c, 0.72), 235);
+    const ry = (H - 1 - sq) / 2;
+    b.ellipse(W / 2, H - 1 - ry, W / 2 - 0.5 + sq * 0.5, ry + 0.5, col);
+    b.hline(1 - sq, W - 2 + sq, H - 1, dark);
+    b.hline(2, W - 3, H - 2, withAlpha(shade(c, 0.86), 230));
+    const top = Math.ceil(H - 1 - ry * 2);
+    b.set(2, top + 2, withAlpha(c2, 240)); b.set(3, top + 1, hex('#ffffff', 230)); b.set(2, top + 3, withAlpha(c2, 200));
+    const ey = Math.round(H / 2) - 1 + sq, cx = Math.floor(W / 2);
+    for (const ex of [cx - 2, cx + 1]) { b.vline(ex, ey, ey + 1, hex('#1a1630')); b.set(ex, ey, hex('#ffffff')); }
+    b.set(cx - 1, ey + 2, hex('#1a1630')); b.set(cx, ey + 2, hex('#1a1630'));
+    b.set(cx - 3, ey + 2, hex('#ff8aa0', 170)); b.set(cx + 2, ey + 2, hex('#ff8aa0', 170));
   },
   crawler(b, c, c2, f, W, H) {
     b.ellipse(W / 2 - 1, H - 4, W / 2 - 2, 2.5, c);
@@ -1051,19 +1107,25 @@ const CREATURES: Record<string, CreaturePainter> = {
 };
 
 export const CREATURE_FRAMES = 4;
+const HEADROOM: Record<string, number> = { rabbit: 5 };
 
 export function paintCreature(sp: SpeciesArchetypeDef): CreatureSheet {
   const body = sp.body ?? { w: 1, h: 1, move: 'walk', shape: 'blob' };
   const W = Math.max(5, Math.round(body.w * TS) + 2), H = Math.max(4, Math.round(body.h * TS) + 1);
-  const c = hex(sp.color ?? '#808080'), c2 = hex(body.color2 ?? '#c0c0c0');
+  const c = vivid(hex(sp.color ?? '#808080'), 1.2, 1.06), c2 = vivid(hex(body.color2 ?? '#c0c0c0'), 1.2, 1.04);
   const painter = CREATURES[body.shape ?? ''] ?? CREATURES.blob!;
   const frames: PixelBuf[] = [];
+  // Some shapes draw above their body box (a rabbit's ears); the sprite is bottom-anchored.
+  const extra = HEADROOM[body.shape ?? ''] ?? 0;
   for (let f = 0; f < CREATURE_FRAMES; f++) {
-    const b = new PixelBuf(W + 1, H + 1);
-    painter(b, c, c2, f, W, H, sp.id);
-    b.outline(withAlpha(shade(c, 0.25), 220));
-    frames.push(b);
+    const b = new PixelBuf(W + 1, H + 1 + extra);
+    painter(b, c, c2, f, W, H + extra, sp.id);
+    // One free row on top so heads and ears keep their outline.
+    const framed = new PixelBuf(W + 1, H + 2 + extra);
+    framed.blit(b, 0, 1);
+    framed.outline(withAlpha(shade(c, 0.22), 235));
+    frames.push(framed);
   }
   void rngFor;
-  return { w: W + 1, h: H + 1, frames };
+  return { w: W + 1, h: H + 2 + extra, frames };
 }

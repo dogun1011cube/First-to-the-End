@@ -480,11 +480,12 @@ export class WorldScene extends Phaser.Scene {
     this.entities.update(ctx, dt, this.camX, view, this.light, s.playerId ?? '', { x: this.aim.x, y: this.aim.y, show: this.overCanvas && !this.uiBlocking(), plan: this.planMode });
 
     const biome = world.biomeAt(wx);
-    const tint = biome.colors?.mid ? hex(biome.colors.mid) : hex('#5a8a5a');
+    const bc = biome.colors;
+    const skyBiome = { far: hex(bc?.far ?? '#7a9cb0'), mid: hex(bc?.mid ?? '#5a8a5a'), near: hex(bc?.near ?? '#3e6e3e') };
     // Thin air shows the biome's own sky colours (Ember's rust); no air shows black space.
     const air = world.geo.params.atmosphere ?? 1;
-    const alien = air < 0.5 && biome.colors ? { air, sky: hex(biome.colors.sky), horizon: hex(biome.colors.horizon) } : air < 0.5 ? { air } : undefined;
-    this.sky.update(dt, sw, sh, el, dayFraction(time), wdef.cloud, depth, cx * zoom, cy * zoom, tint, this.effects.flash, alien, !!world.geo.params.void);
+    const alien = air < 0.5 && bc ? { air, sky: hex(bc.sky), horizon: hex(bc.horizon) } : air < 0.5 ? { air } : undefined;
+    this.sky.update({ dt, w: sw, h: sh, sunEl: el, dayFrac: dayFraction(time), cloud: wdef.cloud, depth, scrollX: cx * zoom, scrollY: cy * zoom, biome: skyBiome, flash: this.effects.flash, alien, space: !!world.geo.params.void });
     // Weather particles near the surface only.
     const outside = depth < 10;
     let precip: 'rain' | 'snow' | 'sand' | null = outside ? precipitationAt(ctx, wx, Math.max(0, this.camY)) : null;

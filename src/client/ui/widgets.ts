@@ -1,15 +1,31 @@
 /** Shared UI widgets: item slots, vital bars, buttons. */
 import type { ContentDB } from '../../sim/content/loader';
 import type { ItemStack } from '../../sim/state';
-import { iconUrl } from '../render/art';
+import { iconUrl, bufToCanvas } from '../render/art';
+import { paintUiIcon, UI_ICON_NAMES } from '../art/uiicons';
 import { h, clear } from './dom';
+
+const uiIconUrls = new Map<string, string>();
+
+/** A HUD pixel icon (see art/uiicons.ts) as an <img>, its picture cached as a data URL. */
+export function uiIcon(name: string, cls = ''): HTMLImageElement {
+  let url = uiIconUrls.get(name);
+  if (!url) {
+    url = bufToCanvas(paintUiIcon(name)).toDataURL();
+    uiIconUrls.set(name, url);
+  }
+  return h('img', { class: `ui-icon ${cls}`.trim(), src: url, alt: '', draggable: false });
+}
 
 /** Render (or re-render) a stack into a slot element: icon, count, durability bar. */
 export function fillSlot(el: HTMLElement, content: ContentDB, s: ItemStack | null | undefined): void {
   const sig = s ? `${s.item}|${s.count}|${Math.round(s.inst?.durability ?? -1)}|${Math.round((s.fresh ?? 1) * 20)}` : '';
   if (el.dataset.sig === sig) return;
   el.dataset.sig = sig;
+  // Keep the hotbar's number label across refills.
+  const key = el.querySelector(':scope > .key');
   clear(el);
+  if (key) el.appendChild(key);
   if (!s) {
     el.classList.add('empty');
     return;
@@ -37,10 +53,12 @@ export interface BarEls {
   text: HTMLElement;
 }
 
+/** A labelled bar; `icon` is a HUD pixel icon name (heart, bolt…) or a text symbol. */
 export function bar(label: string, color: string, icon: string): BarEls {
   const fill = h('div.bar-fill', { style: `background:${color}` });
   const text = h('div.bar-text');
-  const root = h('div.bar', null, h('span.bar-icon', { 'data-tip': label }, icon), h('div.bar-track', null, fill, text));
+  const pic = UI_ICON_NAMES.includes(icon) ? uiIcon(icon) : icon;
+  const root = h('div.bar', null, h('span.bar-icon', { 'data-tip': label }, pic), h('div.bar-track', null, fill, text));
   return { root, fill, text };
 }
 

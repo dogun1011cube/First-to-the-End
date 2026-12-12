@@ -97,7 +97,8 @@ export class LightMap {
             if (light[li]! + light[li + 1]! + light[li + 2]! > 0) { r += light[li]!; g += light[li + 1]!; b += light[li + 2]!; }
             if (lq && c.liqType[k] === LIQ_LAVA) { const f = 0.35 + 0.65 * (lq / 255); r += 1.0 * f; g += 0.5 * f; b += 0.16 * f; }
             R[j] = r; G[j] = g; B[j] = b;
-            D[j] = (0.6 + 0.28 * trans[t]!) * (lq ? 1 - 0.12 * (lq / 255) : 1);
+            // Light soaks a few tiles into solid ground, so cliff faces and shallow dirt read warm and bright.
+            D[j] = (0.7 + 0.18 * trans[t]!) * (lq ? 1 - 0.1 * (lq / 255) : 1);
             if (t === 0 && wl === 0 && lq === 0 && ((open && s > 0.9) || y <= skyLine)) S[j] = 1;
           }
           if (t !== 0 || wl !== 0 || lq !== 0) open = false;
@@ -174,6 +175,6 @@ function spread(R: Float32Array, G: Float32Array, B: Float32Array, D: Float32Arr
 
 function toByte(v: number): number {
   // Mild gamma lift so dim light is still readable.
-  const c = v >= 1 ? 1 : v <= 0 ? 0 : Math.pow(v, 0.8);
+  const c = v >= 1 ? 1 : v <= 0 ? 0 : Math.pow(v, 0.72);
   return Math.round(c * 255);
 }

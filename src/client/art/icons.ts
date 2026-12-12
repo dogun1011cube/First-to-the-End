@@ -300,6 +300,7 @@ export function paintIcon(def: ItemDef, src: IconSources): PixelBuf {
       if (spr.w <= 8 && spr.h <= 8) { b.data.fill(0); b.blit(spr, 4, 4); if (s >= 1) { const big = new PixelBuf(ICON, ICON); scale2(spr, big, 0, 0, 8, 0, 0); b.data.set(big.data); } }
     }
   } else (P[kind] ?? P.generic!)(b, c, def);
+  b.grade(1.15, 1.04);
   b.outline(withAlpha(OUT, 230));
   return b;
 }

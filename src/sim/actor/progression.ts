@@ -165,23 +165,41 @@ export function skillDepths(ctx: SimContext): Map<string, number> {
   return depth;
 }
 
-// Achievement checks (event driven, cheap): id -> predicate on player stats.
-export const ACHIEVEMENTS: Array<{ id: string; check: (p: PlayerState) => boolean }> = [
-  { id: 'first_harvest', check: (p) => (p.stats.gathered ?? 0) >= 1 },
-  { id: 'lumberjack', check: (p) => (p.stats['gathered:tree'] ?? 0) >= 100 },
-  { id: 'miner', check: (p) => (p.stats['gathered:ore'] ?? 0) >= 100 },
-  { id: 'craftsman', check: (p) => (p.stats.crafted ?? 0) >= 50 },
-  { id: 'builder', check: (p) => (p.stats.built ?? 0) >= 25 },
-  { id: 'merchant_prince', check: (p) => (p.stats.traded ?? 0) >= 2000 },
-  { id: 'explorer', check: (p) => (p.stats.explored ?? 0) >= 500 },
-  { id: 'hunter', check: (p) => (p.stats.kills ?? 0) >= 20 },
-  { id: 'scientist', check: (p) => (p.stats.techs ?? 0) >= 10 },
-  { id: 'veteran', check: (p) => p.progression.level >= 10 },
+/**
+ * Achievements (event driven, cheap): each is a counter read from the player's stats and a target.
+ * The HUD shows the closest unearned ones as the player's next goals.
+ */
+export interface Achievement {
+  id: string;
+  target: number;
+  progress: (p: PlayerState) => number;
+}
+
+export const ACHIEVEMENTS: Achievement[] = [
+  { id: 'first_harvest', target: 1, progress: (p) => p.stats.gathered ?? 0 },
+  { id: 'lumberjack', target: 100, progress: (p) => p.stats['gathered:tree'] ?? 0 },
+  { id: 'miner', target: 100, progress: (p) => p.stats['gathered:ore'] ?? 0 },
+  { id: 'craftsman', target: 50, progress: (p) => p.stats.crafted ?? 0 },
+  { id: 'builder', target: 25, progress: (p) => p.stats.built ?? 0 },
+  { id: 'merchant_prince', target: 2000, progress: (p) => p.stats.traded ?? 0 },
+  { id: 'explorer', target: 500, progress: (p) => p.stats.explored ?? 0 },
+  { id: 'hunter', target: 20, progress: (p) => p.stats.kills ?? 0 },
+  { id: 'scientist', target: 10, progress: (p) => p.stats.techs ?? 0 },
+  { id: 'veteran', target: 10, progress: (p) => p.progression.level },
 ];
+
+/** Unearned achievements, closest to done first (ties keep list order). */
+export function nextGoals(p: PlayerState, n = 2): Array<{ id: string; have: number; target: number }> {
+  return ACHIEVEMENTS.filter((a) => !p.progression.achievements.includes(a.id))
+    .map((a, i) => ({ id: a.id, have: Math.min(a.target, Math.floor(a.progress(p))), target: a.target, i }))
+    .sort((a, b) => b.have / b.target - a.have / a.target || a.i - b.i)
+    .slice(0, n)
+    .map(({ id, have, target }) => ({ id, have, target }));
+}
 
 export function checkAchievements(ctx: SimContext, p: PlayerState): void {
   for (const a of ACHIEVEMENTS) {
-    if (!p.progression.achievements.includes(a.id) && a.check(p)) {
+    if (!p.progression.achievements.includes(a.id) && a.progress(p) >= a.target) {
       p.progression.achievements.push(a.id);
       notify(ctx, p.id, 'msg.achievement', { id: a.id }, 'good');
       ctx.events.emit('history.recorded', { kind: 'achievement', text: 'hist.achievement', data: { name: p.identity.name, id: a.id }, importance: 0.3 });

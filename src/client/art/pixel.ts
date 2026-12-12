@@ -38,6 +38,52 @@ export function withAlpha(c: RGBA, a: number): RGBA {
   return [c[0], c[1], c[2], a];
 }
 
+/** RGB (0..255) → HSL (each 0..1). */
+export function toHsl(c: RGBA): [number, number, number] {
+  const r = c[0] / 255, g = c[1] / 255, b = c[2] / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+  let h = 0, s = 0;
+  const l = (mx + mn) / 2;
+  if (mx !== mn) {
+    const d = mx - mn;
+    s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+    h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h /= 6;
+  }
+  return [h, s, l];
+}
+
+/** HSL (each 0..1) → RGBA. */
+export function fromHsl(h: number, s: number, l: number, a = 255): RGBA {
+  if (s <= 0) return [l * 255, l * 255, l * 255, a];
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+  const hue = (t: number) => {
+    if (t < 0) t += 1;
+    if (t > 1) t -= 1;
+    return t < 1 / 6 ? p + (q - p) * 6 * t : t < 1 / 2 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p;
+  };
+  return [hue(h + 1 / 3) * 255, hue(h) * 255, hue(h - 1 / 3) * 255, a];
+}
+
+/**
+ * Push a color toward the bright storybook look: scale saturation and lightness in HSL space
+ * (values over 1 make it more vivid / lighter). Alpha is kept.
+ */
+export function vivid(c: RGBA, sat = 1.25, light = 1): RGBA {
+  const [h, s, l] = toHsl(c);
+  return fromHsl(h, Math.min(1, s * sat), Math.min(1, l * light), c[3]);
+}
+
+/**
+ * Same hue, with saturation and lightness raised to at least the given floors (greys only get a
+ * little color, so snow stays pale).
+ */
+export function tone(c: RGBA, sMin: number, lMin: number): RGBA {
+  const [h, s, l] = toHsl(c);
+  const s2 = Math.min(1, Math.max(s * 1.4, s < 0.1 ? s * 3 : sMin));
+  return fromHsl(h, s2, Math.max(l, lMin), c[3]);
+}
+
 export function luminance(c: RGBA): number {
   return (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255;
 }
@@ -181,6 +227,17 @@ export class PixelBuf {
       if (typeof f === 'number') { d[i]! *= f; d[i + 1]! *= f; d[i + 2]! *= f; }
       else { d[i] = (d[i]! * f[0]) / 255; d[i + 1] = (d[i + 1]! * f[1]) / 255; d[i + 2] = (d[i + 2]! * f[2]) / 255; }
     }
+  }
+
+  /** Color-grade every pixel toward the bright storybook look (see vivid). */
+  grade(sat = 1.18, light = 1.04): this {
+    const d = this.data;
+    for (let i = 0; i < d.length; i += 4) {
+      if (!d[i + 3]) continue;
+      const c = vivid([d[i]!, d[i + 1]!, d[i + 2]!, d[i + 3]!], sat, light);
+      d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2];
+    }
+    return this;
   }
 
   clone(): PixelBuf {
