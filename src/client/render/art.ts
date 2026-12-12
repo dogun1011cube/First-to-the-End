@@ -97,10 +97,10 @@ export class ArtLibrary {
     return s;
   }
 
-  playerTexture(a: Appearance): string {
-    const key = `player:${a.body}:${a.skin}:${a.hair}:${a.outfit}:${a.hairStyle ?? 0}:${a.beard ?? 0}:${a.hat ?? 0}:${a.hatColor ?? ''}:${a.trim ?? ''}:${a.grey ?? 0}`;
+  playerTexture(a: Appearance, opts: { elder?: boolean } = {}): string {
+    const key = `player:${a.body}:${a.skin}:${a.hair}:${a.outfit}:${a.hairStyle ?? 0}:${a.beard ?? 0}:${a.hat ?? 0}:${a.hatColor ?? ''}:${a.trim ?? ''}:${a.grey ?? 0}:${a.height ?? 0}:${opts.elder ? 1 : 0}`;
     if (!this.scene.textures.exists(key)) {
-      const sheet = paintPlayer(a);
+      const sheet = paintPlayer(a, opts);
       const tex = this.scene.textures.addCanvas(key, bufToCanvas(sheet))!;
       for (let i = 0; i < PF.total; i++) tex.add(i, 0, i * PLAYER_FW, 0, PLAYER_FW, PLAYER_FH);
     }

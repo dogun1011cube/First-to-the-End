@@ -776,8 +776,12 @@ export const PF = { idle: 0, walk0: 1, walkN: 6, jump: 7, fall: 8, climb0: 9, cl
 
 export type { Appearance } from '../../sim/state';
 
-/** Paint the full player sheet (PF.total frames side by side), facing right. */
-export function paintPlayer(a: Appearance): PixelBuf {
+/**
+ * Paint the full player sheet (PF.total frames side by side), facing right. Builds: 0 average,
+ * 1 broad, 2 slim, 3 stout (broad with a belly); height -1/0/1 moves the body down or up a pixel
+ * (the legs get shorter or longer). `elder` adds lines under the eyes.
+ */
+export function paintPlayer(a: Appearance, opts: { elder?: boolean } = {}): PixelBuf {
   const sheet = new PixelBuf(PLAYER_FW * PF.total, PLAYER_FH);
   const skin = hex(a.skin), outfit = hex(a.outfit);
   // Grey creeps into the hair with age.
@@ -786,7 +790,8 @@ export function paintPlayer(a: Appearance): PixelBuf {
   const hatC = hex(a.hatColor ?? a.trim ?? '#8a6a3a');
   const pants = shade(mix(outfit, hex('#2a2a3a'), 0.55), 0.9), shoe = hex('#3a2616'), outline = hex('#14101a');
   const skinD = shade(skin, 0.78), outfitD = shade(outfit, 0.72), outfitL = mix(outfit, hex('#ffffff'), 0.2);
-  const wide = a.body === 1 ? 1 : 0;
+  const wide = a.body === 1 || a.body === 3 ? 1 : 0, slim = a.body === 2 ? 1 : 0, stout = a.body === 3;
+  const lift = Math.max(-1, Math.min(1, a.height ?? 0));
   for (let f = 0; f < PF.total; f++) {
     const b = new PixelBuf(PLAYER_FW, PLAYER_FH);
     if (f === PF.dead) {
@@ -802,9 +807,9 @@ export function paintPlayer(a: Appearance): PixelBuf {
       legA = Math.round(Math.sin(ph) * 2); legB = -legA; armSwing = Math.round(Math.sin(ph) * 1.5); bob = Math.abs(Math.sin(ph)) > 0.8 ? -1 : 0;
     } else if (f === PF.jump) { legA = 1; legB = -2; armSwing = -2; }
     else if (f === PF.fall) { legA = -1; legB = 1; armSwing = 2; }
-    const top = 1 + bob;
+    const top = 1 + bob - lift;
     // back leg
-    const legX0 = 5, legX1 = 8 + wide;
+    const legX0 = 5, legX1 = 8 + wide - slim;
     const leg = (x: number, off: number, c: RGBA) => {
       const y0 = 16 + top;
       for (let y = y0; y < 22; y++) { b.set(x + (y > 19 ? off : Math.sign(off) * (y > 17 ? 1 : 0)), y, c); b.set(x + 1 + (y > 19 ? off : Math.sign(off) * (y > 17 ? 1 : 0)), y, c); }
@@ -820,14 +825,17 @@ export function paintPlayer(a: Appearance): PixelBuf {
       b.rect(4 - (armSwing > 0 ? 1 : 0), ay, 2, 2, outfitD);
     }
     // torso
-    b.rect(5, 8 + top, 6 + wide, 8, outfit);
-    b.vline(5, 8 + top, 15 + top, outfitD); b.hline(6, 9 + wide, 8 + top, outfitL);
-    b.hline(5, 10 + wide, 14 + top, trim ? shade(trim, 0.7) : shade(outfit, 0.5)); b.set(8, 14 + top, trim ?? hex('#c8a040'));
-    if (trim) b.hline(7, 9 + wide, 8 + top, trim); // collar
+    const tw = 6 + wide - slim;
+    b.rect(5, 8 + top, tw, 8, outfit);
+    if (stout) { b.vline(5 + tw, 10 + top, 14 + top, outfit); b.set(5 + tw, 11 + top, outfitL); } // belly
+    b.vline(5, 8 + top, 15 + top, outfitD); b.hline(6, 3 + tw, 8 + top, outfitL);
+    b.hline(5, 4 + tw + (stout ? 1 : 0), 14 + top, trim ? shade(trim, 0.7) : shade(outfit, 0.5)); b.set(8, 14 + top, trim ?? hex('#c8a040'));
+    if (trim) b.hline(7, 3 + tw, 8 + top, trim); // collar
     // head
     b.rect(5, 1 + top, 6, 7, skin);
     b.vline(5, 2 + top, 7 + top, skinD);
     b.set(9, 4 + top, hex('#1a1420')); b.set(10, 4 + top, shade(skin, 0.9)); b.set(9, 6 + top, shade(skin, 0.7));
+    if (opts.elder) { b.set(9, 5 + top, skinD); b.set(7, 3 + top, skinD); }
     // hair
     const hs = a.hairStyle ?? 0;
     if (hs === 6) {
@@ -863,7 +871,7 @@ export function paintPlayer(a: Appearance): PixelBuf {
       for (let t = 0; t < 6; t++) { const x = sx + Math.cos(ang) * t, y = sy + Math.sin(ang) * t; b.set(x, y, t < 2 ? outfit : skin); b.set(x + 0.5, y + 0.5, t < 2 ? outfitD : skin); }
     } else {
       const ay = climbUp ? 7 + top : 9 + top;
-      const ax = 9 + wide + (armSwing < 0 ? 1 : 0);
+      const ax = 9 + wide - slim + (stout ? 1 : 0) + (armSwing < 0 ? 1 : 0);
       b.rect(ax, climbUp ? ay - climbUp : ay, 2, climbUp ? 4 : 6, skin);
       b.rect(ax, climbUp ? ay - climbUp : ay, 2, 2, outfit);
     }

@@ -37,6 +37,7 @@ export { CHEST_R } from './stores';
 import { findRoute, SPAN, type Waypoint } from './path';
 import { brawlFoe, brawlStep, chatPartner, finishChat, startBrawl } from './social';
 import { attend, festivalOn, raidAlarm, type RaidAlarm } from './director';
+import { walkMult } from './body';
 import {
   settlers, eatFromSlot, feed, foodValue, isBrave, killNpc, NPC_H, NPC_W, practise, remember, removeNpc, workSpeed,
 } from './npcs';
@@ -1096,7 +1097,7 @@ export function updateNpcs(ctx: SimContext, dt: number): void {
     }
     if (dir !== 0) n.facing = dir > 0 ? 1 : -1;
     const fast = n.task.kind === 'flee' || n.task.kind === 'guard' && !!n.task.target;
-    const speed = (fast ? HURRY : WALK) * (n.task.kind === 'wander' ? 0.7 : 1);
+    const speed = (fast ? HURRY : WALK) * (n.task.kind === 'wander' ? 0.7 : 1) * walkMult(ctx, n);
     const body: Body = { x: n.x, y: n.y, vx: n.vx, vy: n.vy, w: NPC_W, h: NPC_H, grounded: m.grounded };
     m.jumpCd = Math.max(0, m.jumpCd - dt);
     const inWater = w.tiles.liq(Math.floor(n.x), Math.floor(n.y - 1.3)) > 80;

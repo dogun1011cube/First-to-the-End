@@ -225,14 +225,17 @@ export function characterScreen(host: MenuHost, world: CreateWorldOptions): HTML
   const select = (key: 'hairStyle' | 'body' | 'beard' | 'hat', count: number, label: string) => h('select', { onchange: (e: Event) => { ap[key] = Number((e.target as HTMLSelectElement).value); repaint(); } },
     ...Array.from({ length: count }, (_, i) => h('option', { value: i }, t(`${label}.${i}`))));
   const styleSel = select('hairStyle', 7, 'hair');
-  const bodySel = select('body', 2, 'body');
+  const bodySel = select('body', 4, 'body');
+  const heightSel = h('select', { onchange: (e: Event) => { const v = Number((e.target as HTMLSelectElement).value); if (v) ap.height = v; else delete ap.height; repaint(); } },
+    ...[[-1, 'short'], [0, 'mid'], [1, 'tall']].map(([v, k]) => h('option', { value: v, ...(v === 0 ? { selected: true } : {}) }, t(`height.${k}`))));
   const beardSel = select('beard', 4, 'beard');
   const hatSel = select('hat', 5, 'hat');
   const appearanceBox = h('div.appearance', null,
     field(t('char.skin'), swatches(SKINS, 'skin')), field(t('char.hair'), swatches(HAIRS, 'hair')), field(t('char.outfit'), swatches(OUTFITS, 'outfit')),
     field(t('char.trim'), swatches(TRIMS, 'trim')),
-    h('div.row', null, field(t('char.hairStyle'), styleSel), field(t('char.body'), bodySel)),
-    h('div.row', null, field(t('char.beard'), beardSel), field(t('char.hat'), hatSel)),
+    h('div.row', null, field(t('char.hairStyle'), styleSel), field(t('char.beard'), beardSel)),
+    h('div.row', null, field(t('char.body'), bodySel), field(t('char.height'), heightSel)),
+    h('div.row', null, field(t('char.hat'), hatSel)),
   );
   // Background list + details.
   const bgList = h('div.bg-list');
@@ -297,12 +300,14 @@ export function characterScreen(host: MenuHost, world: CreateWorldOptions): HTML
 
   function randomizeInPlace(): void {
     const pick = <T,>(l: T[]) => l[Math.floor(Math.random() * l.length)]!;
-    ap.skin = pick(SKINS); ap.hair = pick(HAIRS); ap.outfit = pick(OUTFITS); ap.hairStyle = Math.floor(Math.random() * 7); ap.body = Math.random() < 0.3 ? 1 : 0;
+    ap.skin = pick(SKINS); ap.hair = pick(HAIRS); ap.outfit = pick(OUTFITS); ap.hairStyle = Math.floor(Math.random() * 7); ap.body = Math.floor(Math.random() * 4);
+    const hr = Math.random(); if (hr < 0.25) ap.height = -1; else if (hr > 0.75) ap.height = 1; else delete ap.height;
     ap.beard = Math.random() < 0.3 ? 1 + Math.floor(Math.random() * 3) : 0;
     ap.hat = Math.random() < 0.4 ? 1 + Math.floor(Math.random() * 4) : 0;
     ap.trim = ap.hatColor = pick(TRIMS);
     styleSel.value = String(ap.hairStyle);
     bodySel.value = String(ap.body);
+    (heightSel as HTMLSelectElement).value = String(ap.height ?? 0);
     beardSel.value = String(ap.beard);
     hatSel.value = String(ap.hat);
     const rows = [['skin', SKINS], ['hair', HAIRS], ['outfit', OUTFITS], ['trim', TRIMS]] as const;

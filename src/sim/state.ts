@@ -75,6 +75,7 @@ export interface Vitals {
  * later (absent = none: no beard, no hat, the plain belt, no grey).
  */
 export interface Appearance {
+  /** Build: 0 average, 1 broad, 2 slim, 3 stout (settlement/body.ts). */
   body: number;
   skin: string;
   hair: string;
@@ -90,6 +91,8 @@ export interface Appearance {
   trim?: string;
   /** 0..1: how grey the hair has gone. */
   grey?: number;
+  /** -1 short, 0 middling (absent), 1 tall. */
+  height?: number;
 }
 
 export interface PlayerState {

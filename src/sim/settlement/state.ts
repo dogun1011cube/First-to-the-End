@@ -72,6 +72,10 @@ export interface NpcState {
   inventoryId: string;
   task: NpcTask;
   arrivedAt: number;
+  /** Sim time of birth (absent in older saves: derived from id and arrival, see body.ts). */
+  born?: number;
+  /** Whole years at the last birthday noticed. */
+  years?: number;
   /** Time the mood fell below the leaving threshold (cleared when it recovers). */
   unhappySince?: number;
   leaving?: boolean;

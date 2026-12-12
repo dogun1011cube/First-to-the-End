@@ -21,6 +21,7 @@ import { DAY } from '../state';
 import { wrapDx } from '../world/constants';
 import { BRAWL_AT, FRIEND_AT, RIVAL_AT, settlement, type NpcState, type SkillId } from './state';
 import { fallSick, isSick, NPC_H, practise, remember, settlers, traitsOf } from './npcs';
+import { learnMult, teachMult } from './body';
 
 /** Chance a chat turns sour before traits, mood and history. */
 const BASE_ARGUE = 0.12;
@@ -130,7 +131,8 @@ export function teach(ctx: SimContext, a: NpcState, b: NpcState): Lesson | null 
   const { t: teacher, l: learner, k: skill, gap } = best;
   const friend = (learner.opinion[teacher.id] ?? 0) >= FRIEND_AT;
   const before = learner.skills[skill] ?? 0;
-  const gain = Math.min(gap - 1, TEACH_RATE * gap * (friend ? FRIEND_TEACH : 1));
+  // The young pick things up faster; elders are the better teachers.
+  const gain = Math.min(gap - 1, TEACH_RATE * gap * (friend ? FRIEND_TEACH : 1) * learnMult(ctx, learner) * teachMult(ctx, teacher));
   practise(learner, skill, gain);
   const after = learner.skills[skill] ?? 0;
   remember(ctx, learner, 'learned_from', teacher.id);

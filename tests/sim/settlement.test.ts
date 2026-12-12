@@ -40,6 +40,7 @@ import { damageDoor, doorHp, doorMaxHp, MEND_AFTER } from '../../src/sim/world/d
 import { chooseGoal, FIRST_GOAL_AFTER, goalProgress, measure, NEXT_GOAL_AFTER, updateGoals } from '../../src/sim/settlement/goals';
 import { FRIEND_AT, RIVAL_AT, settlement, workOrder, workPriority, type NpcState, type SettlementState } from '../../src/sim/settlement/state';
 import { BEARDS, HAIR_STYLES } from '../../src/sim/settlement/looks';
+import { YEAR } from '../../src/sim/settlement/body';
 import { checksum } from '../../src/core/serialize';
 
 const unaccounted = (sim: Simulation) => {
@@ -726,7 +727,7 @@ describe('relationships', () => {
 });
 
 describe('events', () => {
-  /** A village of `count` settlers (the first in the house), all cheerful and idle. */
+  /** A village of `count` settlers (the first in the house), all cheerful and idle, of average build and in their prime. */
   const town = (count: number) => {
     const v = village({ settler: true });
     const list = [v.n!];
@@ -734,6 +735,9 @@ describe('events', () => {
     for (const n of list) {
       n.traits = [];
       n.needs = { hunger: 90, rest: 90, social: 80 };
+      n.appearance.body = 0;
+      n.born = v.sim.ctx.now - 35 * YEAR;
+      n.years = 35;
     }
     return { ...v, list };
   };
@@ -791,7 +795,11 @@ describe('events', () => {
     d.pending!.side = 1;
     const alarm = raidAlarm(sim.ctx)!;
     expect(alarm.at).toBe('door');
-    sim.advance(30);
+    // The raiders are still on their way: keep stray monsters (natural spawns) from muddling the test.
+    for (let i = 0; i < 30; i++) {
+      sim.advance(1);
+      for (const [id, c] of Object.entries(sim.state.creatures)) if (sim.ctx.content.maps.species.get(c.species)?.hostile) delete sim.state.creatures[id];
+    }
     expect(home.task.kind).toBe('shelter');
     expect(Math.abs(home.x - (v.bed.x + 1.5))).toBeLessThan(1.2);
     expect(v.door.state.open).toBe(false);

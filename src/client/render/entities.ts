@@ -25,6 +25,7 @@ import { powerLinks } from '../../sim/industry/power';
 import { fluidFn, fluidNetworkOf } from '../../sim/industry/fluids';
 import { droneList } from '../../sim/industry/drones';
 import { conditionHolds } from '../../sim/industry/circuits';
+import { ageGrey, ageOf, stageOf } from '../../sim/settlement/body';
 import { caravanAt, caravanGround, routeList } from '../../sim/economy/routes';
 import { LIQ_LAVA, LIQ_OIL } from '../../sim/world/constants';
 import { beltAt } from '../../sim/world/belts';
@@ -399,7 +400,7 @@ export class EntityRenderer {
       v.held.setTexture(this.art.iconTexture(stack.item)).setVisible(true);
       const [hx, hy] = handOffset(frame);
       const dir = p.location.facing;
-      const px = x * TS + (hx - 8) * dir, py = y * TS - PLAYER_FH + hy + 1;
+      const px = x * TS + (hx - 8) * dir, py = y * TS - PLAYER_FH + hy + 1 - (p.identity.appearance.height ?? 0);
       const def = ctx.content.maps.items.get(stack.item);
       const tool = def?.tool || (def?.weapon && def.weapon.kind === 'melee');
       let rot = 0;
@@ -416,7 +417,9 @@ export class EntityRenderer {
   }
 
   private drawNpc(ctx: SimContext, n: NpcState, x: number, dt: number, light: LightMap): void {
-    const key = this.art.playerTexture(n.appearance);
+    // Hair greys with the years; elders get lines under the eyes.
+    const age = ageOf(ctx, n);
+    const key = this.art.playerTexture({ ...n.appearance, grey: Math.max(n.appearance.grey ?? 0, ageGrey(age)) }, { elder: stageOf(age) === 'elder' });
     let v = this.npcs.get(n.id);
     const label = (getLang() === 'ko' ? n.name.ko : n.name.en) + (n.role === 'merchant' ? ' ⚖' : n.role === 'visitor' ? ' ✧' : '');
     const labelColor = n.role === 'merchant' ? '#ffd36a' : n.role === 'visitor' ? '#a8f0b8' : '#e8f0ff';
@@ -472,7 +475,7 @@ export class EntityRenderer {
       const asTool = item === tool;
       let rot = asTool ? -0.6 * dir : 0;
       if (frame >= PF.swing0 && frame < PF.swing0 + PF.swingN) rot = (-2.0 + (frame - PF.swing0) * 1.1) * dir;
-      v.held.setPosition(x * TS + (hx - 8) * dir, y * TS - PLAYER_FH + hy + 1).setScale(asTool ? 0.7 : 0.5).setFlipX(dir < 0).setRotation(rot).setOrigin(dir > 0 ? 0.25 : 0.75, 0.75).setTint(tint);
+      v.held.setPosition(x * TS + (hx - 8) * dir, y * TS - PLAYER_FH + hy + 1 - (n.appearance.height ?? 0)).setScale(asTool ? 0.7 : 0.5).setFlipX(dir < 0).setRotation(rot).setOrigin(dir > 0 ? 0.25 : 0.75, 0.75).setTint(tint);
     } else v.held.setVisible(false);
     // Name, mood/emote and health.
     const top = y * TS - PLAYER_FH - 2 + (sleeping ? 10 : 0);

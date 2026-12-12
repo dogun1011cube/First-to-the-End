@@ -8,7 +8,9 @@
  * Everything here is deterministic (ctx.rng streams) and stored as plain JSON in the settlement
  * state, so a saved village loads exactly as it was.
  */
+import { Rng } from '../../core/rng';
 import { rollLooks } from './looks';
+import { YEAR, YOUNG_UNTIL, ageGrey, buildOf, hardiness, restMult, rollAge, rollBody, stageOf, yearsOf } from './body';
 import { cache, fx, newId, notify, type SimContext } from '../context';
 import type { CultureDef, ItemDef, TraitDef } from '../content/types';
 import type { CreatureState, ItemStack } from '../state';
@@ -66,6 +68,7 @@ export const THOUGHTS: Record<string, ThoughtDef> = {
   fell_sick: { mood: -3, days: 1 },
   cured: { mood: 6, days: 1 },
   goal_done: { mood: 10, days: 2 },
+  birthday: { mood: 6, days: 1 },
 };
 const MAX_MEMORIES = 14;
 
@@ -199,6 +202,25 @@ export function createNpc(ctx: SimContext, opts: NpcSpawn): NpcState {
   n.skills.building = Math.min(10, n.skills.building + rng.int(0, 2));
   // The later looks (all hair styles, beard, hat, trim, grey) from a stream of their own.
   Object.assign(n.appearance, rollLooks(ctx.rng(`npclook:${id}`), culture));
+  // Build, height and age, from the world seed and their id: no ctx.rng draw, so every draw after
+  // this one (in this tick) stays what it was before builds and ages existed.
+  const brng = new Rng(`npcbody:${ctx.state.meta.seed}:${id}`);
+  Object.assign(n.appearance, rollBody(brng));
+  if (!n.appearance.height) delete n.appearance.height;
+  const age = rollAge(brng);
+  n.born = ctx.now - age * YEAR;
+  n.years = Math.floor(age);
+  // Grey from age instead of chance, and the experience of years in whatever they are best at.
+  n.appearance.grey = Math.max(ageGrey(age), stageOf(age) === 'young' ? 0 : n.appearance.grey ?? 0);
+  const build = buildOf(n.appearance);
+  if (build === 'broad') n.skills.hauling = Math.min(10, n.skills.hauling + 1);
+  const seasoned = Math.max(0, Math.min(2, Math.floor((age - YOUNG_UNTIL) / 15)));
+  if (seasoned) {
+    const top = (['farming', 'hauling', 'building', 'combat'] as const).reduce<SkillId>((a, b) => (n.skills[b] > n.skills[a] ? b : a), 'farming');
+    n.skills[top] = Math.min(10, n.skills[top] + seasoned);
+  }
+  n.maxHp = Math.round(n.maxHp * hardiness(build));
+  n.hp = n.maxHp;
   if (opts.role === 'settler' && !opts.job) n.job = bestJob(n);
   s.npcs[id] = n;
   return n;
@@ -292,6 +314,16 @@ export function moodLabel(mood: number): 'happy' | 'content' | 'okay' | 'unhappy
   return mood >= 75 ? 'happy' : mood >= 55 ? 'content' : mood >= 40 ? 'okay' : mood >= LEAVE_MOOD ? 'unhappy' : 'miserable';
 }
 
+/** A settler's birthday: a good day, and the village hears of it. */
+function birthday(ctx: SimContext, n: NpcState): void {
+  const y = yearsOf(ctx, n);
+  if (n.years === undefined) { n.years = y; return; }
+  if (y <= n.years) return;
+  n.years = y;
+  remember(ctx, n, 'birthday');
+  notify(ctx, undefined, 'msg.birthday', { nameKo: n.name.ko, nameEn: n.name.en, age: y }, 'good');
+}
+
 /** Medium tier (1 s): needs decay, memories expire, mood is recomputed, unhappy settlers decide to leave. */
 export function updateNeeds(ctx: SimContext, dt: number): void {
   const s = settlement(ctx);
@@ -301,7 +333,7 @@ export function updateNeeds(ctx: SimContext, dt: number): void {
     const sick = isSick(ctx, n);
     const inBed = sleeping && !!n.home && !!settlement(ctx).houses[n.home]?.ok && n.task.target === n.home;
     if (sleeping) n.needs.rest = Math.min(100, n.needs.rest + (inBed ? 0.3 : 0.15) * dt);
-    else n.needs.rest = Math.max(0, n.needs.rest - (100 / NEED_SPAN.rest) * traitProduct(ctx, n, 'rest') * (sick ? 1.5 : 1) * dt);
+    else n.needs.rest = Math.max(0, n.needs.rest - (100 / NEED_SPAN.rest) * traitProduct(ctx, n, 'rest') * restMult(ctx, n) * (sick ? 1.5 : 1) * dt);
     // A fever runs its course, twice as fast in a proper bed.
     if (n.sickUntil !== undefined) {
       if (inBed) n.sickUntil -= dt;
@@ -313,6 +345,7 @@ export function updateNeeds(ctx: SimContext, dt: number): void {
     if (n.hp < n.maxHp && !sick && n.needs.hunger > 20 && (n.hurtAt === undefined || ctx.now - n.hurtAt > 10)) n.hp = Math.min(n.maxHp, n.hp + (sleeping ? 1 : 0.25) * dt);
     n.mood = computeMood(ctx, n);
     if (n.role !== 'settler' || n.leaving) continue;
+    birthday(ctx, n);
     if (n.mood < LEAVE_MOOD) {
       n.unhappySince ??= ctx.now;
       if (ctx.now - n.unhappySince >= LEAVE_AFTER) startLeaving(ctx, n, 'unhappy');

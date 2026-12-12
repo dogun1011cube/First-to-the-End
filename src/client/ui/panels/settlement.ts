@@ -30,15 +30,16 @@ import { raidAlarm } from '../../../sim/settlement/director';
 import { merchantKind, merchantKinds } from '../../../sim/settlement/merchant';
 import { wrapDx } from '../../../sim/world/constants';
 import { paintPlayer, PLAYER_FW, type Appearance } from '../../art/sprites';
+import { ageGrey, ageOf, buildOf, stageOf } from '../../../sim/settlement/body';
 import { bufToCanvas } from '../../render/art';
 
 /** A settler's face and shoulders (the idle frame's top 16 rows), as an image URL, kept per look. */
 const portraits = new Map<string, string>();
-function portraitUrl(a: Appearance): string {
-  const key = JSON.stringify(a);
+function portraitUrl(a: Appearance, elder = false): string {
+  const key = JSON.stringify(a) + (elder ? ':elder' : '');
   let url = portraits.get(key);
   if (!url) {
-    const sheet = bufToCanvas(paintPlayer(a));
+    const sheet = bufToCanvas(paintPlayer(a, { elder }));
     const c = document.createElement('canvas');
     c.width = PLAYER_FW;
     c.height = 16;
@@ -133,8 +134,15 @@ export class SettlerPanel extends Panel {
     const hpBar = bar(t('settler.hp', { n: Math.ceil(n.hp), m: n.maxHp }), '#e04848', '♥');
     setBar(hpBar, n.hp, n.maxHp, t('settler.hp', { n: Math.ceil(n.hp), m: n.maxHp }));
     const day = Math.floor(n.arrivedAt / DAY) + 1;
+    // Age, life stage, build and height; the tooltip says what they change.
+    const age = ageOf(ctx, n), stage = stageOf(age), build = buildOf(n.appearance);
+    const heightKey = (n.appearance.height ?? 0) < 0 ? 'short' : (n.appearance.height ?? 0) > 0 ? 'tall' : 'mid';
+    const bodyLine = h('div.dim', { 'data-tip': [t(`stage.tip.${stage}`), t(`build.tip.${build}`)].filter(Boolean).join('\n') },
+      `${t('settler.age', { n: Math.floor(age) })} · ${t(`stage.${stage}`)} · ${t('settler.build', { b: t(`body.${n.appearance.body}`) })} · ${t(`height.${heightKey}`)}`);
+    const look = { ...n.appearance, grey: Math.max(n.appearance.grey ?? 0, ageGrey(age)) };
     const head = h('div.char-head', null,
-      h('div.char-title', null, h('img.portrait', { src: portraitUrl(n.appearance), alt: '' }), h('div.char-name', null, npcName(n, lang))),
+      h('div.char-title', null, h('img.portrait', { src: portraitUrl(look, stage === 'elder'), alt: '' }), h('div.char-name', null, npcName(n, lang))),
+      bodyLine,
       h('div.dim', null, `${visitor ? t('settler.visitor', { when: clockText(n.departAt ?? ctx.now) }) : t('settler.arrived', { d: day })} · ${t('settler.doing', { task: t(`task.${n.task.kind}`) })}`),
       h('div.section-title', null, t('settler.traits')), traits,
       moodBar.root, hpBar.root,
@@ -280,7 +288,7 @@ export class VillagePanel extends Panel {
     for (const n of settlers) {
       const label = moodLabel(n.mood);
       const row = h('div.kv.clickable', { onclick: () => this.host.open('settler', { npcId: n.id }) },
-        h('span', null, `${npcName(n, lang)} · ${t(`job.${n.job}`)}`),
+        h('span', null, `${npcName(n, lang)} · ${t('settler.age', { n: Math.floor(ageOf(ctx, n)) })} · ${t(`job.${n.job}`)}`),
         h('span.v', { style: `color:${MOOD_COLOR[label]}` }, `${Math.round(n.mood)} ${t(`mood.${label}`)}`),
       );
       people.appendChild(row);
