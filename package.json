@@ -2,7 +2,7 @@
   "name": "first-to-the-end",
   "version": "0.1.0",
   "private": true,
-  "description": "FIRST TO THE END — a 2D pixel sandbox (TypeScript, Phaser 3, Vite): deterministic chunked worlds, survival, building, crafting and research.",
+  "description": "FIRST TO THE END \u2014 a 2D pixel sandbox (TypeScript, Phaser 3, Vite): deterministic chunked worlds, survival, building, crafting and research.",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,14 +13,17 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "smoke": "node scripts/smoke.mjs",
     "sim:bench": "tsx scripts/bench.ts",
-    "content:validate": "tsx scripts/validate-content.ts"
+    "content:validate": "tsx scripts/validate-content.ts",
+    "server": "tsx scripts/server.ts"
   },
   "license": "UNLICENSED",
   "dependencies": {
-    "phaser": "^3.90.0"
+    "phaser": "^3.90.0",
+    "ws": "^8.23.2"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "@types/ws": "^8.18.2",
     "fake-indexeddb": "^6.2.9",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",

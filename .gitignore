@@ -7,3 +7,4 @@ server-data/
 coverage/
 test-results/
 smoke-output/
+server-world.json*

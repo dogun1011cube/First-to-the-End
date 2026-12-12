@@ -406,6 +406,57 @@ export class TileWorld {
     return wrapX(x, this.width);
   }
 
+  // ───────────── network copies (multiplayer) ─────────────
+
+  /** A chunk's five layers packed for sending (fg, bg, liq, liqType, meta). */
+  packChunk(c: Chunk): string {
+    return packLayers(layersOf(c));
+  }
+
+  /**
+   * Take a chunk the server sent: it replaces whatever is here (generated locally or older) and
+   * never runs the generator. Returns the chunk.
+   */
+  putChunk(cx: number, cy: number, packed: string): Chunk {
+    const cxw = ((cx % this.chunksX) + this.chunksX) % this.chunksX;
+    const k = this.key(cxw, cy);
+    let c = this.chunks.get(k);
+    if (!c) {
+      c = new Chunk(cxw, cy);
+      this.chunks.set(k, c);
+      this.pregen.delete(k);
+    }
+    unpackLayers(packed, layersOf(c));
+    c.touched = this.clock;
+    c.modified = true;
+    c.rev++;
+    return c;
+  }
+
+  /** Apply changed cells the server sent ([index, fg, bg, liq, liqType, meta] repeated) to a loaded chunk. */
+  putCells(cx: number, cy: number, cells: number[]): boolean {
+    const cxw = ((cx % this.chunksX) + this.chunksX) % this.chunksX;
+    const c = this.chunks.get(this.key(cxw, cy));
+    if (!c) return false;
+    for (let j = 0; j + 5 < cells.length; j += 6) {
+      const i = cells[j]!;
+      if (i < 0 || i >= CHUNK_AREA) continue;
+      c.fg[i] = cells[j + 1]!;
+      c.bg[i] = cells[j + 2]!;
+      c.liq[i] = cells[j + 3]!;
+      c.liqType[i] = cells[j + 4]!;
+      c.meta[i] = cells[j + 5]!;
+    }
+    c.rev++;
+    return true;
+  }
+
+  /** The loaded chunk at (cx, cy), or undefined (never loads or generates). */
+  peekChunk(cx: number, cy: number): Chunk | undefined {
+    const cxw = ((cx % this.chunksX) + this.chunksX) % this.chunksX;
+    return this.chunks.get(this.key(cxw, cy));
+  }
+
   // ───────────── persistence ─────────────
 
   /** A chunk's full layers, packed (the older save format, still read). */

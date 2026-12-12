@@ -218,6 +218,20 @@ registerCommand('respec', {
   },
 });
 registerCommand('respawn', { schema: S.obj({ type: str }), whileDead: true, run: (ctx, p) => respawnPlayer(ctx, p) });
+/** A line of chat, shown to everyone in the world (multiplayer; alone you only see your own). */
+registerCommand('chat', {
+  schema: S.obj({ type: str, text: str }),
+  whileDead: true,
+  run(ctx, p, c) {
+    const text = String(c.text).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 160);
+    if (!text) return 'empty';
+    const last = ctx.transient.timers[`chat:${p.id}`] ?? -1;
+    if (ctx.now - last < 0.4) return 'too_fast';
+    ctx.transient.timers[`chat:${p.id}`] = ctx.now;
+    ctx.events.emit('notice', { key: 'msg.chat', params: { name: p.identity.name, text }, kind: 'info' });
+    return null;
+  },
+});
 registerCommand('mode', {
   schema: S.obj({ type: str, mode: str }),
   run(ctx, p, c) {
