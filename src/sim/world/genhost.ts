@@ -26,6 +26,8 @@ export interface GenInit {
   seed: string;
   width: number;
   planet: WorldState['planet'];
+  /** Planet id (absent: home). */
+  location?: string;
   /** The main thread's tile/wall palette: ids must match index for index or the data is useless. */
   palette: { tiles: string[]; walls: string[] };
   /** Mod packs loaded after core on the main thread, in the same order (none = core only). */
@@ -56,7 +58,7 @@ function samePalette(a: { tiles: string[]; walls: string[] }, b: { tiles: string
 /** Build a generator for one world, or explain why this content cannot serve it. */
 export function createGenHost(content: ContentDB, init: GenInit): GenHost | { error: string } {
   if (!samePalette(content.reg.palette(), init.palette)) return { error: 'content_mismatch' };
-  const world = { seed: init.seed, width: init.width, planet: init.planet };
+  const world = { seed: init.seed, width: init.width, planet: init.planet, location: init.location };
   const geo = geographyFor(content, world);
   if (geo.width !== init.width) return { error: 'width_mismatch' };
   const gen = new WorldGenerator(init.seed, geo, content);

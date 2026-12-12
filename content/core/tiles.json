@@ -230,6 +230,28 @@
   }
  },
  {
+  "id": "red_sand",
+  "name": {
+   "en": "Red Sand",
+   "ko": "붉은 모래"
+  },
+  "kind": "solid",
+  "material": "sand",
+  "hardness": 0.5,
+  "tool": "shovel",
+  "minTier": 0,
+  "falls": true,
+  "art": {
+   "style": "sand",
+   "colors": [
+    "#7a3a22",
+    "#9a4e2c",
+    "#b8663a",
+    "#d0844e"
+   ]
+  }
+ },
+ {
   "id": "gravel",
   "name": {
    "en": "Gravel",
@@ -529,6 +551,28 @@
     "#24242a",
     "#32323a",
     "#42424c"
+   ]
+  },
+  "span": 3
+ },
+ {
+  "id": "rust_rock",
+  "name": {
+   "en": "Rust Rock",
+   "ko": "녹슨 바위"
+  },
+  "kind": "solid",
+  "material": "stone",
+  "hardness": 3,
+  "tool": "pickaxe",
+  "minTier": 1,
+  "art": {
+   "style": "stone",
+   "colors": [
+    "#3e1e16",
+    "#5a2c1e",
+    "#76402a",
+    "#8e5638"
    ]
   },
   "span": 3
@@ -1147,6 +1191,34 @@
     "#a6b0ba"
    ]
   }
+ },
+ {
+  "id": "hull_block",
+  "name": {
+   "en": "Hull Block",
+   "ko": "선체 블록"
+  },
+  "kind": "solid",
+  "material": "titanium",
+  "hardness": 5,
+  "tool": "pickaxe",
+  "minTier": 2,
+  "insulation": 4,
+  "art": {
+   "style": "metal",
+   "colors": [
+    "#5a6270",
+    "#7a8492",
+    "#9aa4b2",
+    "#c0c8d4"
+   ]
+  },
+  "drops": [
+   {
+    "item": "hull_block",
+    "count": 1
+   }
+  ]
  },
  {
   "id": "wood_platform",

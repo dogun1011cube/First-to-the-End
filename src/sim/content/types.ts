@@ -355,6 +355,48 @@ export interface BiomeDef {
   colors: { sky: string; horizon: string; far: string; mid: string; near: string };
   /** Precipitation becomes snow here. */
   snowy?: boolean;
+  /** Planets (ids from `planets`) this biome grows on. Absent: the home world only. */
+  planets?: string[];
+}
+
+/**
+ * An ore rule: veins of `tile` replace rock between depths minY..maxY wherever the rule's noise
+ * (sampled at `scale`) is above `threshold` (higher = rarer). Rules run in load order and the first
+ * match wins. `planets` limits a rule to some worlds; absent = the home world only.
+ */
+export interface OreDef {
+  id: string;
+  tile: string;
+  minY: number;
+  maxY: number;
+  scale: number;
+  threshold: number;
+  planets?: string[];
+}
+
+/**
+ * A place a rocket can fly to: a planet (generated from home-world parameters with overrides,
+ * from its own biomes) or an orbital station (empty space around a starting platform).
+ */
+export interface PlanetDef {
+  id: string;
+  name: LocalizedText;
+  desc?: LocalizedText;
+  kind: 'planet' | 'station';
+  /** Overrides of the home world's generation parameters (gravity, atmosphere, ocean, ...). */
+  params?: Partial<Record<'seaLevel' | 'baseTemp' | 'tempAmp' | 'ocean' | 'mountains' | 'roughness' | 'gravity' | 'atmosphere', number>>;
+  /** World width in tiles (a power of two). Absent: as wide as the home world. */
+  width?: number;
+  /** Biomes preferred for the landing site (absent: grassland, forest, savanna). */
+  landing?: string[];
+  /** Rocket fuel burned to take off from here. */
+  launchFuel: number;
+  /** Techs needed before a rocket can fly here. */
+  requires?: string[];
+  /** Where it sits on the orbit map: distance from the centre (0..1), angle (degrees), drawn size and colour. */
+  orbit: { radius: number; angle: number; size: number; color: string };
+  /** The world the game starts on. Exactly one planet is home. */
+  home?: boolean;
 }
 
 export interface SkillEffect {
@@ -571,6 +613,8 @@ export interface ContentPack {
   traits?: TraitDef[];
   cultures?: CultureDef[];
   goals?: GoalDef[];
+  ores?: OreDef[];
+  planets?: PlanetDef[];
   /** Ids to remove from earlier packs (mods may disable content). */
   remove?: Partial<Record<ContentKind, string[]>>;
 }
@@ -578,7 +622,7 @@ export interface ContentPack {
 export type ContentKind = Exclude<keyof ContentPack, 'remove'>;
 
 export const CONTENT_KINDS: readonly ContentKind[] = [
-  'attributes', 'stats', 'damageTypes', 'materials', 'items', 'recipes', 'tiles', 'walls', 'objects', 'trees', 'biomes', 'skills', 'techs', 'effects', 'species', 'sets', 'backgrounds', 'loot', 'traits', 'cultures', 'goals',
+  'attributes', 'stats', 'damageTypes', 'materials', 'items', 'recipes', 'tiles', 'walls', 'objects', 'trees', 'biomes', 'skills', 'techs', 'effects', 'species', 'sets', 'backgrounds', 'loot', 'traits', 'cultures', 'goals', 'ores', 'planets',
 ];
 
 export interface ModPack {

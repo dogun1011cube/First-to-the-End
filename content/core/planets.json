@@ -1,0 +1,87 @@
+[
+ {
+  "id": "home",
+  "name": {
+   "en": "Home",
+   "ko": "고향 별"
+  },
+  "desc": {
+   "en": "The world you were born on: seas, forests, snowfields and deep caves.",
+   "ko": "태어난 세계. 바다와 숲, 설원, 깊은 동굴이 있습니다."
+  },
+  "kind": "planet",
+  "launchFuel": 20,
+  "orbit": {
+   "radius": 0.42,
+   "angle": 200,
+   "size": 14,
+   "color": "#4f8fd8"
+  },
+  "home": true
+ },
+ {
+  "id": "ember",
+  "name": {
+   "en": "Ember",
+   "ko": "잿불 별"
+  },
+  "desc": {
+   "en": "A hot, dry world with thin air (bring a breathing suit) and low gravity. Its rock is rich in titanium and exotic crystal close to the surface.",
+   "ko": "공기가 옅고(숨 쉴 장비 필요) 중력이 낮은 뜨겁고 메마른 세계. 지표 가까이에 티타늄과 특이 결정이 많습니다."
+  },
+  "kind": "planet",
+  "params": {
+   "baseTemp": 40,
+   "tempAmp": 14,
+   "ocean": -1.2,
+   "mountains": 1.6,
+   "roughness": 1.3,
+   "gravity": 0.7,
+   "atmosphere": 0.3
+  },
+  "width": 2048,
+  "landing": [
+   "ember_flats",
+   "rust_dunes"
+  ],
+  "launchFuel": 12,
+  "requires": [
+   "rocketry"
+  ],
+  "orbit": {
+   "radius": 0.74,
+   "angle": 330,
+   "size": 10,
+   "color": "#d0663a"
+  }
+ },
+ {
+  "id": "station",
+  "name": {
+   "en": "Orbital Station",
+   "ko": "궤도 정거장"
+  },
+  "desc": {
+   "en": "Empty space above home with a docking platform. No air: build hull, an airlock and an oxygen generator to make a room you can breathe in.",
+   "ko": "고향 별 위 빈 우주와 도킹 발판. 공기가 없으니 선체와 에어록, 산소 발생기로 숨 쉴 수 있는 방을 만드세요."
+  },
+  "kind": "station",
+  "params": {
+   "gravity": 0.45,
+   "atmosphere": 0,
+   "baseTemp": -20,
+   "tempAmp": 0
+  },
+  "width": 256,
+  "launchFuel": 4,
+  "requires": [
+   "orbital_mechanics"
+  ],
+  "orbit": {
+   "radius": 0.42,
+   "angle": 228,
+   "size": 5,
+   "color": "#c8d0dc"
+  }
+ }
+]

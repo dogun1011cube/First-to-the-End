@@ -2356,6 +2356,31 @@
   }
  },
  {
+  "id": "hull_block",
+  "category": "space",
+  "inputs": [
+   {
+    "item": "hull_plate",
+    "count": 1
+   }
+  ],
+  "outputs": [
+   {
+    "item": "hull_block",
+    "count": 4
+   }
+  ],
+  "time": 4,
+  "station": "assembler",
+  "xp": 4,
+  "energy": 200,
+  "requires": {
+   "techs": [
+    "rocketry"
+   ]
+  }
+ },
+ {
   "id": "thruster_core",
   "category": "space",
   "inputs": [

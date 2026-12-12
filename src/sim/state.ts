@@ -203,6 +203,8 @@ export interface WorldState {
   size: WorldSize;
   width: number;
   planet: PlanetParams;
+  /** Planet id (content `planets`) this world is; absent = the home planet. */
+  location?: string;
   spawn: Vec2;
   /** Worldgen objects removed by players (keys "x,y"). */
   removedWg: Record<string, 1>;

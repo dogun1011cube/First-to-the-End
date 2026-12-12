@@ -1,15 +1,1015 @@
 [
-{"id":"ocean","name":{"en":"Ocean","ko":"바다"},"temp":[-5,35],"moisture":[0,1],"special":"ocean","surface":"sand","soil":"sand","soilDepth":[4,8],"wall":"sand_wall","plants":[{"tile":"seaweed","density":0.25}],"fauna":["fish","crab"],"fertility":0.2,"windiness":1.3,"colors":{"sky":"#6fb4ec","horizon":"#c8e4f6","far":"#5a86a8","mid":"#3e6e92","near":"#2a5476"}},
-{"id":"beach","name":{"en":"Beach","ko":"해변"},"temp":[-5,40],"moisture":[0,1],"special":"beach","surface":"sand","soil":"sand","soilDepth":[5,9],"wall":"sand_wall","trees":[{"tree":"palm","density":0.08}],"plants":[{"tile":"dead_bush","density":0.03}],"fauna":["crab"],"fertility":0.2,"windiness":1.2,"colors":{"sky":"#74b8ee","horizon":"#d8ecf8","far":"#7aa0b8","mid":"#c8b080","near":"#a89060"}},
-{"id":"grassland","name":{"en":"Grassland","ko":"초원"},"temp":[8,24],"moisture":[0.22,0.5],"surface":"grass","soil":"dirt","soilDepth":[6,11],"wall":"dirt_wall","trees":[{"tree":"oak","density":0.035}],"plants":[{"tile":"tall_grass","density":0.5},{"tile":"flower","density":0.12},{"tile":"bush_berry","density":0.03},{"tile":"pebbles","density":0.03},{"tile":"herb_plant","density":0.012}],"fauna":["rabbit","deer","boar","wolf"],"fertility":0.85,"windiness":1.1,"colors":{"sky":"#78bcf0","horizon":"#d6ecf8","far":"#7a9cb0","mid":"#5a8a5a","near":"#3e6e3e"}},
-{"id":"forest","name":{"en":"Forest","ko":"숲"},"temp":[4,22],"moisture":[0.5,0.78],"surface":"grass","soil":"dirt","soilDepth":[7,13],"wall":"dirt_wall","trees":[{"tree":"oak","density":0.2},{"tree":"birch","density":0.07}],"plants":[{"tile":"tall_grass","density":0.35},{"tile":"flower","density":0.06},{"tile":"bush_berry","density":0.05},{"tile":"pebbles","density":0.025},{"tile":"herb_plant","density":0.02}],"fauna":["rabbit","deer","boar","wolf","bear"],"fertility":0.8,"colors":{"sky":"#6eb0e6","horizon":"#c8e2f2","far":"#5c7c92","mid":"#3a6448","near":"#284a34"}},
-{"id":"taiga","name":{"en":"Taiga","ko":"타이가"},"temp":[-6,6],"moisture":[0.35,1],"surface":"grass","soil":"dirt","soilDepth":[5,10],"wall":"dirt_wall","trees":[{"tree":"pine","density":0.22}],"plants":[{"tile":"tall_grass","density":0.2},{"tile":"bush_berry","density":0.04},{"tile":"pebbles","density":0.04}],"fauna":["deer","wolf","bear","rabbit"],"fertility":0.55,"colors":{"sky":"#7aaed8","horizon":"#d0e2ee","far":"#647c8e","mid":"#3a5a4e","near":"#22403a"}},
-{"id":"tundra","name":{"en":"Tundra","ko":"툰드라"},"temp":[-14,-2],"moisture":[0,0.45],"surface":"snow","soil":"dirt","soilDepth":[3,6],"wall":"snow_wall","snowy":true,"trees":[{"tree":"snow_pine","density":0.03},{"tree":"dead_tree","density":0.02}],"plants":[{"tile":"pebbles","density":0.06}],"fauna":["goat","wolf","rabbit"],"fertility":0.2,"windiness":1.4,"colors":{"sky":"#8eb6d6","horizon":"#e2ecf4","far":"#90a4b4","mid":"#b8c8d4","near":"#94a8b8"}},
-{"id":"snow","name":{"en":"Ice Fields","ko":"빙원"},"temp":[-40,-12],"moisture":[0,1],"surface":"snow","soil":"snow","soilDepth":[6,12],"stone":"ice","wall":"snow_wall","snowy":true,"trees":[{"tree":"snow_pine","density":0.05}],"fauna":["goat","wolf"],"fertility":0.05,"windiness":1.6,"colors":{"sky":"#9cc0dc","horizon":"#eef4fa","far":"#a8bccc","mid":"#d0dce6","near":"#b4c6d4"}},
-{"id":"desert","name":{"en":"Desert","ko":"사막"},"temp":[18,50],"moisture":[0,0.2],"surface":"sand","soil":"sand","soilDepth":[10,18],"stone":"sandstone","wall":"sand_wall","trees":[{"tree":"cactus","density":0.06},{"tree":"dead_tree","density":0.01}],"plants":[{"tile":"dead_bush","density":0.06},{"tile":"pebbles","density":0.02}],"fauna":["lizard","scorpion","snake"],"fertility":0.1,"windiness":1.2,"colors":{"sky":"#8cc4ec","horizon":"#f4e6c8","far":"#c8a878","mid":"#d4ac6a","near":"#b88a4e"}},
-{"id":"savanna","name":{"en":"Savanna","ko":"사바나"},"temp":[20,40],"moisture":[0.2,0.48],"surface":"grass","soil":"dirt","soilDepth":[5,10],"wall":"dirt_wall","trees":[{"tree":"acacia","density":0.04}],"plants":[{"tile":"tall_grass","density":0.55},{"tile":"dead_bush","density":0.03},{"tile":"pebbles","density":0.02}],"fauna":["antelope","lion","rabbit","boar"],"fertility":0.6,"windiness":1.1,"colors":{"sky":"#86c0ee","horizon":"#f0e4c4","far":"#a8a080","mid":"#9a9a50","near":"#7a7a3a"}},
-{"id":"jungle","name":{"en":"Jungle","ko":"밀림"},"temp":[22,40],"moisture":[0.62,1],"surface":"jungle_grass","soil":"mud","soilDepth":[8,16],"wall":"mud_wall","trees":[{"tree":"jungle_giant","density":0.16},{"tree":"palm","density":0.03}],"plants":[{"tile":"tall_grass","density":0.5},{"tile":"herb_plant","density":0.05},{"tile":"bush_berry","density":0.03}],"fauna":["jaguar","snake","parrot","frog","boar"],"fertility":0.95,"colors":{"sky":"#6aaedc","horizon":"#cce6e8","far":"#4a7a6a","mid":"#2a5a3a","near":"#183e24"}},
-{"id":"swamp","name":{"en":"Swamp","ko":"늪지"},"temp":[8,30],"moisture":[0.78,1],"surface":"grass","soil":"mud","soilDepth":[8,14],"wall":"mud_wall","trees":[{"tree":"oak","density":0.06},{"tree":"dead_tree","density":0.04}],"plants":[{"tile":"reeds","density":0.3},{"tile":"tall_grass","density":0.2},{"tile":"herb_plant","density":0.04}],"fauna":["frog","snake","boar"],"fertility":0.7,"colors":{"sky":"#7aa8b8","horizon":"#c8d8cc","far":"#5a7466","mid":"#3e5a44","near":"#2a4230"}},
-{"id":"mountain","name":{"en":"Highlands","ko":"고원 산악"},"temp":[-20,15],"moisture":[0,1],"special":"mountain","surface":"stone","soil":"gravel","soilDepth":[1,3],"wall":"stone_wall_natural","trees":[{"tree":"pine","density":0.05}],"plants":[{"tile":"pebbles","density":0.08}],"fauna":["goat","eagle"],"fertility":0.15,"windiness":1.8,"colors":{"sky":"#7eb2e0","horizon":"#dce8f2","far":"#7a8ca0","mid":"#5e6a7a","near":"#444e5c"}},
-{"id":"volcanic","name":{"en":"Ashlands","ko":"화산 황무지"},"temp":[25,60],"moisture":[0,0.35],"special":"volcanic","surface":"ash","soil":"ash","soilDepth":[4,8],"stone":"basalt","wall":"deep_wall","trees":[{"tree":"dead_tree","density":0.04}],"plants":[{"tile":"dead_bush","density":0.04}],"fauna":["lizard","scorpion"],"fertility":0.05,"windiness":0.8,"colors":{"sky":"#b08a74","horizon":"#e8b890","far":"#6a5048","mid":"#4a3632","near":"#2e2220"}}
+ {
+  "id": "ocean",
+  "name": {
+   "en": "Ocean",
+   "ko": "바다"
+  },
+  "temp": [
+   -5,
+   35
+  ],
+  "moisture": [
+   0,
+   1
+  ],
+  "special": "ocean",
+  "surface": "sand",
+  "soil": "sand",
+  "soilDepth": [
+   4,
+   8
+  ],
+  "wall": "sand_wall",
+  "plants": [
+   {
+    "tile": "seaweed",
+    "density": 0.25
+   }
+  ],
+  "fauna": [
+   "fish",
+   "crab"
+  ],
+  "fertility": 0.2,
+  "windiness": 1.3,
+  "colors": {
+   "sky": "#6fb4ec",
+   "horizon": "#c8e4f6",
+   "far": "#5a86a8",
+   "mid": "#3e6e92",
+   "near": "#2a5476"
+  }
+ },
+ {
+  "id": "beach",
+  "name": {
+   "en": "Beach",
+   "ko": "해변"
+  },
+  "temp": [
+   -5,
+   40
+  ],
+  "moisture": [
+   0,
+   1
+  ],
+  "special": "beach",
+  "surface": "sand",
+  "soil": "sand",
+  "soilDepth": [
+   5,
+   9
+  ],
+  "wall": "sand_wall",
+  "trees": [
+   {
+    "tree": "palm",
+    "density": 0.08
+   }
+  ],
+  "plants": [
+   {
+    "tile": "dead_bush",
+    "density": 0.03
+   }
+  ],
+  "fauna": [
+   "crab"
+  ],
+  "fertility": 0.2,
+  "windiness": 1.2,
+  "colors": {
+   "sky": "#74b8ee",
+   "horizon": "#d8ecf8",
+   "far": "#7aa0b8",
+   "mid": "#c8b080",
+   "near": "#a89060"
+  }
+ },
+ {
+  "id": "grassland",
+  "name": {
+   "en": "Grassland",
+   "ko": "초원"
+  },
+  "temp": [
+   8,
+   24
+  ],
+  "moisture": [
+   0.22,
+   0.5
+  ],
+  "surface": "grass",
+  "soil": "dirt",
+  "soilDepth": [
+   6,
+   11
+  ],
+  "wall": "dirt_wall",
+  "trees": [
+   {
+    "tree": "oak",
+    "density": 0.035
+   }
+  ],
+  "plants": [
+   {
+    "tile": "tall_grass",
+    "density": 0.5
+   },
+   {
+    "tile": "flower",
+    "density": 0.12
+   },
+   {
+    "tile": "bush_berry",
+    "density": 0.03
+   },
+   {
+    "tile": "pebbles",
+    "density": 0.03
+   },
+   {
+    "tile": "herb_plant",
+    "density": 0.012
+   }
+  ],
+  "fauna": [
+   "rabbit",
+   "deer",
+   "boar",
+   "wolf"
+  ],
+  "fertility": 0.85,
+  "windiness": 1.1,
+  "colors": {
+   "sky": "#78bcf0",
+   "horizon": "#d6ecf8",
+   "far": "#7a9cb0",
+   "mid": "#5a8a5a",
+   "near": "#3e6e3e"
+  }
+ },
+ {
+  "id": "forest",
+  "name": {
+   "en": "Forest",
+   "ko": "숲"
+  },
+  "temp": [
+   4,
+   22
+  ],
+  "moisture": [
+   0.5,
+   0.78
+  ],
+  "surface": "grass",
+  "soil": "dirt",
+  "soilDepth": [
+   7,
+   13
+  ],
+  "wall": "dirt_wall",
+  "trees": [
+   {
+    "tree": "oak",
+    "density": 0.2
+   },
+   {
+    "tree": "birch",
+    "density": 0.07
+   }
+  ],
+  "plants": [
+   {
+    "tile": "tall_grass",
+    "density": 0.35
+   },
+   {
+    "tile": "flower",
+    "density": 0.06
+   },
+   {
+    "tile": "bush_berry",
+    "density": 0.05
+   },
+   {
+    "tile": "pebbles",
+    "density": 0.025
+   },
+   {
+    "tile": "herb_plant",
+    "density": 0.02
+   }
+  ],
+  "fauna": [
+   "rabbit",
+   "deer",
+   "boar",
+   "wolf",
+   "bear"
+  ],
+  "fertility": 0.8,
+  "colors": {
+   "sky": "#6eb0e6",
+   "horizon": "#c8e2f2",
+   "far": "#5c7c92",
+   "mid": "#3a6448",
+   "near": "#284a34"
+  }
+ },
+ {
+  "id": "taiga",
+  "name": {
+   "en": "Taiga",
+   "ko": "타이가"
+  },
+  "temp": [
+   -6,
+   6
+  ],
+  "moisture": [
+   0.35,
+   1
+  ],
+  "surface": "grass",
+  "soil": "dirt",
+  "soilDepth": [
+   5,
+   10
+  ],
+  "wall": "dirt_wall",
+  "trees": [
+   {
+    "tree": "pine",
+    "density": 0.22
+   }
+  ],
+  "plants": [
+   {
+    "tile": "tall_grass",
+    "density": 0.2
+   },
+   {
+    "tile": "bush_berry",
+    "density": 0.04
+   },
+   {
+    "tile": "pebbles",
+    "density": 0.04
+   }
+  ],
+  "fauna": [
+   "deer",
+   "wolf",
+   "bear",
+   "rabbit"
+  ],
+  "fertility": 0.55,
+  "colors": {
+   "sky": "#7aaed8",
+   "horizon": "#d0e2ee",
+   "far": "#647c8e",
+   "mid": "#3a5a4e",
+   "near": "#22403a"
+  }
+ },
+ {
+  "id": "tundra",
+  "name": {
+   "en": "Tundra",
+   "ko": "툰드라"
+  },
+  "temp": [
+   -14,
+   -2
+  ],
+  "moisture": [
+   0,
+   0.45
+  ],
+  "surface": "snow",
+  "soil": "dirt",
+  "soilDepth": [
+   3,
+   6
+  ],
+  "wall": "snow_wall",
+  "snowy": true,
+  "trees": [
+   {
+    "tree": "snow_pine",
+    "density": 0.03
+   },
+   {
+    "tree": "dead_tree",
+    "density": 0.02
+   }
+  ],
+  "plants": [
+   {
+    "tile": "pebbles",
+    "density": 0.06
+   }
+  ],
+  "fauna": [
+   "goat",
+   "wolf",
+   "rabbit"
+  ],
+  "fertility": 0.2,
+  "windiness": 1.4,
+  "colors": {
+   "sky": "#8eb6d6",
+   "horizon": "#e2ecf4",
+   "far": "#90a4b4",
+   "mid": "#b8c8d4",
+   "near": "#94a8b8"
+  }
+ },
+ {
+  "id": "snow",
+  "name": {
+   "en": "Ice Fields",
+   "ko": "빙원"
+  },
+  "temp": [
+   -40,
+   -12
+  ],
+  "moisture": [
+   0,
+   1
+  ],
+  "surface": "snow",
+  "soil": "snow",
+  "soilDepth": [
+   6,
+   12
+  ],
+  "stone": "ice",
+  "wall": "snow_wall",
+  "snowy": true,
+  "trees": [
+   {
+    "tree": "snow_pine",
+    "density": 0.05
+   }
+  ],
+  "fauna": [
+   "goat",
+   "wolf"
+  ],
+  "fertility": 0.05,
+  "windiness": 1.6,
+  "colors": {
+   "sky": "#9cc0dc",
+   "horizon": "#eef4fa",
+   "far": "#a8bccc",
+   "mid": "#d0dce6",
+   "near": "#b4c6d4"
+  }
+ },
+ {
+  "id": "desert",
+  "name": {
+   "en": "Desert",
+   "ko": "사막"
+  },
+  "temp": [
+   18,
+   50
+  ],
+  "moisture": [
+   0,
+   0.2
+  ],
+  "surface": "sand",
+  "soil": "sand",
+  "soilDepth": [
+   10,
+   18
+  ],
+  "stone": "sandstone",
+  "wall": "sand_wall",
+  "trees": [
+   {
+    "tree": "cactus",
+    "density": 0.06
+   },
+   {
+    "tree": "dead_tree",
+    "density": 0.01
+   }
+  ],
+  "plants": [
+   {
+    "tile": "dead_bush",
+    "density": 0.06
+   },
+   {
+    "tile": "pebbles",
+    "density": 0.02
+   }
+  ],
+  "fauna": [
+   "lizard",
+   "scorpion",
+   "snake"
+  ],
+  "fertility": 0.1,
+  "windiness": 1.2,
+  "colors": {
+   "sky": "#8cc4ec",
+   "horizon": "#f4e6c8",
+   "far": "#c8a878",
+   "mid": "#d4ac6a",
+   "near": "#b88a4e"
+  }
+ },
+ {
+  "id": "savanna",
+  "name": {
+   "en": "Savanna",
+   "ko": "사바나"
+  },
+  "temp": [
+   20,
+   40
+  ],
+  "moisture": [
+   0.2,
+   0.48
+  ],
+  "surface": "grass",
+  "soil": "dirt",
+  "soilDepth": [
+   5,
+   10
+  ],
+  "wall": "dirt_wall",
+  "trees": [
+   {
+    "tree": "acacia",
+    "density": 0.04
+   }
+  ],
+  "plants": [
+   {
+    "tile": "tall_grass",
+    "density": 0.55
+   },
+   {
+    "tile": "dead_bush",
+    "density": 0.03
+   },
+   {
+    "tile": "pebbles",
+    "density": 0.02
+   }
+  ],
+  "fauna": [
+   "antelope",
+   "lion",
+   "rabbit",
+   "boar"
+  ],
+  "fertility": 0.6,
+  "windiness": 1.1,
+  "colors": {
+   "sky": "#86c0ee",
+   "horizon": "#f0e4c4",
+   "far": "#a8a080",
+   "mid": "#9a9a50",
+   "near": "#7a7a3a"
+  }
+ },
+ {
+  "id": "jungle",
+  "name": {
+   "en": "Jungle",
+   "ko": "밀림"
+  },
+  "temp": [
+   22,
+   40
+  ],
+  "moisture": [
+   0.62,
+   1
+  ],
+  "surface": "jungle_grass",
+  "soil": "mud",
+  "soilDepth": [
+   8,
+   16
+  ],
+  "wall": "mud_wall",
+  "trees": [
+   {
+    "tree": "jungle_giant",
+    "density": 0.16
+   },
+   {
+    "tree": "palm",
+    "density": 0.03
+   }
+  ],
+  "plants": [
+   {
+    "tile": "tall_grass",
+    "density": 0.5
+   },
+   {
+    "tile": "herb_plant",
+    "density": 0.05
+   },
+   {
+    "tile": "bush_berry",
+    "density": 0.03
+   }
+  ],
+  "fauna": [
+   "jaguar",
+   "snake",
+   "parrot",
+   "frog",
+   "boar"
+  ],
+  "fertility": 0.95,
+  "colors": {
+   "sky": "#6aaedc",
+   "horizon": "#cce6e8",
+   "far": "#4a7a6a",
+   "mid": "#2a5a3a",
+   "near": "#183e24"
+  }
+ },
+ {
+  "id": "swamp",
+  "name": {
+   "en": "Swamp",
+   "ko": "늪지"
+  },
+  "temp": [
+   8,
+   30
+  ],
+  "moisture": [
+   0.78,
+   1
+  ],
+  "surface": "grass",
+  "soil": "mud",
+  "soilDepth": [
+   8,
+   14
+  ],
+  "wall": "mud_wall",
+  "trees": [
+   {
+    "tree": "oak",
+    "density": 0.06
+   },
+   {
+    "tree": "dead_tree",
+    "density": 0.04
+   }
+  ],
+  "plants": [
+   {
+    "tile": "reeds",
+    "density": 0.3
+   },
+   {
+    "tile": "tall_grass",
+    "density": 0.2
+   },
+   {
+    "tile": "herb_plant",
+    "density": 0.04
+   }
+  ],
+  "fauna": [
+   "frog",
+   "snake",
+   "boar"
+  ],
+  "fertility": 0.7,
+  "colors": {
+   "sky": "#7aa8b8",
+   "horizon": "#c8d8cc",
+   "far": "#5a7466",
+   "mid": "#3e5a44",
+   "near": "#2a4230"
+  }
+ },
+ {
+  "id": "mountain",
+  "name": {
+   "en": "Highlands",
+   "ko": "고원 산악"
+  },
+  "temp": [
+   -20,
+   15
+  ],
+  "moisture": [
+   0,
+   1
+  ],
+  "special": "mountain",
+  "surface": "stone",
+  "soil": "gravel",
+  "soilDepth": [
+   1,
+   3
+  ],
+  "wall": "stone_wall_natural",
+  "trees": [
+   {
+    "tree": "pine",
+    "density": 0.05
+   }
+  ],
+  "plants": [
+   {
+    "tile": "pebbles",
+    "density": 0.08
+   }
+  ],
+  "fauna": [
+   "goat",
+   "eagle"
+  ],
+  "fertility": 0.15,
+  "windiness": 1.8,
+  "colors": {
+   "sky": "#7eb2e0",
+   "horizon": "#dce8f2",
+   "far": "#7a8ca0",
+   "mid": "#5e6a7a",
+   "near": "#444e5c"
+  }
+ },
+ {
+  "id": "volcanic",
+  "name": {
+   "en": "Ashlands",
+   "ko": "화산 황무지"
+  },
+  "temp": [
+   25,
+   60
+  ],
+  "moisture": [
+   0,
+   0.35
+  ],
+  "special": "volcanic",
+  "surface": "ash",
+  "soil": "ash",
+  "soilDepth": [
+   4,
+   8
+  ],
+  "stone": "basalt",
+  "wall": "deep_wall",
+  "trees": [
+   {
+    "tree": "dead_tree",
+    "density": 0.04
+   }
+  ],
+  "plants": [
+   {
+    "tile": "dead_bush",
+    "density": 0.04
+   }
+  ],
+  "fauna": [
+   "lizard",
+   "scorpion"
+  ],
+  "fertility": 0.05,
+  "windiness": 0.8,
+  "colors": {
+   "sky": "#b08a74",
+   "horizon": "#e8b890",
+   "far": "#6a5048",
+   "mid": "#4a3632",
+   "near": "#2e2220"
+  }
+ },
+ {
+  "id": "ember_sea",
+  "name": {
+   "en": "Glass Basin",
+   "ko": "유리 분지"
+  },
+  "temp": [
+   -5,
+   90
+  ],
+  "moisture": [
+   0,
+   1
+  ],
+  "special": "ocean",
+  "surface": "obsidian",
+  "soil": "basalt",
+  "soilDepth": [
+   3,
+   6
+  ],
+  "wall": "deep_wall",
+  "plants": [],
+  "fauna": [],
+  "fertility": 0,
+  "windiness": 0.6,
+  "colors": {
+   "sky": "#c08060",
+   "horizon": "#f0b88a",
+   "far": "#7a4a38",
+   "mid": "#5a3428",
+   "near": "#3a221c"
+  },
+  "planets": [
+   "ember"
+  ]
+ },
+ {
+  "id": "ember_shore",
+  "name": {
+   "en": "Cinder Shore",
+   "ko": "잿빛 물가"
+  },
+  "temp": [
+   -5,
+   90
+  ],
+  "moisture": [
+   0,
+   1
+  ],
+  "special": "beach",
+  "surface": "red_sand",
+  "soil": "red_sand",
+  "soilDepth": [
+   4,
+   8
+  ],
+  "wall": "sand_wall",
+  "plants": [
+   {
+    "tile": "pebbles",
+    "density": 0.05
+   }
+  ],
+  "fauna": [
+   "lizard"
+  ],
+  "fertility": 0.02,
+  "windiness": 1.1,
+  "colors": {
+   "sky": "#c88a64",
+   "horizon": "#f4c494",
+   "far": "#8a5a40",
+   "mid": "#b06a44",
+   "near": "#8a4a2e"
+  },
+  "planets": [
+   "ember"
+  ]
+ },
+ {
+  "id": "ember_flats",
+  "name": {
+   "en": "Ash Flats",
+   "ko": "잿빛 평원"
+  },
+  "temp": [
+   25,
+   60
+  ],
+  "moisture": [
+   0.18,
+   1
+  ],
+  "surface": "ash",
+  "soil": "ash",
+  "soilDepth": [
+   4,
+   9
+  ],
+  "stone": "rust_rock",
+  "wall": "deep_wall",
+  "trees": [
+   {
+    "tree": "dead_tree",
+    "density": 0.02
+   }
+  ],
+  "plants": [
+   {
+    "tile": "dead_bush",
+    "density": 0.05
+   },
+   {
+    "tile": "pebbles",
+    "density": 0.04
+   }
+  ],
+  "fauna": [
+   "lizard",
+   "scorpion"
+  ],
+  "fertility": 0.03,
+  "windiness": 0.9,
+  "colors": {
+   "sky": "#b8806a",
+   "horizon": "#eab490",
+   "far": "#6e4a3e",
+   "mid": "#4e3430",
+   "near": "#30221e"
+  },
+  "planets": [
+   "ember"
+  ]
+ },
+ {
+  "id": "rust_dunes",
+  "name": {
+   "en": "Rust Dunes",
+   "ko": "녹빛 모래언덕"
+  },
+  "temp": [
+   30,
+   90
+  ],
+  "moisture": [
+   0,
+   0.18
+  ],
+  "surface": "red_sand",
+  "soil": "red_sand",
+  "soilDepth": [
+   10,
+   18
+  ],
+  "stone": "rust_rock",
+  "wall": "sand_wall",
+  "plants": [
+   {
+    "tile": "dead_bush",
+    "density": 0.03
+   },
+   {
+    "tile": "pebbles",
+    "density": 0.03
+   }
+  ],
+  "fauna": [
+   "scorpion"
+  ],
+  "fertility": 0.01,
+  "windiness": 1.4,
+  "colors": {
+   "sky": "#d08e62",
+   "horizon": "#f8cc98",
+   "far": "#a8603c",
+   "mid": "#c06a3e",
+   "near": "#94482a"
+  },
+  "planets": [
+   "ember"
+  ]
+ },
+ {
+  "id": "ember_peaks",
+  "name": {
+   "en": "Basalt Spires",
+   "ko": "현무암 첨탑"
+  },
+  "temp": [
+   -30,
+   90
+  ],
+  "moisture": [
+   0,
+   1
+  ],
+  "special": "mountain",
+  "surface": "basalt",
+  "soil": "rust_rock",
+  "soilDepth": [
+   1,
+   3
+  ],
+  "wall": "deep_wall",
+  "plants": [
+   {
+    "tile": "pebbles",
+    "density": 0.06
+   }
+  ],
+  "fauna": [],
+  "fertility": 0,
+  "windiness": 1.9,
+  "colors": {
+   "sky": "#a87a68",
+   "horizon": "#dcae92",
+   "far": "#5a4440",
+   "mid": "#3e302e",
+   "near": "#262020"
+  },
+  "planets": [
+   "ember"
+  ]
+ },
+ {
+  "id": "ember_vents",
+  "name": {
+   "en": "Fire Vents",
+   "ko": "불 구멍 지대"
+  },
+  "temp": [
+   25,
+   120
+  ],
+  "moisture": [
+   0,
+   0.5
+  ],
+  "special": "volcanic",
+  "surface": "ash",
+  "soil": "ash",
+  "soilDepth": [
+   3,
+   6
+  ],
+  "stone": "basalt",
+  "wall": "deep_wall",
+  "plants": [
+   {
+    "tile": "dead_bush",
+    "density": 0.02
+   }
+  ],
+  "fauna": [
+   "lizard"
+  ],
+  "fertility": 0,
+  "windiness": 0.7,
+  "colors": {
+   "sky": "#a0624a",
+   "horizon": "#e89a70",
+   "far": "#5a3428",
+   "mid": "#40221a",
+   "near": "#2a1410"
+  },
+  "planets": [
+   "ember"
+  ]
+ },
+ {
+  "id": "orbit",
+  "name": {
+   "en": "Orbit",
+   "ko": "궤도"
+  },
+  "temp": [
+   -100,
+   100
+  ],
+  "moisture": [
+   0,
+   1
+  ],
+  "surface": "hull_block",
+  "soil": "hull_block",
+  "soilDepth": [
+   0,
+   0
+  ],
+  "wall": "steel_wall",
+  "plants": [],
+  "fauna": [],
+  "fertility": 0,
+  "windiness": 0,
+  "colors": {
+   "sky": "#04060c",
+   "horizon": "#0c1224",
+   "far": "#101828",
+   "mid": "#0a101c",
+   "near": "#060a12"
+  },
+  "planets": [
+   "station"
+  ]
+ }
 ]

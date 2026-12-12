@@ -103,13 +103,13 @@ export class WorldgenStreamer {
     this.fail(`worker error: ${e.message || 'load failed'}`);
   };
 
-  constructor(private readonly world: WorldRuntime, w: Pick<WorldState, 'seed' | 'width' | 'planet'>, mods: ModPack[] = []) {
+  constructor(private readonly world: WorldRuntime, w: Pick<WorldState, 'seed' | 'width' | 'planet' | 'location'>, mods: ModPack[] = []) {
     this.token = nextToken++;
     this.worker = sharedWorker();
     if (!this.worker) return;
     this.worker.onmessage = this.onMessage;
     this.worker.onerror = this.onError;
-    const init: ToWorker = { type: 'init', token: this.token, seed: w.seed, width: w.width, planet: w.planet, palette: world.reg.palette(), mods };
+    const init: ToWorker = { type: 'init', token: this.token, seed: w.seed, width: w.width, planet: w.planet, ...(w.location ? { location: w.location } : {}), palette: world.reg.palette(), mods };
     this.worker.postMessage(init);
     this.state = 'starting';
     this.holdUntil = performance.now() + HOLD_START_MS;

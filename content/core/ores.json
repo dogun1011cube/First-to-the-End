@@ -1,0 +1,20 @@
+[
+ {"id":"coal_ore","tile":"coal_ore","minY":250,"maxY":720,"scale":5,"threshold":0.76,"planets":["home"]},
+ {"id":"copper_ore","tile":"copper_ore","minY":270,"maxY":620,"scale":4,"threshold":0.79,"planets":["home"]},
+ {"id":"tin_ore","tile":"tin_ore","minY":290,"maxY":640,"scale":4,"threshold":0.81,"planets":["home"]},
+ {"id":"iron_ore","tile":"iron_ore","minY":360,"maxY":880,"scale":4,"threshold":0.8,"planets":["home"]},
+ {"id":"quartz_ore","tile":"quartz_ore","minY":440,"maxY":900,"scale":3.5,"threshold":0.84,"planets":["home"]},
+ {"id":"sulfur_ore","tile":"sulfur_ore","minY":620,"maxY":1010,"scale":4,"threshold":0.8,"planets":["home"]},
+ {"id":"gold_ore","tile":"gold_ore","minY":520,"maxY":990,"scale":3.5,"threshold":0.85,"planets":["home"]},
+ {"id":"titanium_ore","tile":"titanium_ore","minY":760,"maxY":1010,"scale":3.5,"threshold":0.85,"planets":["home"]},
+ {"id":"uranium_ore","tile":"uranium_ore","minY":850,"maxY":1010,"scale":3,"threshold":0.88,"planets":["home"]},
+ {"id":"exotic_crystal_ore","tile":"exotic_crystal_ore","minY":900,"maxY":1010,"scale":3,"threshold":0.92,"planets":["home"]},
+ {"id":"ember_iron","tile":"iron_ore","minY":280,"maxY":700,"scale":4,"threshold":0.79,"planets":["ember"]},
+ {"id":"ember_copper","tile":"copper_ore","minY":280,"maxY":600,"scale":4,"threshold":0.8,"planets":["ember"]},
+ {"id":"ember_sulfur","tile":"sulfur_ore","minY":300,"maxY":800,"scale":4,"threshold":0.77,"planets":["ember"]},
+ {"id":"ember_quartz","tile":"quartz_ore","minY":320,"maxY":800,"scale":3.5,"threshold":0.83,"planets":["ember"]},
+ {"id":"ember_titanium","tile":"titanium_ore","minY":330,"maxY":900,"scale":3.5,"threshold":0.8,"planets":["ember"]},
+ {"id":"ember_gold","tile":"gold_ore","minY":450,"maxY":950,"scale":3.5,"threshold":0.84,"planets":["ember"]},
+ {"id":"ember_uranium","tile":"uranium_ore","minY":600,"maxY":1010,"scale":3,"threshold":0.85,"planets":["ember"]},
+ {"id":"ember_crystal","tile":"exotic_crystal_ore","minY":500,"maxY":1010,"scale":3,"threshold":0.87,"planets":["ember"]}
+]

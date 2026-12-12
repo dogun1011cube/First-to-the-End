@@ -17,6 +17,7 @@ import {
 import type { Chunk, ChunkSource, WorldgenObject } from './chunks';
 import { NO_WATER, type Geography } from './geography';
 import { buildStructure, planStructures, type StructureLayout, type StructurePlacement } from './structures';
+import { homePlanetId, onPlanet } from './planets';
 
 interface OreRule {
   tile: number;
@@ -35,6 +36,8 @@ export class WorldGenerator implements ChunkSource {
   private readonly t: Record<string, number> = {};
   private readonly w: Record<string, number> = {};
   private readonly ores: OreRule[] = [];
+  /** Empty space: chunks come out as air (an orbital station's platform is built at arrival). */
+  private readonly void: boolean;
   private readonly nCave: SimplexNoise;
   private readonly nWorm: SimplexNoise;
   private readonly nWorm2: SimplexNoise;
@@ -61,21 +64,17 @@ export class WorldGenerator implements ChunkSource {
     this.nAqua = n('aqua');
     this.nGlow = n('glow');
     this.seedN = deriveSeed(seed, 'detail');
-    const ore = (tile: string, minY: number, maxY: number, scale: number, threshold: number) =>
-      this.ores.push({ tile: this.t[tile]!, minY, maxY, scale, threshold, noise: n(`ore:${tile}`) });
-    ore('coal_ore', 250, 720, 5, 0.76);
-    ore('copper_ore', 270, 620, 4, 0.79);
-    ore('tin_ore', 290, 640, 4, 0.81);
-    ore('iron_ore', 360, 880, 4, 0.8);
-    ore('quartz_ore', 440, 900, 3.5, 0.84);
-    ore('sulfur_ore', 620, 1010, 4, 0.8);
-    ore('gold_ore', 520, 990, 3.5, 0.85);
-    ore('titanium_ore', 760, 1010, 3.5, 0.85);
-    ore('uranium_ore', 850, 1010, 3, 0.88);
-    ore('exotic_crystal_ore', 900, 1010, 3, 0.92);
+    // Ore rules come from content (`ores`), in load order; each rule's noise is keyed by its id.
+    const home = homePlanetId(content);
+    for (const o of content.list('ores')) {
+      if (!onPlanet(o.planets, geo.location, home)) continue;
+      this.ores.push({ tile: this.t[o.tile]!, minY: o.minY, maxY: o.maxY, scale: o.scale, threshold: o.threshold, noise: n(`ore:${o.id}`) });
+    }
+    this.void = !!geo.params.void;
     this.biomeTrees = geo.biomes.map((b) => (b.trees ?? []).map((tr) => ({ tree: content.tree(tr.tree), density: tr.density })));
     this.biomePlants = geo.biomes.map((b) => (b.plants ?? []).map((p) => ({ tile: this.t[p.tile]!, density: p.density })));
-    this.structures = planStructures(seed, geo);
+    // Only the home world has camps, cabins and vaults; other planets keep the ruins and shafts.
+    this.structures = this.void ? [] : geo.location === home ? planStructures(seed, geo) : planStructures(seed, geo).filter((p) => p.kind === 'ruin' || p.kind === 'mineshaft');
   }
 
   biomeIndex(x: number): number {
@@ -164,7 +163,7 @@ export class WorldGenerator implements ChunkSource {
     } else rock = this.nStrata.noise2(xw / 40, y / 40) > 0.6 ? t.obsidian! : t.basalt!;
     if (y < 520 && this.nPocket.noise2(xw / 14 + 300, y / 11) > 0.74) rock = t.gravel!;
     // Ores replace common rock.
-    if (rock === t.stone || rock === t.slate || rock === t.granite || rock === t.basalt || rock === t.limestone || rock === t.sandstone) {
+    if (rock === t.stone || rock === t.slate || rock === t.granite || rock === t.basalt || rock === t.limestone || rock === t.sandstone || rock === t.rust_rock) {
       for (const o of this.ores) {
         if (y < o.minY || y > o.maxY) continue;
         if (o.noise.noise2(xw / (o.scale * 1.6), y / o.scale) > o.threshold) {
@@ -185,6 +184,7 @@ export class WorldGenerator implements ChunkSource {
   }
 
   generate(c: Chunk): WorldgenObject[] {
+    if (this.void) return [];
     const x0 = c.cx << CHUNK_SHIFT, y0 = c.cy << CHUNK_SHIFT;
     const t = this.t;
     const reg = this.content.reg;

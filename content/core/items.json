@@ -850,6 +850,30 @@
   "icon": "🛡"
  },
  {
+  "id": "hull_block",
+  "name": {
+   "en": "Hull Block",
+   "ko": "선체 블록"
+  },
+  "desc": {
+   "en": "Airtight titanium plating for stations and ships.",
+   "ko": "정거장과 우주선에 쓰는 공기가 새지 않는 티타늄 판."
+  },
+  "category": "placeable",
+  "material": "titanium",
+  "stackSize": 99,
+  "weight": 3,
+  "volume": 1,
+  "value": 70,
+  "color": "#9aa4b2",
+  "place": {
+   "tile": "hull_block"
+  },
+  "art": {
+   "shape": "block"
+  }
+ },
+ {
   "id": "rocket_fuel",
   "name": {
    "en": "Rocket Fuel",

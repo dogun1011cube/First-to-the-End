@@ -98,6 +98,7 @@ export const CONTENT_SCHEMAS: Record<ContentKind, Schema> = {
     trees: S.opt(S.arr(S.obj({ tree: ID, density: S.num({ min: 0, max: 1 }) }))), plants: S.opt(S.arr(S.obj({ tile: ID, density: S.num({ min: 0, max: 1 }) }))),
     fauna: S.opt(S.arr(ID)), fertility: S.num({ min: 0, max: 1 }), windiness: S.opt(S.num()), snowy: S.bool(true),
     colors: S.obj({ sky: COLOR, horizon: COLOR, far: COLOR, mid: COLOR, near: COLOR }),
+    planets: S.opt(S.arr(ID, { minItems: 1 })),
   }),
   skills: S.obj({
     id: ID, name: S.text(), desc: S.text(true),
@@ -168,6 +169,22 @@ export const CONTENT_SCHEMAS: Record<ContentKind, Schema> = {
       markup: S.opt(S.num({ min: 0.5, max: 2 })), others: S.opt(S.num({ min: 0, max: 1.5 })),
       wants: S.opt(S.arr(S.obj({ match: S.str(), mult: S.num({ min: 0.5, max: 2.5 }) }), { minItems: 1 })),
     }))),
+  }),
+  ores: S.obj({
+    id: ID, tile: ID, minY: S.int({ min: 0, max: 1024 }), maxY: S.int({ min: 0, max: 1024 }),
+    scale: S.num({ min: 0.5, max: 50 }), threshold: S.num({ min: 0, max: 1 }), planets: S.opt(S.arr(ID, { minItems: 1 })),
+  }),
+  planets: S.obj({
+    id: ID, name: S.text(), desc: S.text(true), kind: S.str({ enum: ['planet', 'station'] }),
+    params: S.opt(S.obj({
+      seaLevel: S.opt(S.int({ min: 100, max: 600 })), baseTemp: S.opt(S.num({ min: -80, max: 120 })), tempAmp: S.opt(S.num({ min: 0, max: 60 })),
+      ocean: S.opt(S.num({ min: -2, max: 2 })), mountains: S.opt(S.num({ min: 0, max: 3 })), roughness: S.opt(S.num({ min: 0, max: 3 })),
+      gravity: S.opt(S.num({ min: 0.1, max: 3 })), atmosphere: S.opt(S.num({ min: 0, max: 1 })),
+    })),
+    width: S.opt(S.int({ min: 128, max: 16384 })), landing: S.opt(S.arr(ID, { minItems: 1 })),
+    launchFuel: S.int({ min: 0, max: 200 }), requires: S.opt(S.arr(ID)),
+    orbit: S.obj({ radius: S.num({ min: 0, max: 1 }), angle: S.num(), size: S.num({ min: 1, max: 40 }), color: COLOR }),
+    home: S.bool(true),
   }),
 };
 

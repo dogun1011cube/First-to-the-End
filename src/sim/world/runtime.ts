@@ -14,15 +14,18 @@ import { TileWorld, type Chunk, type SavedChunks, type WorldgenObject } from './
 import { WORLD_HEIGHT, wrapX } from './constants';
 import { generateGeography, type Geography } from './geography';
 import { WorldGenerator } from './generator';
+import { biomesFor, locationOf, planetDef } from './planets';
 
 const geoCache = new Map<string, Geography>();
 
 /** Geography generation takes ~100ms for large worlds; cache by seed+params (pure function). */
-export function geographyFor(content: ContentDB, w: Pick<WorldState, 'seed' | 'planet'>): Geography {
-  const key = `${w.seed}|${JSON.stringify(w.planet)}|${content.list('biomes').length}`;
+export function geographyFor(content: ContentDB, w: Pick<WorldState, 'seed' | 'planet' | 'location'>): Geography {
+  const location = locationOf(content, w);
+  const biomes = biomesFor(content, location);
+  const key = `${w.seed}|${location}|${JSON.stringify(w.planet)}|${biomes.map((b) => b.id).join(',')}`;
   let g = geoCache.get(key);
   if (!g) {
-    g = generateGeography(w.seed, w.planet, content.list('biomes'));
+    g = generateGeography(w.seed, w.planet, biomes, { location, landing: planetDef(content, location)?.landing });
     if (geoCache.size > 4) geoCache.clear();
     geoCache.set(key, g);
   }
@@ -45,7 +48,7 @@ export class WorldRuntime {
   /** Ids lost when remapping the saved palette (content removed by a mod change). */
   lostIds: string[] = [];
 
-  constructor(readonly content: ContentDB, world: Pick<WorldState, 'seed' | 'width' | 'planet'>, saved?: SavedChunks) {
+  constructor(readonly content: ContentDB, world: Pick<WorldState, 'seed' | 'width' | 'planet' | 'location'>, saved?: SavedChunks) {
     this.reg = content.reg;
     this.geo = geographyFor(content, world);
     this.gen = new WorldGenerator(world.seed, this.geo, content);

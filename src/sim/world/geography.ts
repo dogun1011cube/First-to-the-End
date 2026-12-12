@@ -16,7 +16,7 @@ import { SimplexNoise } from '../../core/noise';
 import { deriveSeed, hash2 } from '../../core/rng';
 import { clamp, smoothstep } from '../../core/math';
 import type { BiomeDef } from '../content/types';
-import { SEA_LEVEL } from './constants';
+import { SEA_LEVEL, WORLD_HEIGHT } from './constants';
 
 export interface PlanetParams {
   width: number;
@@ -33,6 +33,8 @@ export interface PlanetParams {
   gravity: number;
   /** 0 = vacuum, 1 = breathable. */
   atmosphere: number;
+  /** Empty space (an orbital station): no ground, no water, no caves. */
+  void?: boolean;
 }
 
 export function homePlanetParams(width: number): PlanetParams {
@@ -48,6 +50,8 @@ export interface RiverInfo {
 
 export interface Geography {
   params: PlanetParams;
+  /** Planet id (content `planets`) this geography belongs to. */
+  location: string;
   width: number;
   /** y of the first ground tile in each column. */
   surface: Int16Array;
@@ -70,7 +74,26 @@ function circle(width: number, x: number, wavelength: number): [number, number] 
   return [Math.cos(a) * r, Math.sin(a) * r];
 }
 
-export function generateGeography(seed: string, params: PlanetParams, biomeDefs: BiomeDef[]): Geography {
+export interface GeographyOptions {
+  /** Planet id, kept on the result (ore rules and structures depend on it). Default 'home'. */
+  location?: string;
+  /** Biomes preferred for the spawn / landing column. */
+  landing?: string[];
+}
+
+/** Empty space: every column open down to the bottom of the world. */
+function voidGeography(params: PlanetParams, biomeDefs: BiomeDef[], location: string): Geography {
+  const W = params.width;
+  return {
+    params, location, width: W, surface: new Int16Array(W).fill(WORLD_HEIGHT), water: new Int16Array(W).fill(NO_WATER),
+    temp: new Float32Array(W).fill(params.baseTemp), moist: new Float32Array(W), continent: new Float32Array(W),
+    biome: new Uint8Array(W), biomes: biomeDefs, rivers: [], spawnX: Math.floor(W / 2),
+  };
+}
+
+export function generateGeography(seed: string, params: PlanetParams, biomeDefs: BiomeDef[], opts: GeographyOptions = {}): Geography {
+  const location = opts.location ?? 'home';
+  if (params.void) return voidGeography(params, biomeDefs, location);
   const W = params.width;
   const s = (k: string) => new SimplexNoise(deriveSeed(seed, 'geo', k));
   const nCont = s('continent'), nMount = s('mount'), nMask = s('mask'), nHill = s('hill'), nDetail = s('detail');
@@ -250,7 +273,7 @@ export function generateGeography(seed: string, params: PlanetParams, biomeDefs:
   }
 
   // Spawn: a temperate, dry-land column far enough from water with gentle slope.
-  const prefer = new Set(['grassland', 'forest', 'savanna']);
+  const prefer = new Set(opts.landing ?? ['grassland', 'forest', 'savanna']);
   let spawnX = Math.floor(W / 2);
   const startX = Math.floor(hash2(deriveSeed(seed, 'spawn'), 3, 4) * W);
   for (let i = 0; i < W; i++) {
@@ -265,7 +288,7 @@ export function generateGeography(seed: string, params: PlanetParams, biomeDefs:
     if (ok) { spawnX = x; break; }
   }
 
-  return { params, width: W, surface, water, temp, moist, continent, biome, biomes: biomeDefs, rivers, spawnX };
+  return { params, location, width: W, surface, water, temp, moist, continent, biome, biomes: biomeDefs, rivers, spawnX };
 }
 
 /**
