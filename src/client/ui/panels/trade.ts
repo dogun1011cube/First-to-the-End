@@ -89,7 +89,7 @@ export class TradePanel extends Panel {
       const own = list.filter((r: TradeRoute) => r.a === m.id || r.b === m.id).length;
       const targets = routeTargets(ctx, m);
       if (own >= MAX_ROUTES) box.appendChild(h('div.dim', null, t('route.full')));
-      else if (!targets.length) box.appendChild(h('div.dim', null, t('route.none')));
+      else if (!targets.length) box.appendChild(h('div.dim', null, t(own ? 'route.allLinked' : 'route.none')));
       else {
         const sel = h('select', null, ...targets.map((x) => h('option', { value: x.market.id }, this.placeText(m, x.market))));
         const open = button(t('route.open'), () => this.routeCmd({ type: 'openTradeRoute', post: o.id, to: (sel as HTMLSelectElement).value }), 'small');

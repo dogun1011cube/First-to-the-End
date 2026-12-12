@@ -408,10 +408,14 @@ try {
     if (!rig.below || !rig.end || !rig.sorter || !rig.ramp || !rig.top) throw new Error('could not build the belt lines');
     await page.evaluate(() => window.__ftte.debug.clearCreatures(90));
     await page.evaluate((r) => window.__ftte.debug.teleport(r.x1 + 2, r.gy + 1), rig);
-    await page.waitForTimeout(300);
-    const pos = await tileScreen(rig.x1 + 2, rig.gy - 2);
-    await page.mouse.click(pos.x, pos.y, { button: 'right' });
-    await page.waitForSelector('.panel-machine.open .machine-filter', { timeout: 3000 });
+    await page.waitForTimeout(600);
+    // The camera eases after a teleport: if the first click lands before it settles, click again.
+    for (let i = 0; i < 2; i++) {
+      const pos = await tileScreen(rig.x1 + 2, rig.gy - 2);
+      await page.mouse.click(pos.x, pos.y, { button: 'right' });
+      if (await page.waitForSelector('.panel-machine.open .machine-filter', { timeout: 3000 }).then(() => true, () => i === 1 && Promise.reject(new Error('the sorter belt panel did not open')))) break;
+      await page.keyboard.press('Escape');
+    }
     await page.selectOption('select.machine-filter', 'stone');
     await page.waitForTimeout(300);
     await page.keyboard.press('Escape');
@@ -465,10 +469,10 @@ try {
     const ids = await page.evaluate(() => {
       const d = window.__ftte.debug;
       d.tech('electronics');
-      d.give('stone', 2);
+      d.give('stone', 2); d.give('coal', 1); // the request list offers what is in the chest or the bag
       const gen = d.place('burner_generator', 2), port = d.place('drone_port', 4), a = d.place('chest', 7), b = d.place('chest', 16);
       if (!gen || !port || !a || !b) return null;
-      d.fill(gen, 'coal', 8); d.fill(a, 'stone', 30);
+      d.fill(gen, 'coal', 8); d.fill(a, 'stone', 30); d.fill(a, 'coal', 10);
       return { gen, port, a, b };
     });
     if (!ids) throw new Error('could not place the drone test');
@@ -494,10 +498,15 @@ try {
     await page.fill('.panel.open input.logi-input', '12');
     await page.locator('.panel.open').getByRole('button', { name: /^(요청 정하기|Set request)$/ }).click();
     await page.waitForTimeout(300);
+    // …and 5 coal: a requester asks for several items, each to its own count.
+    await page.selectOption('.panel.open select.logi-input', 'coal');
+    await page.fill('.panel.open input.logi-input', '5');
+    await page.locator('.panel.open').getByRole('button', { name: /^(요청 정하기|Set request)$/ }).click();
+    await page.waitForTimeout(300);
     await shot('08n-logistics-chest');
     await page.keyboard.press('Escape');
-    const st = await page.evaluate((ids) => { const s = window.__ftte.scene.session.sim.state; return [s.objects[ids.a].state.logi, s.objects[ids.b].state.logi, s.objects[ids.b].state.reqItem, s.objects[ids.b].state.reqCount]; }, ids);
-    if (st.join() !== 'provide,request,stone,12') throw new Error(`chest marks not set from their panels: ${st.join()}`);
+    const st = await page.evaluate((ids) => { const s = window.__ftte.scene.session.sim.state; return [s.objects[ids.a].state.logi, s.objects[ids.b].state.logi, s.objects[ids.b].state.req]; }, ids);
+    if (st.join() !== 'provide,request,stone=12;coal=5') throw new Error(`chest marks not set from their panels: ${st.join()}`);
     const stone = () => page.evaluate((id) => {
       const s = window.__ftte.scene.session.sim.state;
       return s.inventories[s.objects[id].inventoryId].slots.reduce((n, x) => n + (x?.item === 'stone' ? x.count : 0), 0);
@@ -511,8 +520,50 @@ try {
         await shot('08o-drones');
       }
     }
-    console.log(`   requester holds ${await stone()} stone`);
-    if ((await stone()) !== 12) throw new Error(`drones delivered ${await stone()}/12`);
+    const coal = () => page.evaluate((id) => {
+      const s = window.__ftte.scene.session.sim.state;
+      return s.inventories[s.objects[id].inventoryId].slots.reduce((n, x) => n + (x?.item === 'coal' ? x.count : 0), 0);
+    }, ids.b);
+    while ((await coal()) < 5 && Date.now() - t0 < 30000) await page.waitForTimeout(300);
+    console.log(`   requester holds ${await stone()} stone and ${await coal()} coal`);
+    if ((await stone()) !== 12) throw new Error(`drones delivered ${await stone()}/12 stone`);
+    if ((await coal()) !== 5) throw new Error(`drones delivered ${await coal()}/5 coal`);
+    // Construction plans in range: a drone takes down a block of the hillside (top first), then
+    // fetches stone from the provider and builds it back in the hole.
+    const spot = await page.evaluate((ids) => {
+      const s = window.__ftte.scene.session, w = s.sim.world, a = s.sim.state.objects[ids.a];
+      const why = [];
+      for (let x = a.x + 3; x < a.x + 9; x++) {
+        for (let y = a.y - 2; y <= a.y + 1; y++) {
+          if (!w.solidAt(x, y) || !w.solidAt(x, y + 1) || w.objectAt(x, y)) continue;
+          const r = s.sim.command(s.playerId, { type: 'planRemove', x: x + 0.5, y: y + 0.5 });
+          if (r.ok) return { x, y };
+          why.push(`${x - a.x},${y - a.y}:${r.error}`);
+        }
+      }
+      return { why: why.join(' ') || 'no solid block beside the chest' };
+    }, ids);
+    if (!spot || spot.why !== undefined) throw new Error(`could not plan a removal for the drones (${spot?.why})`);
+    const tileAt = () => page.evaluate((spot) => { const w = window.__ftte.scene.session.sim.world; return w.reg.tiles[w.tiles.fg(w.wrap(spot.x), spot.y)]?.id ?? 'air'; }, spot);
+    const was = await tileAt();
+    const t1 = Date.now();
+    let working = false;
+    const watch = async (label) => {
+      if (!working && await page.evaluate((id) => (window.__ftte.scene.session.sim.state.ext.drones?.[id] ?? []).some((d) => d.s === 'build'), ids.port)) {
+        working = true;
+        await shot(label);
+      }
+    };
+    while ((await tileAt()) !== 'air' && Date.now() - t1 < 25000) { await page.waitForTimeout(300); await watch('08o2-drone-remove'); }
+    if ((await tileAt()) !== 'air') throw new Error(`the drones did not take down the ${was} block`);
+    const planned = await page.evaluate((spot) => { const s = window.__ftte.scene.session; return s.sim.command(s.playerId, { type: 'planPlace', item: 'stone', x: spot.x + 0.5, y: spot.y + 0.5 }); }, spot);
+    if (!planned.ok) throw new Error(`could not plan a stone block in the hole (${planned.error})`);
+    working = false;
+    const t2 = Date.now();
+    while ((await tileAt()) !== 'stone' && Date.now() - t2 < 25000) { await page.waitForTimeout(300); await watch('08o3-drone-build'); }
+    const portBuilt = await page.evaluate((id) => window.__ftte.scene.session.sim.state.objects[id].state.built ?? 0, ids.port);
+    console.log(`   drones took down ${was} at ${spot.x},${spot.y} and built stone there: ${await tileAt()} (port count ${portBuilt})`);
+    if ((await tileAt()) !== 'stone' || portBuilt < 2) throw new Error('the drones did not build the construction plan');
     // The port's panel: its fleet, and a priority set from the buttons.
     await open(ids.port, 2);
     await page.locator('.panel.open').getByRole('button', { name: /^(높음|High)$/ }).click();
@@ -520,6 +571,87 @@ try {
     await shot('08p-droneport');
     const prio = await page.evaluate((id) => window.__ftte.scene.session.sim.state.objects[id].state.prio, ids.port);
     if (prio !== 1) throw new Error(`priority not set from the panel (${prio})`);
+    await page.keyboard.press('Escape');
+  });
+
+  await step('overload: a fuse box cuts the low-priority arc smelter; the circuit factory offers circuits', async () => {
+    const stallX = await page.evaluate(() => Object.values(window.__ftte.scene.session.sim.state.objects).find((o) => o.def === 'trader_stall').x);
+    await page.evaluate((x) => { window.__ftte.debug.teleport(x + 190); window.__ftte.debug.timeOfDay(0.45); }, stallX);
+    await page.waitForTimeout(500);
+    await page.evaluate(() => window.__ftte.debug.clearCreatures(90));
+    // generator (120 W) · fuse box · arc smelter (250 W) · its chest; the circuit factory further on, unpowered.
+    const ids = await page.evaluate(() => {
+      const d = window.__ftte.debug;
+      d.tech('electricity'); d.tech('electronics');
+      const gen = d.place('burner_generator', 2), fuse = d.place('fuse_box', 4), arc = d.place('arc_smelter', 5), chest = d.place('chest', 8), cf = d.place('circuit_factory', 13);
+      if (!gen || !fuse || !arc || !chest || !cf) return null;
+      d.fill(gen, 'coal', 10); d.fill(chest, 'quartz', 10); d.fill(chest, 'coal', 10);
+      return { gen, fuse, arc, chest, cf };
+    });
+    if (!ids) throw new Error('could not place the overload test');
+    const objAt = (id) => page.evaluate((id) => { const o = window.__ftte.scene.session.sim.state.objects[id]; return { x: o.x, y: o.y }; }, id);
+    const open = async (id, dx = 1, dy = -1) => {
+      const o = await objAt(id);
+      await page.evaluate((o) => window.__ftte.debug.teleport(o.x - 1, o.y + 1), o);
+      await page.waitForTimeout(300);
+      const pos = await tileScreen(o.x + dx - 0.5, o.y + dy);
+      await page.mouse.click(pos.x, pos.y, { button: 'right' });
+      await page.waitForSelector('.panel.open', { timeout: 3000 });
+      await page.waitForTimeout(200);
+    };
+    // The arc smelter: silicon from quartz, at low priority.
+    await open(ids.arc, 1.5);
+    const value = await page.$$eval('.panel.open select.machine-recipe option', (os) => os.find((o) => /(실리콘|Silicon)/.test(o.textContent))?.value);
+    if (!value) throw new Error('the arc smelter does not offer silicon');
+    await page.selectOption('.panel.open select.machine-recipe', value);
+    await page.locator('.panel.open').getByRole('button', { name: /^(낮음|Low)$/ }).click();
+    await page.waitForTimeout(200);
+    await page.keyboard.press('Escape');
+    // 250 W asked of 120 W: the fuse blows and cuts the smelter, the generator stays cool.
+    const state = () => page.evaluate((ids) => { const s = window.__ftte.scene.session.sim.state.objects; return { blown: !!s[ids.fuse].state.blown, cut: !!s[ids.arc].state.cutOff, heat: Number(s[ids.gen].state.heat ?? 0), prio: s[ids.arc].state.prio }; }, ids);
+    const t0 = Date.now();
+    while (!(await state()).blown && Date.now() - t0 < 15000) await page.waitForTimeout(300);
+    await page.waitForTimeout(1500);
+    const st = await state();
+    console.log(`   fuse blown ${st.blown}, smelter cut ${st.cut} (priority ${st.prio}), generator heat ${st.heat.toFixed(1)}`);
+    if (!st.blown || !st.cut || st.prio !== 3) throw new Error('the fuse did not cut the low-priority smelter on overload');
+    if (st.heat > 30) throw new Error(`the generator heated up behind a blown fuse (${st.heat})`);
+    await open(ids.fuse, 0.5);
+    const fuseText = await page.textContent('.panel.open');
+    if (!/(퓨즈 끊어짐|Fuse blown)/.test(fuseText ?? '')) throw new Error('the fuse box panel does not show the blown fuse');
+    await shot('08q-fuse');
+    await page.keyboard.press('Escape');
+    // The circuit factory offers circuits from wire, silicon and plastic.
+    await open(ids.cf, 1.5);
+    const circuit = await page.$$eval('.panel.open select.machine-recipe option', (os) => os.find((o) => /(회로|Circuit)/.test(o.textContent))?.value);
+    if (!circuit) throw new Error('the circuit factory does not offer circuits');
+    await page.selectOption('.panel.open select.machine-recipe', circuit);
+    await page.waitForTimeout(300);
+    await shot('08r-circuit-factory');
+    await page.keyboard.press('Escape');
+  });
+
+  await step('a trade route from a trading post to the trader camp', async () => {
+    const stallX = await page.evaluate(() => Object.values(window.__ftte.scene.session.sim.state.objects).find((o) => o.def === 'trader_stall').x);
+    await page.evaluate((x) => { window.__ftte.debug.teleport(x + 70); window.__ftte.debug.timeOfDay(0.45); }, stallX);
+    await page.waitForTimeout(500);
+    await page.evaluate(() => window.__ftte.debug.clearCreatures(60));
+    const post = await page.evaluate(() => window.__ftte.debug.place('trading_post', 2));
+    if (!post) throw new Error('could not place the trading post');
+    const o = await page.evaluate((id) => { const o = window.__ftte.scene.session.sim.state.objects[id]; return { x: o.x, y: o.y }; }, post);
+    await page.evaluate((o) => window.__ftte.debug.teleport(o.x - 1, o.y + 1), o);
+    await page.waitForTimeout(300);
+    const pos = await tileScreen(o.x + 1, o.y);
+    await page.mouse.click(pos.x, pos.y, { button: 'right' });
+    await page.waitForSelector('.panel-market.open .trade-routes', { timeout: 3000 });
+    await page.locator('.panel-market .trade-routes').getByRole('button', { name: /^(교역로 열기|Open route)$/ }).click();
+    await page.waitForTimeout(500);
+    const routes = await page.evaluate(() => Object.values(window.__ftte.scene.session.sim.state.ext.trade?.routes ?? {}).map((r) => ({ leg: r.leg, cargo: Object.values(r.cargo).reduce((a, b) => a + b, 0) })));
+    const text = await page.textContent('.panel-market .trade-routes');
+    console.log(`   routes ${JSON.stringify(routes)}; panel: ${text?.replace(/\s+/g, ' ').slice(0, 120)}`);
+    if (routes.length !== 1) throw new Error('the route did not open from the trade panel');
+    if (!/(교역로 닫기|Close route)/.test(text ?? '')) throw new Error('the open route is not listed in the trade panel');
+    await shot('08s-trade-route');
     await page.keyboard.press('Escape');
   });
 
@@ -639,6 +771,9 @@ try {
     if (!talked) throw new Error('talking did nothing');
     const goal = await page.textContent('.panel-settler .goal');
     if (!/든든히 먹기|Eat well/.test(goal ?? '') || !/\d+(\.\d)? \/ 12/.test(goal ?? '')) throw new Error(`settler panel goal shows "${goal}"`);
+    // Their portrait: the same sprite as in the world, with their hair, beard, hat and trim.
+    const portrait = await page.waitForFunction(() => { const img = document.querySelector('.panel-settler img.portrait'); return img && img.complete && img.naturalWidth > 0; }, null, { timeout: 3000 }).then(() => true, () => false);
+    if (!portrait) throw new Error('the settler panel has no portrait');
     await shot('08g-settler-panel');
     await page.keyboard.press('Escape');
     // N: the village panel lists them and their house.
@@ -711,6 +846,10 @@ try {
     const title = await page.textContent('.panel-market .panel-title');
     console.log(`   merchant trade ${trade}: "${title}"`);
     if (!trade || !/—/.test(title ?? '')) throw new Error(`the merchant has no trade in the window title (${trade}, ${title})`);
+    // Their leaning: dear or cheap, what they look for, what they will not buy.
+    const leaning = (await page.textContent('.panel-market .trade-leaning').catch(() => null))?.trim();
+    console.log(`   leaning: ${leaning}`);
+    if (!leaning) throw new Error('the merchant window does not show their leaning');
     const wares = await page.evaluate((mid) => { const st = window.__ftte.scene.session.sim.state; return Object.keys(st.markets[st.ext.settlement.npcs[mid].marketId].goods); }, mid);
     const before = await items();
     await page.evaluate(() => { window.__ftte.scene.session.player.wallet += 500; });
@@ -785,6 +924,22 @@ try {
     if (after2.wallet !== wallet || after2.markets < 1) throw new Error('wallet or markets did not survive the round trip');
     const settlers = await page.evaluate(() => Object.values(window.__ftte.scene.session.sim.state.ext.settlement?.npcs ?? {}).filter((n) => n.role === 'settler').length);
     if (settlers < 1) throw new Error('the settler did not survive the round trip');
+    // Changed chunks are saved as their changes against generation where that is shorter.
+    const kinds = await page.evaluate((id) => new Promise((resolve, reject) => {
+      const rq = indexedDB.open('ftte-2d');
+      rq.onerror = () => reject(rq.error);
+      rq.onsuccess = () => {
+        const all = rq.result.transaction('chunks').objectStore('chunks').index('world').getAll(IDBKeyRange.only(id));
+        all.onsuccess = () => {
+          const recs = all.result;
+          const delta = recs.filter((r) => typeof r.data === 'string' && r.data.startsWith('~'));
+          resolve({ chunks: recs.length, delta: delta.length, deltaBytes: delta.reduce((n, r) => n + r.data.length, 0), wholeBytes: recs.filter((r) => !delta.includes(r)).reduce((n, r) => n + String(r.data).length, 0) });
+        };
+        all.onerror = () => reject(all.error);
+      };
+    }), await page.evaluate(() => window.__ftte.scene.session.sim.state.meta.id));
+    console.log(`   saved chunks ${JSON.stringify(kinds)}`);
+    if (!kinds.chunks || !kinds.delta) throw new Error('no chunk was saved as changes against generation');
   });
 
   await step('night and diagnostics overlay', async () => {
@@ -793,6 +948,36 @@ try {
     await page.waitForTimeout(1200);
     await shot('10-night');
     await page.keyboard.press('F3');
+  });
+
+  await step('mods: install the example, reload, and the worldgen worker builds the modded world', async () => {
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: /저장 후 타이틀로|Save & quit to title/ }).click();
+    await page.waitForSelector('.title-menu button', { timeout: 20000 });
+    await page.getByRole('button', { name: /^(모드|Mods)$/ }).click();
+    await page.getByRole('button', { name: /예시 모드|example mod/ }).click();
+    await page.waitForTimeout(300);
+    const row = await page.textContent('.mods-screen .mod-list');
+    if (!/bluebells/.test(row ?? '')) throw new Error('the example mod was not installed');
+    await shot('11-mods');
+    await page.getByRole('button', { name: /다시 불러와 적용|Reload to apply/ }).click();
+    await page.waitForLoadState('load');
+    await page.getByRole('button', { name: /^(모드|Mods) \(1\)$/ }).waitFor({ timeout: 20000 });
+    await page.getByRole('button', { name: /새 세계|New World/ }).click();
+    await page.fill('#nw-name', 'Smoke Mods');
+    await page.getByRole('button', { name: /작음|Small/ }).click();
+    await page.getByRole('button', { name: /^(다음|Next)$/ }).click();
+    await page.getByRole('button', { name: /모험 시작|Start Adventure/ }).click();
+    await page.waitForSelector('.hud-hotbar', { timeout: 60000 });
+    await page.waitForTimeout(3000);
+    const info = await page.evaluate(() => {
+      const sc = window.__ftte.scene, s = sc.session, t = s.sim.world.tiles;
+      return { mods: s.sim.state.meta.mods.map((m) => m.id), bluebell: s.content.reg.tileIndex.has('bluebell'), worldgen: sc.worldgen?.state, error: sc.worldgen?.error, worker: t.pregenUsed, generated: t.generatedCount };
+    });
+    console.log(`   ${JSON.stringify(info)}`);
+    if (info.mods.join() !== 'core,bluebells' || !info.bluebell) throw new Error('the modded world does not carry the mod');
+    if (info.worldgen !== 'ready' || info.worker === 0) throw new Error(`worldgen worker not in use for the modded world (${info.worldgen} ${info.error}, ${info.worker} of ${info.generated})`);
+    await shot('12-modded-world');
   });
 } catch (e) {
   errors.push(`step failed: ${e.message}`);
