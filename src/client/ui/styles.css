@@ -256,7 +256,7 @@ img.ui-icon { image-rendering: pixelated; width: 16px; height: 16px; display: in
 .hud-plan { position: absolute; top: 112px; left: 50%; transform: translateX(-50%); display: none; padding: 4px 12px; border-radius: 8px; background: rgba(40, 80, 150, .88); border: 2px solid #7fb0ff; color: #e6f0ff; font-size: 13px; pointer-events: none; }
 .hud-plan.on { display: block; }
 /* Docked panels take the edges. */
-.game-ui.right-open .hud-side, .game-ui.left-open .hud-hover { display: none; }
+.game-ui.right-open .hud-side, .game-ui.left-open .hud-hover, .game-ui.left-open .hud-quick { display: none; }
 @media (max-width: 1180px) {
   .hud-bigbtn { width: 48px; height: 48px; }
   .hud-bigbtn span { display: none; }
