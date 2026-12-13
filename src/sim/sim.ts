@@ -45,6 +45,7 @@ import { registerCargoListeners } from './world/cargo';
 import { updateLifeSupport } from './world/lifesupport';
 import { updateGravity } from './world/gravity';
 import { registerCircuitListeners, updateCircuits } from './industry/circuits';
+import { registerAmbushListeners, updateAmbushes } from './economy/ambush';
 
 export const FRAME_DT = 1 / 60;
 const MAX_STEPS_PER_CALL = 12;
@@ -103,6 +104,7 @@ export class Simulation {
     registerRocketListeners(ctx);
     registerCargoListeners(ctx);
     registerCircuitListeners(ctx);
+    registerAmbushListeners(ctx);
     this.registerCore();
     for (const m of MODULES) m(this);
     this.scheduler.build();
@@ -156,6 +158,7 @@ export class Simulation {
     this.system({ id: 'spoilage', tier: 'slow', update: (c, dt) => updateSpoilage(c, dt) });
     this.system({ id: 'doors.mend', tier: 'slow', update: (c) => { if (c.authority) mendDoors(c); } });
     this.system({ id: 'villages', tier: 'slow', update: (c) => updateVillages(c) });
+    this.system({ id: 'ambush', tier: 'slow', update: (c) => updateAmbushes(c) });
     this.system({ id: 'routes', tier: 'slow', update: (c) => updateRoutes(c) });
     this.system({ id: 'chunks.unload', tier: 'slow', update: () => this.unloadChunks() });
     ctx.events.on('day.started', () => {

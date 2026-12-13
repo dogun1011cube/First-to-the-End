@@ -720,6 +720,13 @@ try {
     console.log(`   routes ${JSON.stringify(routes)}; panel: ${text?.replace(/\s+/g, ' ').slice(0, 120)}`);
     if (routes.length !== 1) throw new Error('the route did not open from the trade panel');
     if (!/(교역로 닫기|Close route)/.test(text ?? '')) throw new Error('the open route is not listed in the trade panel');
+    // Hire guards for it from the panel.
+    await page.locator('.panel-market .trade-routes').getByRole('button', { name: /^(호위 고용|Hire guards)$/ }).click();
+    await page.waitForTimeout(300);
+    const escort = await page.evaluate(() => Object.values(window.__ftte.scene.session.sim.state.ext.trade.routes)[0].escort === true);
+    const after = await page.textContent('.panel-market .trade-routes');
+    console.log(`   guards hired: ${escort}`);
+    if (!escort || !/(호위 해고|Dismiss guards)/.test(after ?? '')) throw new Error('hiring guards from the trade panel did not take');
     await shot('08s-trade-route');
     await page.keyboard.press('Escape');
   });
@@ -767,6 +774,31 @@ try {
     console.log(`   caravan route of ${Math.round(spot.leg)} s a leg (${spot.cargo} goods aboard); sprites in view: ${seen.length}`);
     if (!seen.length) throw new Error('no caravan is drawn halfway along its route');
     await shot('08s2-caravan');
+    // An ambush sprung on it with the player by: beasts appear, the caravan halts; once they are
+    // gone it goes on, and the player is paid.
+    const before = await page.evaluate(() => {
+      const sim = window.__ftte.scene.session.sim;
+      const r = Object.values(sim.state.ext.trade.routes).find((r) => r.by === 'world');
+      if (!Object.keys(r.cargo).length) r.cargo = { [Object.keys(sim.state.markets[r.to === 'b' ? r.a : r.b].goods)[0]]: 12 };
+      r.ambush = { at: sim.ctx.now - 1 };
+      return window.__ftte.scene.session.player.wallet;
+    });
+    await page.waitForFunction(() => Object.values(window.__ftte.scene.session.sim.state.ext.trade.routes).some((r) => r.by === 'world' && r.halt !== undefined), null, { timeout: 20000 })
+      .catch(() => { throw new Error('the ambush did not spring with the player by'); });
+    await page.waitForTimeout(800);
+    const live = await page.evaluate(() => {
+      const sim = window.__ftte.scene.session.sim;
+      const r = Object.values(sim.state.ext.trade.routes).find((r) => r.by === 'world');
+      return { species: r.ambush.species, foes: r.ambush.foes.filter((id) => sim.state.creatures[id]).length };
+    });
+    console.log(`   ambush: ${JSON.stringify(live)}`);
+    if (!live.foes) throw new Error('the ambush spawned no beasts');
+    await shot('08s4-caravan-ambush');
+    await page.evaluate(() => window.__ftte.debug.clearCreatures(80));
+    await page.waitForFunction(() => Object.values(window.__ftte.scene.session.sim.state.ext.trade.routes).some((r) => r.by === 'world' && r.lastAmbush?.outcome === 'defended' && r.halt === undefined), null, { timeout: 20000 })
+      .catch(() => { throw new Error('driving the beasts off did not free the caravan'); });
+    const paid = await page.evaluate((b) => window.__ftte.scene.session.player.wallet - b, before);
+    console.log(`   defended; paid ${paid.toFixed(2)} coin`);
     await page.keyboard.press('KeyM');
     await page.waitForSelector('.panel-map.open', { timeout: 3000 });
     await page.waitForTimeout(1500);

@@ -541,9 +541,11 @@ export class EntityRenderer {
         this.layers.actors.add(s);
         this.caravans.set(r.id, s);
       }
-      // Over open water the caravan crosses on a raft (frames 4..7), riding a little low.
+      // Over open water the caravan crosses on a raft (frames 4..7), riding a little low. Halted by
+      // an ambush, it stands on one frame.
       const fps = this.art.caravanTexture().fps;
-      s.setFrame((Math.floor(this.time / fps) % 4) + (wet ? 4 : 0)).setFlipX(at.dir < 0)
+      const step = r.halt !== undefined ? 0 : Math.floor(this.time / fps) % 4;
+      s.setFrame(step + (wet ? 4 : 0)).setFlipX(at.dir < 0)
         .setPosition(Math.round(x * TS), gy * TS + (wet ? 3 : 1))
         .setTint(lightTint(light.sample(x, gy - 1), 0.2));
     }

@@ -117,6 +117,9 @@
 한쪽 시장의 건물이 사라진 교역로는 상단이 다음에 도착할 때 닫히고, 실은 물건은 출발한 시장의 장부로 돌아갑니다.
 상인 야영지끼리 저절로 연 교역로는 `by`가 `"world"`입니다(알림 없음, 플레이어가 닫을 수 없음). `campCheck`는 야영지끼리 길을 틀지
 마지막으로 살핀 시각입니다(없으면 곧 살핌). 상단의 위치는 저장하지 않고 `next`·`leg`·`to`에서 계산합니다.
+습격과 호위(선택 키, 없으면 없음): `escort`(호위 고용), `guarded`(이번 편도에 호위가 따라감), `ambush`(이번 편도의 습격:
+`at` 시각, 벌어졌다면 `started`·`foes` 짐승 id 목록·`species`), `halt`(습격으로 멈춘 시각, 도착은 멈춘 만큼 늦어짐),
+`robbed`·`defended`(털린·막은 횟수), `lastAmbush`(`time`·`outcome` `defended`/`escorted`/`slipped`/`robbed`·잃은 개수 `lost`·`live`).
 
 ### 문 내구도 (물체 `state`)
 

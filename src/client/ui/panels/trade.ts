@@ -15,6 +15,7 @@ import { audio } from '../../audio';
 import { marketAccess, marketIdFor, quoteBuy, quoteSell, wantMult } from '../../../sim/economy/market';
 import { DAY, type MarketState } from '../../../sim/state';
 import { MAX_ROUTES, routesOf, routeTargets, type TradeRoute } from '../../../sim/economy/routes';
+import { ESCORT_FEE } from '../../../sim/economy/ambush';
 import { wrapDx } from '../../../sim/world/constants';
 import { npcName, type SettlementState } from '../../../sim/settlement/state';
 
@@ -51,7 +52,7 @@ export class TradePanel extends Panel {
       return 'closed';
     }
     const goods = Object.entries(m.goods).map(([k, g]) => `${k}:${g.stock}`).join(',');
-    const routes = routesOf(this.session.sim.ctx, m.id).map((r) => `${r.id}:${r.trips}:${r.to}:${Math.ceil((r.next - this.session.sim.ctx.now) / (DAY / 24))}`).join(',');
+    const routes = routesOf(this.session.sim.ctx, m.id).map((r) => `${r.id}:${r.trips}:${r.to}:${Math.ceil((r.next - this.session.sim.ctx.now) / (DAY / 24))}:${r.escort ? 1 : 0}${r.guarded ? 1 : 0}:${r.halt ?? ''}:${r.lastAmbush?.time ?? ''}`).join(',');
     return `${p.wallet}|${m.treasury}|${goods}|${invSig(this.session.sim.state.inventories[p.inventoryId]?.slots)}|${this.search}|${routes}`;
   }
 
@@ -81,9 +82,17 @@ export class TradePanel extends Panel {
         h('div', null, `⇄ ${this.placeText(m, other)} · ${t('route.leg', { h: Math.round(r.leg / (DAY / 24)) })}`),
         h('div.dim', null, t(toward?.id === m.id ? 'route.coming' : 'route.going', { h: hours, n: carried })),
         r.last ? h('div.dim', null, t('route.last', { place: r.last.at === m.id ? t('route.here') : this.placeText(m, markets[r.last.at]), sold: r.last.sold, coin: fmt(r.last.coin, 0), loaded: r.last.loaded })) : null,
+        r.halt !== undefined ? h('div.warn', null, `⚠ ${t('route.halted')}`) : null,
+        r.guarded ? h('div.dim', null, `🛡 ${t('route.escorted')}`) : r.escort ? h('div.dim', null, `🛡 ${t('route.escortHired')}`) : null,
+        r.lastAmbush ? h('div.dim', null, t(`route.lastAmbush.${r.lastAmbush.outcome}`, { n: r.lastAmbush.lost })) : null,
+        r.robbed || r.defended ? h('div.dim', null, t('route.record', { d: r.defended ?? 0, r: r.robbed ?? 0 })) : null,
       ];
-      const close = mine && r.a === m.id ? button(t('route.close'), () => this.routeCmd({ type: 'closeTradeRoute', route: r.id }), 'small') : null;
-      box.appendChild(h('div.route-row', null, h('div.route-text', null, ...lines.filter((x): x is HTMLElement => !!x)), close ?? ''));
+      const own = mine && r.a === m.id;
+      const close = own ? button(t('route.close'), () => this.routeCmd({ type: 'closeTradeRoute', route: r.id }), 'small') : null;
+      const guard = own ? button(t(r.escort ? 'route.escortDismiss' : 'route.escortHire'), () => this.routeCmd({ type: 'routeEscort', route: r.id, on: !r.escort }), 'small') : null;
+      if (guard) guard.title = t('route.escortTip', { fee: ESCORT_FEE });
+      const btns = own ? h('div.route-btns', null, guard!, close!) : '';
+      box.appendChild(h('div.route-row', null, h('div.route-text', null, ...lines.filter((x): x is HTMLElement => !!x)), btns));
     }
     if (mine && o) {
       const own = list.filter((r: TradeRoute) => r.a === m.id || r.b === m.id).length;
@@ -100,7 +109,7 @@ export class TradePanel extends Panel {
     return box;
   }
 
-  private routeCmd(c: { type: 'openTradeRoute'; post: string; to: string } | { type: 'closeTradeRoute'; route: string }): void {
+  private routeCmd(c: { type: 'openTradeRoute'; post: string; to: string } | { type: 'closeTradeRoute'; route: string } | { type: 'routeEscort'; route: string; on: boolean }): void {
     const r = this.cmd(c);
     if (r.ok) audio.play('craft');
     else this.host.toast(errorText(r.error ?? 'failed'), 'warn');

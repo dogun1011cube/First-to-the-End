@@ -15,6 +15,8 @@
  * Caravans are drawn walking the ground between the ends: where one is follows from its route
  * (caravanAt), so nothing more is saved and loading puts it back exactly where it was.
  *
+ * On the way a caravan may be ambushed, and its owner may hire guards (./ambush).
+ *
  * Saved in `ext.trade` (see docs/SAVE_FORMAT.md). Caravans arrive on the slow tier.
  */
 import { ext, newId, notify, type SimContext } from '../context';
@@ -54,6 +56,17 @@ export interface TradeRoute {
   trips: number;
   /** The last arrival: where, when, what was sold for how much coin, what was loaded. */
   last?: { at: string; time: number; sold: number; coin: number; loaded: number };
+  /** Guards hired for the route (paid each leg), and whether this leg has them. */
+  escort?: boolean;
+  guarded?: boolean;
+  /** Trouble waiting on this leg (see ./ambush): when, and once sprung, since when and by whom. */
+  ambush?: { at: number; started?: number; foes?: string[]; species?: string };
+  /** Standing still since this time (an ambush is under way); the arrival moves back by as long. */
+  halt?: number;
+  /** Ambushes lost and survived, and the latest. */
+  robbed?: number;
+  defended?: number;
+  lastAmbush?: { time: number; outcome: 'defended' | 'escorted' | 'slipped' | 'robbed'; lost: number; live: boolean };
 }
 
 export interface TradeState {
@@ -200,6 +213,7 @@ export function openRoute(ctx: SimContext, p: PlayerState, postId: string, to: s
   };
   tradeState(ctx).routes[r.id] = r;
   ctx.events.emit('route.opened', { routeId: r.id, from: home.id, to: far.id, by: p.id });
+  ctx.events.emit('caravan.departed', { routeId: r.id });
   return r;
 }
 
@@ -242,6 +256,7 @@ export function arrive(ctx: SimContext, r: TradeRoute): void {
   r.last = { at: dest.id, time: ctx.now, sold: sale.sold, coin: sale.coin, loaded };
   r.to = r.to === 'b' ? 'a' : 'b';
   r.next = ctx.now + r.leg;
+  ctx.events.emit('caravan.departed', { routeId: r.id });
   ctx.events.emit('caravan.arrived', { routeId: r.id, marketId: dest.id, sold: sale.sold, coin: sale.coin, loaded });
   if (dest.id === r.a && r.by !== WORLD_ROUTE) notify(ctx, r.by, 'msg.caravanHome', { sold: sale.sold, coin: Math.round(sale.coin), loaded });
 }
@@ -281,6 +296,7 @@ export function linkCamps(ctx: SimContext): TradeRoute[] {
     };
     tradeState(ctx).routes[r.id] = r;
     ctx.events.emit('route.opened', { routeId: r.id, from: m.id, to: best.far.id, by: WORLD_ROUTE });
+    ctx.events.emit('caravan.departed', { routeId: r.id });
     opened.push(r);
   }
   return opened;
@@ -301,7 +317,9 @@ export function caravanAt(ctx: SimContext, r: TradeRoute, now = ctx.now): Carava
   const { a, b } = endsOf(ctx, r);
   if (!a || !b) return null;
   const dest = r.to === 'b' ? b : a, origin = r.to === 'b' ? a : b;
-  const progress = Math.min(1, Math.max(0, 1 - (r.next - now) / Math.max(1, r.leg)));
+  // Standing still through an ambush: where it was when it halted.
+  const t = r.halt !== undefined ? Math.min(now, r.halt) : now;
+  const progress = Math.min(1, Math.max(0, 1 - (r.next - t) / Math.max(1, r.leg)));
   const span = wrapDx(origin.x ?? 0, dest.x ?? 0, ctx.world.width);
   const W = ctx.world.width;
   const x = ((((origin.x ?? 0) + span * progress) % W) + W) % W;
@@ -338,7 +356,7 @@ export function updateRoutes(ctx: SimContext): void {
     tradeState(ctx).campCheck = ctx.now;
   }
   if (!ctx.state.ext.trade) return;
-  for (const r of routeList(ctx)) if (r.next <= ctx.now) arrive(ctx, r);
+  for (const r of routeList(ctx)) if (r.next <= ctx.now && r.halt === undefined) arrive(ctx, r);
 }
 
 /** Routes touching a market, for panels. */

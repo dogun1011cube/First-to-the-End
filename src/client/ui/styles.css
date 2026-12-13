@@ -344,6 +344,7 @@ img.ui-icon { image-rendering: pixelated; width: 16px; height: 16px; display: in
 .trade-routes { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
 .route-row { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
 .route-text { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.route-btns { display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
 .trade-leaning { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 6px 0 2px; font-size: 13px; }
 .chip.good { color: var(--good, #7cd67c); border-color: currentColor; }
 .chip.warn { color: var(--warn, #e0b040); border-color: currentColor; }
