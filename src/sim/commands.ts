@@ -14,6 +14,7 @@ import { moveSlot, splitStack, sortInventory, Transaction, getInventory, makeSta
 import { buyFromMarket, sellToMarket, burn } from './economy/market';
 import { closeRoute, openRoute } from './economy/routes';
 import { setEscort } from './economy/ambush';
+import { abandonQuest, acceptQuest, turnInQuest } from './settlement/quests';
 import { startResearch, analyzeItem } from './research/research';
 import { spendAttributePoint, unlockSkill, respecSkills, respecCost } from './actor/progression';
 import { respawnPlayer } from './combat/damage';
@@ -203,6 +204,9 @@ registerCommand('openTradeRoute', {
     return typeof r === 'string' ? r : { data: { routeId: r.id } };
   },
 });
+registerCommand('questAccept', { schema: S.obj({ type: str, npc: str }), run: (ctx, p, c) => acceptQuest(ctx, p, c.npc) });
+registerCommand('questTurnIn', { schema: S.obj({ type: str, quest: str }), run: (ctx, p, c) => turnInQuest(ctx, p, c.quest) });
+registerCommand('questAbandon', { schema: S.obj({ type: str, quest: str }), run: (ctx, p, c) => abandonQuest(ctx, p, c.quest) });
 registerCommand('routeEscort', { schema: S.obj({ type: str, route: str, on: bool }), run: (ctx, p, c) => setEscort(ctx, p.id, c.route, c.on) });
 registerCommand('closeTradeRoute', { schema: S.obj({ type: str, route: str }), run: (ctx, p, c) => closeRoute(ctx, p, c.route) });
 registerCommand('sell', { schema: S.obj({ type: str, market: str, item: str, count: int }), run: (ctx, p, c) => sellToMarket(ctx, p, c.market, c.item, c.count) });

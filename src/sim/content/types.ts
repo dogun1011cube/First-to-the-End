@@ -625,6 +625,7 @@ export interface ContentPack {
   traits?: TraitDef[];
   cultures?: CultureDef[];
   goals?: GoalDef[];
+  quests?: QuestDef[];
   ores?: OreDef[];
   planets?: PlanetDef[];
   /** Ids to remove from earlier packs (mods may disable content). */
@@ -634,7 +635,7 @@ export interface ContentPack {
 export type ContentKind = Exclude<keyof ContentPack, 'remove'>;
 
 export const CONTENT_KINDS: readonly ContentKind[] = [
-  'attributes', 'stats', 'damageTypes', 'materials', 'items', 'recipes', 'tiles', 'walls', 'objects', 'trees', 'biomes', 'skills', 'techs', 'effects', 'species', 'sets', 'backgrounds', 'loot', 'traits', 'cultures', 'goals', 'ores', 'planets',
+  'attributes', 'stats', 'damageTypes', 'materials', 'items', 'recipes', 'tiles', 'walls', 'objects', 'trees', 'biomes', 'skills', 'techs', 'effects', 'species', 'sets', 'backgrounds', 'loot', 'traits', 'cultures', 'goals', 'quests', 'ores', 'planets',
 ];
 
 export interface ModPack {
@@ -646,6 +647,34 @@ export interface ModPack {
  * A settler's personal goal. Counter measures (meals, harvested, hauled, kills, festivals, gifts)
  * count from when the goal was taken up; level measures (friends, comfort, skill) are read as they are.
  */
+/** A kind of errand villagers ask players for (see settlement/quests). */
+export type QuestKind = 'deliver' | 'hunt' | 'visit';
+
+export interface QuestDef {
+  id: string;
+  name: LocalizedText;
+  /** What the giver says; {n}, {item}, {species} and {place} are filled in. */
+  desc: LocalizedText;
+  kind: QuestKind;
+  /** deliver: the goods it may ask for (one is picked). */
+  items?: string[];
+  /** hunt: the species it may ask for (one is picked); 'local' is whatever raids the village's ground. */
+  species?: string[];
+  /** visit: the kind of place to reach (another one than the giver's village). */
+  place?: 'trader_camp' | 'village';
+  /** How many to bring or kill [min, max] (visit: always 1). */
+  count?: [number, number];
+  /** Days to finish it in (absent: no limit). */
+  days?: number;
+  /** World day from which it is asked, and reputation with the village it needs. */
+  minDay?: number;
+  minRep?: number;
+  /** How likely it is to be picked against the others (default 1). */
+  weight?: number;
+  /** Coin from the village market (base + perUnit × count), a thing to keep, and reputation (default 1). */
+  reward: { coin: number; perUnit?: number; item?: string; itemCount?: number; rep?: number };
+}
+
 export type GoalMeasure = 'friends' | 'meals' | 'comfort' | 'harvested' | 'hauled' | 'kills' | 'festivals' | 'skill' | 'gifts';
 export interface GoalDef {
   id: string;

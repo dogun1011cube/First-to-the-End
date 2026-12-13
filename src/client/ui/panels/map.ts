@@ -16,6 +16,8 @@ import { isExplored } from '../../../sim/world/explore';
 import type { Chunk } from '../../../sim/world/chunks';
 import { caravanAt, caravanGround, routeList } from '../../../sim/economy/routes';
 import { villageList } from '../../../sim/settlement/villages';
+import { questsOf, questTarget } from '../../../sim/settlement/quests';
+import { questName } from '../quest-text';
 
 interface CachedChunk {
   canvas: HTMLCanvasElement;
@@ -213,6 +215,11 @@ export class MapPanel extends Panel {
       const cy = caravanGround(ctx, c.x)?.y ?? sim.world.surfaceY(Math.floor(c.x));
       if (!isExplored(ctx, Math.floor(c.x / CHUNK), Math.floor(cy / CHUNK))) continue;
       mark(c.x, cy - 2, '#e0b060', t('map.caravan'), 2.5);
+    }
+    // Where your errands send you: their place until reached, then back to the giver.
+    if (p) for (const q of questsOf(ctx, p.id)) {
+      const tg = questTarget(ctx, q);
+      if (tg) mark(tg.x, tg.y - 3, '#8ad0ff', `? ${questName(ctx, q)}`, 3.5);
     }
     if (p?.status.respawn) mark(p.status.respawn.x, p.status.respawn.y - 1, '#ff80c0', t('map.bed'), 3.5);
     for (const other of Object.values(sim.state.players)) {

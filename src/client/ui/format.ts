@@ -91,11 +91,13 @@ export function resolveParams(content: ContentDB, params: Record<string, string 
   if (typeof params.skill === 'string' && hasKey(`npcskill.${params.skill}`)) out.skill = t(`npcskill.${params.skill}`);
   if (typeof params.mode === 'string') out.mode = hasKey(`mode.${params.mode}`) ? t(`mode.${params.mode}`) : params.mode;
   // People are named per language; house verdicts and traits are translated.
-  if (typeof params.nameKo === 'string' || typeof params.nameEn === 'string') out.name = String(getLang() === 'ko' ? params.nameKo ?? params.nameEn : params.nameEn ?? params.nameKo);
-  if (typeof params.otherKo === 'string' || typeof params.otherEn === 'string') out.other = String(getLang() === 'ko' ? params.otherKo ?? params.otherEn : params.otherEn ?? params.otherKo);
-  if (typeof params.villageKo === 'string' || typeof params.villageEn === 'string') out.village = String(getLang() === 'ko' ? params.villageKo ?? params.villageEn : params.villageEn ?? params.villageKo);
-  if (typeof params.parentKo === 'string' || typeof params.parentEn === 'string') out.parent = String(getLang() === 'ko' ? params.parentKo ?? params.parentEn : params.parentEn ?? params.parentKo);
-  if (typeof params.partnerKo === 'string' || typeof params.partnerEn === 'string') out.partner = String(getLang() === 'ko' ? params.partnerKo ?? params.partnerEn : params.partnerEn ?? params.partnerKo);
+  // Names given in both languages as `<x>Ko`/`<x>En` (people, villages, quests) become `<x>`.
+  for (const k of Object.keys(params)) {
+    const m = /^(\w+?)(Ko|En)$/.exec(k);
+    if (!m) continue;
+    const ko = params[`${m[1]}Ko`], en = params[`${m[1]}En`];
+    out[m[1]!] = String(getLang() === 'ko' ? ko ?? en : en ?? ko);
+  }
   if (typeof params.reason === 'string' && hasKey(`house.reason.${params.reason}`)) out.reason = t(`house.reason.${params.reason}`);
   if (typeof params.goal === 'string') {
     const g = content.maps.goals.get(params.goal);

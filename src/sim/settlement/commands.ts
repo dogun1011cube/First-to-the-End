@@ -15,6 +15,7 @@ import { jobOfWork, MAX_PRIORITY, settlement, WORK_TYPES, workPriority, type Npc
 import { feed, foodValue, isJob, isMedicine, isSick, moodLabel, recover, remember } from './npcs';
 import { isNight } from './ai';
 import { villagesState } from './villages';
+import { offerFor, questProgress, questsOf } from './quests';
 
 export const TALK_RANGE = 6;
 export const TALK_COOLDOWN = DAY / 4;
@@ -64,7 +65,14 @@ export function talkTo(ctx: SimContext, p: PlayerState, npcId: string): string |
   const n = settlerFor(ctx, npcId, true);
   if (typeof n === 'string') return n;
   if (!near(ctx, p, n, TALK_RANGE)) return 'too_far';
-  const line = talkLine(ctx, n);
+  let line = talkLine(ctx, n);
+  // A villager with an errand for the player says so (or that it is done, when it is).
+  if (n.role === 'villager' && !isNight(ctx.now) && !isSick(ctx, n)) {
+    const mine = questsOf(ctx, p.id).find((q) => q.giver === n.id);
+    if (mine && questProgress(ctx, mine).ready) line = 'talk.villager.questReady';
+    else if (mine) line = 'talk.villager.questWaiting';
+    else if (offerFor(ctx, n.id, p.id)) line = 'talk.villager.quest';
+  }
   const last = n.talkedAt[p.id] ?? -1e9;
   if (ctx.now - last >= TALK_COOLDOWN) {
     n.talkedAt[p.id] = ctx.now;

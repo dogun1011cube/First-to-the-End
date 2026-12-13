@@ -51,6 +51,8 @@ export interface GameEvents {
   'village.founded': { villageId: string };
   'route.closed': { routeId: string };
   'caravan.departed': { routeId: string };
+  'quest.accepted': { questId: string; playerId: string; def: string };
+  'quest.finished': { questId: string; playerId: string; def: string; outcome: string };
   'caravan.ambushed': { routeId: string; outcome: string; lost: number; live: boolean };
   'caravan.arrived': { routeId: string; marketId: string; sold: number; coin: number; loaded: number };
   'effect.applied': { targetId: string; effect: string; stacks: number };

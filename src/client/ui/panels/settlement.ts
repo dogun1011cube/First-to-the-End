@@ -22,6 +22,8 @@ import { DAY } from '../../../sim/state';
 import { JOBS, MAX_PRIORITY, npcName, relationOf, WORK_TYPES, workPriority, type NpcState, type SettlementState, type WorkType } from '../../../sim/settlement/state';
 import { villageList } from '../../../sim/settlement/villages';
 import { moodLabel, moodParts } from '../../../sim/settlement/npcs';
+import { offerFor, questsOf, reputation } from '../../../sim/settlement/quests';
+import { questCount, questDesc, questName, questReward, questTime, standingName } from '../quest-text';
 import { goalProgress } from '../../../sim/settlement/goals';
 import type { GoalReward } from '../../../sim/content/types';
 import { heldTool, toolUsesOf, villageStock, type ToolUse } from '../../../sim/settlement/stores';
@@ -96,7 +98,52 @@ export class SettlerPanel extends Panel {
       Object.values(village(this.host)?.npcs ?? {}).map((o) => `${o.id}:${Math.round(n.opinion[o.id] ?? 0)}`).join(','),
       n.role, n.sickUntil !== undefined ? Math.ceil((n.sickUntil - this.session.sim.ctx.now) / (DAY / 24)) : '-', n.departAt ?? '-',
       n.goal?.id ?? '-', n.inspiredUntil !== undefined ? Math.ceil((n.inspiredUntil - this.session.sim.ctx.now) / (DAY / 24)) : '-',
+      n.role === 'villager' && p ? this.errandSig(n, p.id) : '',
     ].join('|');
+  }
+
+  private errandSig(n: NpcState, playerId: string): string {
+    const ctx = this.session.sim.ctx;
+    const mine = questsOf(ctx, playerId).find((q) => q.giver === n.id);
+    if (mine) return `q:${mine.id}:${questCount(ctx, mine).text}:${questsOf(ctx, playerId).length}`;
+    const o = offerFor(ctx, n.id, playerId);
+    return `o:${o ? `${o.def}:${o.count}` : '-'}:${questsOf(ctx, playerId).length}:${n.village ? reputation(ctx, n.village, playerId) : 0}`;
+  }
+
+  /** A villager's errand: today's offer with a button to take it, or the player's errand for them. */
+  private errand(n: NpcState, playerId: string): HTMLElement {
+    const ctx = this.session.sim.ctx;
+    const box = h('div.quest-box', null, h('div.section-title', null, `❔ ${t('quest.errand')}`));
+    const mine = questsOf(ctx, playerId).find((q) => q.giver === n.id);
+    const quest = (type: 'questAccept' | 'questTurnIn', arg: string) => {
+      const r = type === 'questAccept' ? this.cmd({ type, npc: arg }) : this.cmd({ type, quest: arg });
+      if (!r.ok) this.host.toast(errorText(r.error ?? 'failed'), 'warn');
+      else audio.play(type === 'questTurnIn' ? 'pickup' : 'click');
+      this.invalidate();
+    };
+    if (mine) {
+      const c = questCount(ctx, mine);
+      box.appendChild(h('div.quest-offer', null,
+        h('div.quest-head', null, h('span.quest-name', null, questName(ctx, mine)), h('span.quest-count', null, c.text)),
+        h('div.quest-desc', null, `“${questDesc(ctx, mine)}”`),
+        h('div.dim', null, `${t('quest.reward')}: ${questReward(ctx, mine)} · ${questTime(ctx, mine)}`),
+        c.ready ? h('div.row', null, button(t('quest.turnIn'), () => quest('questTurnIn', mine.id), 'small primary')) : h('div.dim', null, t('quest.notYet'))));
+    } else {
+      const o = offerFor(ctx, n.id, playerId);
+      if (!o) box.appendChild(h('div.dim', null, t('quest.noOffer')));
+      else {
+        box.appendChild(h('div.quest-offer', null,
+          h('div.quest-head', null, h('span.quest-name', null, questName(ctx, o))),
+          h('div.quest-desc', null, `“${questDesc(ctx, o)}”`),
+          h('div.dim', null, `${t('quest.reward')}: ${questReward(ctx, o)} · ${questTime(ctx, o)}`),
+          h('div.row', null, button(t('quest.accept'), () => quest('questAccept', n.id), 'small primary'))));
+      }
+    }
+    if (n.village) {
+      const rep = reputation(ctx, n.village, playerId);
+      box.appendChild(h('div.dim', null, t('quest.repLine', { s: standingName(rep), n: rep })));
+    }
+    return box;
   }
 
   private run(type: 'npcTalk' | 'npcGift'): void {
@@ -172,6 +219,7 @@ export class SettlerPanel extends Panel {
     // ── work ──
     const work = h('div.char-col', null, h('div.section-title', null, t('settler.job')));
     if (outsider) work.appendChild(h('div.dim', null, t(villager ? 'settler.villagerNote' : 'settler.visitorNote')));
+    if (villager && p) work.appendChild(this.errand(n, p.id));
     else if (n.child) work.appendChild(h('div.dim', null, t('settler.childNote', { n: Math.max(0, ADULT_AGE - Math.floor(age)) })));
     else {
       work.appendChild(h('div.chips', null, ...JOBS.map((j) => {

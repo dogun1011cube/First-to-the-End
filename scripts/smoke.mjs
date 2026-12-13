@@ -1107,6 +1107,59 @@ try {
     await page.waitForTimeout(200);
   });
 
+  await step("a villager's errand: accept it, see it tracked, gather the goods, hand it in, the quest log", async () => {
+    const q = await page.evaluate(() => window.__ftte.debug.questNow('deliver'));
+    if (!q) throw new Error('no villager offers a delivery within 60 days');
+    // Bring them to the square by the stall and stand next to them, by day.
+    const n = await page.evaluate((nid) => {
+      const d = window.__ftte.debug, st = window.__ftte.scene.session.sim.state;
+      d.timeOfDay(0.42);
+      d.clearCreatures(80);
+      const n = st.ext.settlement.npcs[nid];
+      const v = st.ext.villages.list[n.village];
+      const stall = st.objects[v.stall];
+      n.x = stall.x + 5.5; n.y = stall.y + 1; n.vx = 0;
+      n.task = { kind: 'wander', x: n.x, y: n.y, until: st.meta.time + 120, since: st.meta.time };
+      d.teleport(stall.x + 2, stall.y + 1);
+      return { x: n.x, y: n.y };
+    }, q.npc);
+    await page.waitForTimeout(600);
+    const pos = await tileScreen(Math.floor(n.x), Math.floor(n.y - 1.5));
+    await page.mouse.click(pos.x, pos.y, { button: 'right' });
+    await page.waitForSelector('.panel-settler.open .quest-box', { timeout: 3000 });
+    await page.locator('.panel-settler .quest-box').getByRole('button', { name: /^(맡기|Accept)$/ }).click();
+    await page.waitForTimeout(400);
+    const taken = await page.evaluate(() => Object.values(window.__ftte.scene.session.sim.state.ext.quests?.active ?? {}).map((x) => ({ id: x.id, def: x.def, item: x.item, count: x.count })));
+    console.log(`   errand ${JSON.stringify(taken)}`);
+    if (taken.length !== 1 || taken[0].def !== q.def) throw new Error('accepting the errand from the villager panel did not take');
+    await page.waitForSelector('.hud-quests .hgoal', { timeout: 3000 });
+    await shot('08y-quest-offer');
+    // Gather the goods: the tracker counts them; then hand them in.
+    const wallet = await page.evaluate(() => window.__ftte.scene.session.player.wallet);
+    await page.evaluate((q) => window.__ftte.debug.give(q.item, q.count), q);
+    await page.waitForFunction((q) => (document.querySelector('.hud-quests .hgoal-count')?.textContent ?? '') === `${q.count}/${q.count}`, q, { timeout: 3000 })
+      .catch(() => { throw new Error('the HUD tracker does not count the goods in the bag'); });
+    await page.locator('.panel-settler .quest-box').getByRole('button', { name: /^(건네기|Hand in)$/ }).click({ timeout: 3000 });
+    await page.waitForTimeout(400);
+    const after = await page.evaluate((nid) => {
+      const st = window.__ftte.scene.session.sim.state, s = window.__ftte.scene.session;
+      const qs = st.ext.quests;
+      const v = st.ext.settlement.npcs[nid].village;
+      return { active: Object.keys(qs.active).length, rep: qs.rep[v]?.[s.playerId] ?? 0, wallet: s.player.wallet, last: qs.log[0]?.outcome };
+    }, q.npc);
+    console.log(`   handed in: ${JSON.stringify({ ...after, paid: +(after.wallet - wallet).toFixed(2) })}`);
+    if (after.active !== 0 || after.last !== 'done' || after.rep < 1 || after.wallet <= wallet) throw new Error('handing the errand in did not pay or finish it');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+    await page.keyboard.press('KeyJ');
+    await page.waitForSelector('.panel-quests.open', { timeout: 3000 });
+    const log = await page.textContent('.panel-quests');
+    if (!/완료|Done/.test(log) || !/이웃|Neighbour/.test(log)) throw new Error('the quest log does not show the finished errand and the reputation');
+    await shot('08z-quest-log');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+  });
+
   await step('save, quit to title, continue', async () => {
     const before = await player();
     const inv = await items();
@@ -1295,6 +1348,8 @@ try {
       const s = window.__ftte.scene.session, o = s.sim.state.objects[id], T = s.sim.world.tiles;
       // Open sky over it (trees or an overhang would stop the launch).
       for (let i = 0; i < 3; i++) for (let y = o.y - 1; y > o.y - 26; y--) { T.setFg(o.x + i, y, 0, 0); T.setLiquid(o.x + i, y, 0, 0); }
+      // Anyone standing on it (a walking merchant come by) steps aside, so the right-click reaches the pad.
+      for (const n of Object.values(s.sim.state.ext.settlement?.npcs ?? {})) if (Math.abs(n.x - (o.x + 1)) < 6 && Math.abs(n.y - o.y) < 6) { n.x = o.x + 14; n.vx = 0; }
       return { id, x: o.x, y: o.y };
     });
     if (!cpad) throw new Error('could not place a cargo pad at home');

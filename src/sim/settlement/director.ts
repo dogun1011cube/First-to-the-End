@@ -148,14 +148,15 @@ function firePending(ctx: SimContext, d: DirectorState, list: NpcState[], centre
 
 // ───────────── raid ─────────────
 
-export function raidSpecies(ctx: SimContext, x: number): SpeciesArchetypeDef | undefined {
+/** The beasts that raid the ground at column x (picked with `pick`, by default the shared raid stream). */
+export function raidSpecies(ctx: SimContext, x: number, pick: () => number = () => ctx.rng('raid.species').next()): SpeciesArchetypeDef | undefined {
   const biome = ctx.world.biomeAt(x).id;
   const day = Math.floor(ctx.now / DAY);
   const all = [...ctx.content.maps.species.values()].sort((a, b) => (a.id < b.id ? -1 : 1));
   const fits = all.filter((sp) => sp.hostile && !sp.boss && sp.zone?.includes('surface') && sp.body.move !== 'fly' && sp.body.move !== 'swim'
     && (sp.biomes.includes(biome) || sp.biomes.includes('*')) && sp.hp <= 50 + 8 * day);
   if (!fits.length) return ctx.content.maps.species.get('wolf') ?? ctx.content.maps.species.get('gel_blob');
-  return fits[Math.floor(ctx.rng('raid.species').next() * fits.length)];
+  return fits[Math.floor(pick() * fits.length)];
 }
 
 export function raidSize(ctx: SimContext, settlerCount: number): number {

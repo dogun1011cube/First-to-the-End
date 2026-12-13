@@ -19,6 +19,8 @@ import { currentMerchant, updateMerchant, villageCentre } from '../../sim/settle
 import { director, startFestival, startRaid, startSickness, startVisitor } from '../../sim/settlement/director';
 import { settlers } from '../../sim/settlement/npcs';
 import { dayFraction } from '../../sim/world/weather';
+import { offerFor } from '../../sim/settlement/quests';
+import { villageList } from '../../sim/settlement/villages';
 
 export interface DebugTools {
   /** Add items to the local player's inventory. */
@@ -57,6 +59,8 @@ export interface DebugTools {
   settleNow(): string | null;
   /** Bring the walking merchant now (needs a settler). Returns their id. */
   merchantNow(): string | null;
+  /** Skip ahead whole days until a villager of the nearest village offers an errand of this kind. */
+  questNow(kind: 'deliver' | 'hunt' | 'visit'): { npc: string; def: string; item?: string; count: number } | null;
   /** Remove every creature within `r` tiles of the local player (bosses too). Returns how many went. */
   clearCreatures(r: number): number;
   /** Start a village event now (the director's own functions). Returns the npc id, raider count or true; null without a village. */
@@ -240,6 +244,26 @@ export function debugTools(scene: WorldScene): DebugTools {
       if (f < 0.3 || f > 0.6) c.state.meta.time = Math.floor(c.state.meta.time / DAY) * DAY + DAY * 0.35;
       updateMerchant(c);
       return currentMerchant(c)?.id ?? null;
+    },
+    questNow(kind) {
+      const c = ctx();
+      const pid = scene.session?.playerId;
+      const p = pid ? c?.state.players[pid] : undefined;
+      if (!c || !p) return null;
+      const W = c.world.width;
+      const v = villageList(c).sort((a, b) => Math.abs(wrapDx(p.location.x, a.x, W)) - Math.abs(wrapDx(p.location.x, b.x, W)))[0];
+      if (!v) return null;
+      const folk = Object.values(settlement(c).npcs).filter((n) => n.role === 'villager' && n.village === v.id && !n.child).sort((a, b) => (a.id < b.id ? -1 : 1));
+      const start = c.state.meta.time;
+      for (let d = 0; d < 60; d++) {
+        c.state.meta.time = start + d * DAY;
+        for (const n of folk) {
+          const o = offerFor(c, n.id, p.id);
+          if (o && c.content.maps.quests.get(o.def)?.kind === kind) return { npc: n.id, def: o.def, item: o.item, count: o.count };
+        }
+      }
+      c.state.meta.time = start;
+      return null;
     },
     eventNow(kind) {
       const c = ctx();

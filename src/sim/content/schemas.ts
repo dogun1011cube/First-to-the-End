@@ -157,6 +157,19 @@ export const CONTENT_SCHEMAS: Record<ContentKind, Schema> = {
       gift: S.opt(ID), inspired: S.opt(S.num({ min: 0, max: 10 })),
     })),
   }),
+  quests: S.obj({
+    id: ID, name: S.text(), desc: S.text(),
+    kind: S.str({ enum: ['deliver', 'hunt', 'visit'] }),
+    items: S.opt(S.arr(ID, { minItems: 1 })), species: S.opt(S.arr(ID, { minItems: 1 })),
+    place: S.opt(S.str({ enum: ['trader_camp', 'village'] })),
+    count: S.opt(S.arr(S.int({ min: 1, max: 999 }), { minItems: 2, maxItems: 2 })),
+    days: S.opt(S.num({ min: 0.1, max: 100 })), minDay: S.opt(S.int({ min: 0 })), minRep: S.opt(S.int({ min: 0 })),
+    weight: S.opt(S.num({ min: 0 })),
+    reward: S.obj({
+      coin: S.num({ min: 0, max: 10000 }), perUnit: S.opt(S.num({ min: 0, max: 1000 })),
+      item: S.opt(ID), itemCount: S.opt(S.int({ min: 1, max: 999 })), rep: S.opt(S.int({ min: 0, max: 20 })),
+    }),
+  }),
   cultures: S.obj({
     id: ID, name: S.text(),
     first: S.arr(S.obj({ ko: S.str(), en: S.str() }), { minItems: 1 }), second: S.arr(S.obj({ ko: S.str(), en: S.str() }), { minItems: 1 }),

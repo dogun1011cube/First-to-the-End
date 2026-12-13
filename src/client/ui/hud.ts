@@ -28,6 +28,8 @@ import { LIQ_LAVA, LIQ_OIL, CHUNK_SHIFT } from '../../sim/world/constants';
 import { bindItemTip } from './tooltip';
 import type { ClientSettings } from '../settings';
 import { airAt } from '../../sim/world/lifesupport';
+import { questsOf } from '../../sim/settlement/quests';
+import { questCount, questHint, questName } from './quest-text';
 
 /** What the HUD's buttons do (wired by GameUi). */
 export interface HudActions {
@@ -89,6 +91,8 @@ export class Hud {
   private miniTimer = 0;
   private goals: HTMLElement;
   private goalsSig = '';
+  private quests: HTMLElement;
+  private questsSig = '';
 
   constructor(private readonly session: Session, private readonly scene: WorldScene, private readonly settings: ClientSettings, actions: HudActions = { toggle: () => {}, menu: () => {} }) {
     const content = session.content;
@@ -140,7 +144,9 @@ export class Hud {
     // Top right: minimap (click for the full map) and the next goals.
     this.mini = h('canvas.hud-minimap-canvas', { width: MINI_W, height: MINI_H });
     this.goals = h('div.hud-goals');
-    const side = h('div.hud-side', null, h('div.hud-minimap', { 'data-tip': t('hud.tip.minimap'), onclick: () => actions.toggle('map') }, this.mini), this.goals);
+    this.quests = h('div.hud-goals.hud-quests', { 'data-tip': t('hud.tip.quests'), onclick: () => actions.toggle('quests') });
+    this.quests.style.display = 'none';
+    const side = h('div.hud-side', null, h('div.hud-minimap', { 'data-tip': t('hud.tip.minimap'), onclick: () => actions.toggle('map') }, this.mini), this.goals, this.quests);
     // Bottom right: the big panel buttons.
     const big = (panel: string, icon: string, run: () => void) => h('button.hud-bigbtn', { 'data-tip': t(`hud.tip.${panel}`), onclick: (e: Event) => { e.stopPropagation(); run(); } }, uiIcon(icon), h('span', null, t(`hud.btn.${panel}`)));
     const buttons = h('div.hud-buttons', null,
@@ -365,6 +371,7 @@ export class Hud {
     if (p.status.mode === 'creative') this.infoSub.append(h('span.badge', null, t('hud.creative')));
     this.updateCard(p);
     this.updateGoals(p);
+    this.updateQuests(p);
     this.miniTimer -= 0.2;
     if (this.miniTimer <= 0) { this.miniTimer = 0.6; this.drawMinimap(p); }
     // Thing under the cursor.
@@ -443,6 +450,27 @@ export class Hud {
         h('span.hgoal-name', null, t(`goal.${g.id}`)),
         h('span.hgoal-count', null, `${fmt(have)}/${fmt(g.target)}`),
         h('div.hgoal-track', null, h('div.hgoal-fill', { style: `width:${((have / g.target) * 100).toFixed(1)}%` }))));
+    }
+  }
+
+  /** The player's errands (up to three) with progress and where to go next; a click opens the log. */
+  private updateQuests(p: PlayerState): void {
+    const ctx = this.session.sim.ctx;
+    const list = questsOf(ctx, p.id).slice(0, 3);
+    const rows = list.map((q) => ({ q, c: questCount(ctx, q), hint: questHint(ctx, q, p.location.x) }));
+    const sig = rows.map((r) => `${r.q.id}:${r.c.text}:${r.hint}`).join('|');
+    if (sig === this.questsSig) return;
+    this.questsSig = sig;
+    clear(this.quests);
+    if (!rows.length) { this.quests.style.display = 'none'; return; }
+    this.quests.style.display = '';
+    this.quests.append(h('div.goals-head', null, h('span.goals-mark.quest-mark', null, '?'), t('hud.quests')));
+    for (const { q, c, hint } of rows) {
+      this.quests.append(h('div.hgoal', { class: `hgoal${c.ready ? ' ready' : ''}` },
+        h('span.hgoal-name', null, questName(ctx, q)),
+        h('span.hgoal-count', null, c.text),
+        q.place ? null : h('div.hgoal-track', null, h('div.hgoal-fill', { style: `width:${c.need ? Math.min(100, (c.have / c.need) * 100).toFixed(1) : 0}%` })),
+        h('div.hquest-hint', null, hint)));
     }
   }
 

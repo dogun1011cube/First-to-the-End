@@ -12,7 +12,7 @@ import {
   CONTENT_KINDS, type AttributeDef, type BiomeDef, type ContentKind, type ContentPack,
   type DamageTypeDef, type EffectDef, type ItemDef, type MaterialDef, type ModManifest, type ModPack,
   type RecipeDef, type SkillDef, type SpeciesArchetypeDef, type StatDef, type TechDef, type EquipmentSetDef, type BackgroundDef,
-  type TileDef, type WallDef, type ObjectDef, type ObjectFunction, type TreeDef, type LootTableDef, type TraitDef, type CultureDef, type GoalDef, type OreDef, type PlanetDef,
+  type TileDef, type WallDef, type ObjectDef, type ObjectFunction, type TreeDef, type LootTableDef, type TraitDef, type CultureDef, type GoalDef, type QuestDef, type OreDef, type PlanetDef,
 } from './types';
 import { TileRegistry } from './tiles';
 
@@ -22,7 +22,7 @@ type KindMap = {
   attributes: AttributeDef; stats: StatDef; damageTypes: DamageTypeDef; materials: MaterialDef; items: ItemDef;
   recipes: RecipeDef; tiles: TileDef; walls: WallDef; objects: ObjectDef; trees: TreeDef; biomes: BiomeDef; skills: SkillDef; techs: TechDef;
   effects: EffectDef; species: SpeciesArchetypeDef; sets: EquipmentSetDef; backgrounds: BackgroundDef; loot: LootTableDef;
-  traits: TraitDef; cultures: CultureDef; goals: GoalDef; ores: OreDef; planets: PlanetDef;
+  traits: TraitDef; cultures: CultureDef; goals: GoalDef; quests: QuestDef; ores: OreDef; planets: PlanetDef;
 };
 
 export interface LoadReport {
@@ -36,7 +36,7 @@ export class ContentDB {
   readonly maps: { [K in ContentKind]: Map<string, KindMap[K]> } = {
     attributes: new Map(), stats: new Map(), damageTypes: new Map(), materials: new Map(), items: new Map(), recipes: new Map(),
     tiles: new Map(), walls: new Map(), objects: new Map(), trees: new Map(), biomes: new Map(), skills: new Map(), techs: new Map(), effects: new Map(), species: new Map(),
-    sets: new Map(), backgrounds: new Map(), loot: new Map(), traits: new Map(), cultures: new Map(), goals: new Map(), ores: new Map(), planets: new Map(),
+    sets: new Map(), backgrounds: new Map(), loot: new Map(), traits: new Map(), cultures: new Map(), goals: new Map(), quests: new Map(), ores: new Map(), planets: new Map(),
   };
   /** Recipes and objects gated by each tech (derived from their `requires.techs`). */
   readonly techUnlocks = new Map<string, { recipes: string[]; objects: string[] }>();
@@ -336,6 +336,15 @@ function crossValidate(db: ContentDB): string[] {
     if (g.measure === 'skill' && !g.skill) e.push(`goal ${g.id}: measure skill needs a skill`);
     for (const k of Object.keys(g.reward?.skills ?? {})) if (!['farming', 'hauling', 'building', 'combat'].includes(k)) e.push(`goal ${g.id}: unknown reward skill ${k}`);
     if (g.reward?.gift && !db.maps.loot.has(g.reward.gift)) e.push(`goal ${g.id}: unknown gift loot table ${g.reward.gift}`);
+  }
+  for (const q of db.maps.quests.values()) {
+    for (const it of q.items ?? []) if (!hasItem(it)) e.push(`quest ${q.id}: unknown item ${it}`);
+    for (const s of q.species ?? []) if (s !== 'local' && !db.maps.species.has(s)) e.push(`quest ${q.id}: unknown species ${s}`);
+    if (q.reward.item && !hasItem(q.reward.item)) e.push(`quest ${q.id}: unknown reward item ${q.reward.item}`);
+    if (q.kind === 'deliver' && !q.items?.length) e.push(`quest ${q.id}: a deliver quest needs items`);
+    if (q.kind === 'hunt' && !q.species?.length) e.push(`quest ${q.id}: a hunt quest needs species`);
+    if (q.kind === 'visit' && !q.place) e.push(`quest ${q.id}: a visit quest needs a place`);
+    if (q.count && q.count[0] > q.count[1]) e.push(`quest ${q.id}: count min above max`);
   }
   const kinds = new Set<string>();
   const cats = new Set<string>(db.list('items').map((i) => i.category));

@@ -109,6 +109,16 @@
 장터 물체 id(`stall`, 없으면 장터가 사라진 것). 마을 사람은 `ext.settlement.npcs`에 역할 `villager`로 있습니다. 키가 없으면
 세워진 마을이 없는 것이고, 구조물이 있는 칸이 생성되면 그때 세웁니다. 세계마다 따로라 떠나 있는 세계의 것은 `away`의 `ext`에 있습니다.
 
+### 퀘스트 (`ext.quests`)
+
+`{ nextId, active, log, taken, rep }`. `active`는 퀘스트 id(`q1`…) → 정의 id(`def`, `quests.json`)·플레이어·부탁한 사람 id
+(`giver`)와 이름(`giverName` ko/en)·마을 id·준 행성(`world`)·맡은 시각(`taken`)·기한(`due`, 없으면 기한 없음)·개수(`count`)·
+물건(`item`, 가져오기)·짐승(`species`, 사냥)·장소(`place`: 종류·`x`·`y`·이름, 다녀오기)·진행(`progress`: 사냥 수, 다녀오기는
+도착하면 1, 가져오기는 쓰지 않고 가방을 셈)·보상(`coin`, `rewardItem`, `rep`)·걸리는 시간(`time`). `log`는 마친 퀘스트(최근 40개:
+id·정의·플레이어·부탁한 사람 이름·`outcome` `done`/`failed`/`abandoned`/`expired`·시각·받은 돈). `taken`은 `사람id:플레이어id` →
+그 사람에게 마지막으로 부탁을 맡은 날. `rep`은 마을 id → 플레이어 id → 평판. 키가 없으면 퀘스트가 없는 것입니다. 오늘의 제안은
+저장하지 않고 씨앗·사람·날짜로 다시 계산합니다. 모든 세계가 함께 쓰는 키라 여행해도 플레이어를 따라갑니다(`LOCAL_EXT`에 없음).
+
 ### 교역로 (`ext.trade`)
 
 `{ routes }`, 교역로 id → `a`(집 쪽 시장 id = 플레이어 교역소)·`b`(맞은편 시장 id)·`by`(연 플레이어)·`opened`(연 시각)·
@@ -192,6 +202,13 @@
 `content/core/goals.json`의 목표는 `reward`를 가질 수 있습니다: `skills`(기술 이름 → 올릴 레벨), `opinion`(플레이어 호감에
 더할 값), `gift`(`loot.json`의 전리품 표 id), `inspired`(영감 일수). 보상은 이룬 순간 상태에 반영되므로 저장 형식에 따로
 남지 않습니다(영감만 `inspiredUntil`로 남음).
+
+### 퀘스트 (콘텐츠)
+
+`content/core/quests.json`(콘텐츠 종류 `quests`): `id`·`name`·`desc`(`{n}`·`{item}`·`{species}`·`{place}`를 채움)·`kind`
+(`deliver`/`hunt`/`visit`)·`items`(가져오기 후보)·`species`(사냥 후보, `local`은 그 땅을 습격하는 짐승)·`place`(`trader_camp`/`village`)·
+`count`([최소, 최대])·`days`(기한 일수)·`minDay`·`minRep`·`weight`·`reward`(`coin`, `perUnit`(개수마다 더함), `item`·`itemCount`, `rep`).
+검사기는 없는 아이템·종, 종류에 맞지 않는 빈 목록, 최소가 최대보다 큰 개수를 거부합니다. 모드로 더하거나 지울 수 있습니다.
 
 ### 광석 규칙·행성·정거장 기능 (콘텐츠)
 

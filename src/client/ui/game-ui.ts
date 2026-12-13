@@ -20,6 +20,7 @@ import { MachinePanel } from './panels/machine';
 import { SettlerPanel, VillagePanel } from './panels/settlement';
 import { FactoryPanel } from './panels/factory';
 import { OrbitPanel } from './panels/orbit';
+import { QuestPanel } from './panels/quests';
 import { settingsView, helpView, confirmDialog } from './menus';
 import { h, clear } from './dom';
 import { button } from './widgets';
@@ -31,8 +32,8 @@ import { audio } from '../audio';
 
 const LEFT = ['inventory', 'container', 'machine'];
 const RIGHT = ['crafting'];
-const CENTER = ['character', 'research', 'map', 'market', 'settler', 'village', 'factory', 'orbit'];
-const PANEL_KEYS: Partial<Record<Action, string>> = { inventory: 'inventory', crafting: 'crafting', character: 'character', research: 'research', map: 'map', village: 'village', factory: 'factory' };
+const CENTER = ['character', 'research', 'map', 'market', 'settler', 'village', 'factory', 'orbit', 'quests'];
+const PANEL_KEYS: Partial<Record<Action, string>> = { inventory: 'inventory', crafting: 'crafting', character: 'character', research: 'research', map: 'map', village: 'village', factory: 'factory', quests: 'quests' };
 
 export interface GameUiCallbacks {
   quit(): Promise<void>;
@@ -61,10 +62,11 @@ export class GameUi implements UiHost {
       village: new VillagePanel(this),
       factory: new FactoryPanel(this),
       orbit: new OrbitPanel(this),
+      quests: new QuestPanel(this),
     };
     const dock = h('div.panel-dock', null,
       h('div.dock-left', null, this.panels.inventory!.root, this.panels.container!.root, this.panels.machine!.root),
-      h('div.dock-center', null, this.panels.character!.root, this.panels.research!.root, this.panels.map!.root, this.panels.market!.root, this.panels.settler!.root, this.panels.village!.root, this.panels.factory!.root, this.panels.orbit!.root),
+      h('div.dock-center', null, this.panels.character!.root, this.panels.research!.root, this.panels.map!.root, this.panels.market!.root, this.panels.settler!.root, this.panels.village!.root, this.panels.factory!.root, this.panels.orbit!.root, this.panels.quests!.root),
       h('div.dock-right', null, this.panels.crafting!.root),
     );
     this.root = h('div.game-ui', null, this.hud.root, dock);

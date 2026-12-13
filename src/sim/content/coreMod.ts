@@ -20,6 +20,7 @@ import backgrounds from '../../../content/core/backgrounds.json';
 import loot from '../../../content/core/loot.json';
 import traits from '../../../content/core/traits.json';
 import goals from '../../../content/core/goals.json';
+import quests from '../../../content/core/quests.json';
 import cultures from '../../../content/core/cultures.json';
 import ores from '../../../content/core/ores.json';
 import planets from '../../../content/core/planets.json';
@@ -28,7 +29,7 @@ import { loadContent, type ContentDB, type LoadReport } from './loader';
 
 export function coreModPack(): ModPack {
   const content = {
-    attributes, stats, damageTypes, materials, items, recipes, tiles, walls, objects, trees, biomes, skills, techs, effects, species, sets, backgrounds, loot, traits, cultures, goals, ores, planets,
+    attributes, stats, damageTypes, materials, items, recipes, tiles, walls, objects, trees, biomes, skills, techs, effects, species, sets, backgrounds, loot, traits, cultures, goals, quests, ores, planets,
   } as unknown as ContentPack;
   // Deep copy so callers (tests, mod tools) can never mutate the shared JSON modules.
   return { manifest: manifest as ModManifest, content: JSON.parse(JSON.stringify(content)) as ContentPack };
