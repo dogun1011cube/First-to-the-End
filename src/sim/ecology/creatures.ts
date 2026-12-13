@@ -23,6 +23,7 @@ import { canStand } from '../world/spawn';
 import { sunElevation } from '../world/weather';
 import { creatureAttack } from '../combat/combat';
 import { tickEffects } from '../actor/effects';
+import { gravityOn, worldGravity, ZERO_G } from '../world/gravity';
 
 const ACTIVE_RADIUS = 150;
 const SPAWN_MIN = 42;
@@ -287,9 +288,12 @@ function nearestOther(ctx: SimContext, c: CreatureState, range: number): { id: s
 /** Frame tier: AI decisions (throttled) and movement for every creature. */
 export function updateCreatures(ctx: SimContext, dt: number): void {
   const w = ctx.world;
-  const G = 64 * (ctx.state.world.planet.gravity ?? 1);
+  const weightless = worldGravity(ctx) < ZERO_G;
+  const Gw = 64 * worldGravity(ctx);
   const tick = ctx.state.meta.tick;
   for (const c of Object.values(ctx.state.creatures)) {
+    // Creatures have no thrusters either: a weightless world keeps a little pull on them.
+    const G = weightless ? 64 * Math.max(0.3, gravityOn(ctx, c.x, c.y, 1)) : Gw;
     const sp = ctx.content.maps.species.get(c.species);
     if (!sp) {
       delete ctx.state.creatures[c.id];

@@ -32,7 +32,7 @@ const equip = S.obj({
 
 const consumableEffect: Schema = S.obj({ type: S.str({ enum: ['vital', 'effect', 'cure', 'summon'] }), vital: S.opt(S.str()), amount: S.opt(S.num()), id: S.opt(ID), duration: S.opt(S.num()), ids: S.opt(S.arr(ID)), species: S.opt(ID), zones: S.opt(S.arr(S.str({ enum: ['sky', 'surface', 'underground', 'cavern', 'abyss'] }))) });
 
-const objectFunction: Schema = S.obj({ type: S.str({ enum: ['workstation', 'storage', 'bed', 'door', 'light', 'heat', 'research', 'comfort', 'loot', 'market', 'power', 'crafter', 'conveyor', 'inserter', 'fluid', 'sorter', 'merger', 'droneport', 'barrier', 'guardpost', 'fuse', 'watchtower', 'launchpad', 'lifesupport', 'gate'] }) }, { additional: true });
+const objectFunction: Schema = S.obj({ type: S.str({ enum: ['workstation', 'storage', 'bed', 'door', 'light', 'heat', 'research', 'comfort', 'loot', 'market', 'power', 'crafter', 'conveyor', 'inserter', 'fluid', 'sorter', 'merger', 'droneport', 'barrier', 'guardpost', 'fuse', 'watchtower', 'launchpad', 'lifesupport', 'gate', 'gravity', 'cargopad'] }) }, { additional: true });
 
 export const CONTENT_SCHEMAS: Record<ContentKind, Schema> = {
   attributes: S.obj({ id: ID, name: S.text(), desc: S.text(true), base: S.num(), min: S.num(), max: S.num() }),
@@ -179,7 +179,7 @@ export const CONTENT_SCHEMAS: Record<ContentKind, Schema> = {
     params: S.opt(S.obj({
       seaLevel: S.opt(S.int({ min: 100, max: 600 })), baseTemp: S.opt(S.num({ min: -80, max: 120 })), tempAmp: S.opt(S.num({ min: 0, max: 60 })),
       ocean: S.opt(S.num({ min: -2, max: 2 })), mountains: S.opt(S.num({ min: 0, max: 3 })), roughness: S.opt(S.num({ min: 0, max: 3 })),
-      gravity: S.opt(S.num({ min: 0.1, max: 3 })), atmosphere: S.opt(S.num({ min: 0, max: 1 })),
+      gravity: S.opt(S.num({ min: 0, max: 3 })), atmosphere: S.opt(S.num({ min: 0, max: 1 })),
     })),
     width: S.opt(S.int({ min: 128, max: 16384 })), landing: S.opt(S.arr(ID, { minItems: 1 })),
     launchFuel: S.int({ min: 0, max: 200 }), requires: S.opt(S.arr(ID)),

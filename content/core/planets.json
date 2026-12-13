@@ -63,12 +63,12 @@
    "ko": "궤도 정거장"
   },
   "desc": {
-   "en": "Empty space above home with a docking platform. No air: build hull, an airlock and an oxygen generator to make a room you can breathe in.",
-   "ko": "고향 별 위 빈 우주와 도킹 발판. 공기가 없으니 선체와 에어록, 산소 발생기로 숨 쉴 수 있는 방을 만드세요."
+   "en": "Weightless space above home with a docking platform: you float, pushed by your suit's thrusters. No air: build hull, an airlock and an oxygen generator for a room you can breathe in, and a gravity generator to stand in it.",
+   "ko": "고향 별 위의 무중력 우주와 도킹 발판. 우주복 추진기로 떠다니며 움직입니다. 공기가 없으니 선체·에어록·산소 발생기로 숨 쉴 방을 만들고, 인공 중력 발생기로 그 방에 설 수 있게 하세요."
   },
   "kind": "station",
   "params": {
-   "gravity": 0.45,
+   "gravity": 0,
    "atmosphere": 0,
    "baseTemp": -20,
    "tempAmp": 0

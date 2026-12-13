@@ -10,7 +10,7 @@ import { h, clear } from '../dom';
 import { fillSlot, slotEl, button } from '../widgets';
 import { bindItemTip } from '../tooltip';
 import { t } from '../../i18n';
-import { fmt, itemName, objectName } from '../format';
+import { errorText, fmt, itemName, objectName, planetName, techName } from '../format';
 import { EQUIP_SLOTS, type EquipSlot } from '../../../sim/content/types';
 import { HOTBAR, type InventoryState, type ObjectState } from '../../../sim/state';
 import { countItem, inventoryWeight } from '../../../sim/actor/inventory';
@@ -20,6 +20,7 @@ import { isMachine, machineSection, machineSignature, type MachineSection } from
 import { MAX_REQUESTS, logisticsCapable, portsInRange, requestStatus, requestsOf } from '../../../sim/industry/drones';
 import { locationOf } from '../../../sim/world/planets';
 import { skyClear } from '../../../sim/world/rocket';
+import { CARGO_ROCKET, cargoCheck, cargoFuel, cargoTargets } from '../../../sim/world/cargo';
 
 const SLOT_ICONS: Record<string, string> = { head: '⛑', body: '👕', hands: '🧤', legs: '👖', feet: '👢', accessory: '💍', accessory2: '💍', mainhand: '🗡', offhand: '🛡', back: '🎒' };
 
@@ -293,6 +294,7 @@ export class ContainerPanel extends SlotPanel {
       ),
       ...(o ? this.logisticsRow(o) : []),
       ...(o ? this.rocketRow(o) : []),
+      ...(o ? this.cargoRow(o) : []),
       h('div.section-title', null, t('container.yours')),
       this.grid(0, inv.slots.length),
       h('div.hint', null, t('container.hint')),
@@ -309,7 +311,7 @@ export class ContainerPanel extends SlotPanel {
     const box = this.box();
     const parts = box ? countItem(box, 'rocket_part') : 0, fuel = box ? countItem(box, 'rocket_fuel') : 0;
     const need = this.content.maps.planets.get(here)?.launchFuel ?? 0;
-    const state = parts < fn.parts ? 'rocket.noRocket' : fuel < need ? 'rocket.needFuel' : !skyClear(ctx, o) ? 'rocket.noSky' : 'rocket.ready';
+    const state = parts < fn.parts ? 'rocket.noRocket' : fuel < need ? 'rocket.needFuel' : !(fn.dock && ctx.world.geo.params.void) && !skyClear(ctx, o) ? 'rocket.noSky' : 'rocket.ready';
     return [
       h('div.section-title', null, t('rocket.title')),
       h('div.machine-pick.rocket-status', null,
@@ -319,6 +321,41 @@ export class ContainerPanel extends SlotPanel {
       ),
       h('div.row', null, button(t('rocket.openMap'), () => this.host.open('orbit', { objectId: o.id }), 'primary rocket-map')),
     ];
+  }
+
+  /** A cargo pad: its supplies, and a send button for every visited world. */
+  private cargoRow(o: ObjectState): HTMLElement[] {
+    const p = this.player;
+    if (!this.content.fn(o.def, 'cargopad') || !p) return [];
+    const ctx = this.session.sim.ctx;
+    const box = this.box();
+    const rockets = box ? countItem(box, CARGO_ROCKET) : 0, fuel = box ? countItem(box, 'rocket_fuel') : 0, need = cargoFuel(ctx);
+    let goods = 0;
+    for (const s of box?.slots ?? []) if (s && s.item !== CARGO_ROCKET && s.item !== 'rocket_fuel') goods += s.count;
+    const why = (code: string) => (code.startsWith('need_tech:') ? t('orbit.needTech', { tech: techName(this.content, code.slice(10)) }) : errorText(code));
+    const out: HTMLElement[] = [
+      h('div.section-title', null, t('cargo.title')),
+      h('div.machine-pick.cargo-status', null,
+        h('span', { class: `chip ${rockets ? 'good' : ''}` }, t('cargo.rockets', { n: rockets })),
+        h('span', { class: `chip ${fuel >= need ? 'good' : ''}` }, t('cargo.fuel', { n: fuel, need })),
+        h('span', { class: `chip ${goods ? 'good' : ''}` }, t('cargo.goods', { n: goods })),
+      ),
+    ];
+    const targets = cargoTargets(ctx);
+    if (!targets.length) out.push(h('div.dim', null, t('cargo.none')));
+    for (const to of targets) {
+      const chk = cargoCheck(ctx, p, o.id, to);
+      const send = button(t('cargo.send', { planet: planetName(this.content, to) }), () => {
+        const r = this.cmd({ type: 'cargoLaunch', objectId: o.id, to }, false);
+        const left = Number((r.data as { left?: number } | undefined)?.left ?? 0);
+        if (r.ok && left > 0) this.host.toast(t('cargo.sentLeft', { n: Number((r.data as { sent?: number }).sent ?? 0), left }), 'warn');
+        this.invalidate();
+      }, 'small cargo-send');
+      if (chk.error) send.setAttribute('disabled', '');
+      out.push(h('div.row.cargo-dest', null, send, h('span', { class: chk.error ? 'dim' : 'good' }, chk.error ? why(chk.error) : t('rocket.ready'))));
+    }
+    out.push(h('div.hint', null, t('cargo.hint')));
+    return out;
   }
 
   /**

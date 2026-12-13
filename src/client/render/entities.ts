@@ -212,7 +212,7 @@ export class EntityRenderer {
       } else if (ctx.content.fn(o.def, 'conveyor')) {
         // Belts run in one phase so the chevrons flow across tile joins.
         frame = Math.floor(this.time / spr.fps) % spr.frames.length;
-      } else if (ctx.content.fn(o.def, 'launchpad')) {
+      } else if (ctx.content.fn(o.def, 'launchpad') || ctx.content.fn(o.def, 'cargopad')) {
         frame = Math.min(spr.frames.length - 1, Number(o.state.rocket ?? 0));
       } else if (power?.role === 'battery') {
         frame = Math.round((Math.min(1, Number(st.charge ?? 0) / (power.store ?? 1))) * (spr.frames.length - 1));
@@ -384,7 +384,8 @@ export class EntityRenderer {
     } else if (m?.mode === 'climb') {
       v.walkPhase += Math.abs(m.vy) * dt * 0.8;
       frame = Math.floor(v.walkPhase) % 2 ? PF.climb1 : PF.climb0;
-    } else if (m && !m.grounded && !m.inLiquid) frame = m.vy < 0 ? PF.jump : PF.fall;
+    } else if (m?.mode === 'float') frame = PF.jump;
+    else if (m && !m.grounded && !m.inLiquid) frame = m.vy < 0 ? PF.jump : PF.fall;
     else if (moved > 0.01) {
       v.walkPhase += moved * 1.6;
       frame = PF.walk0 + (Math.floor(v.walkPhase) % 6);

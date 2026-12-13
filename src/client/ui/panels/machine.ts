@@ -26,6 +26,7 @@ import { LIQ_FULL, wrapDx } from '../../../sim/world/constants';
 import { FUSE_ITEM, FUSE_RESET, fuseCut, fuseFn } from '../../../sim/industry/overload';
 import { countItem } from '../../../sim/actor/inventory';
 import { lifeFn } from '../../../sim/world/lifesupport';
+import { gravFn } from '../../../sim/world/gravity';
 import { FILL, MAX_COUNT, circuitKind, circuitReading, conditionOf, watchedChest, type CircuitKind } from '../../../sim/industry/circuits';
 
 export function isMachine(session: Session, o: ObjectState | undefined): boolean {
@@ -130,6 +131,19 @@ export function machineSection(session: Session, o: ObjectState, act: MachineAct
     });
     el.appendChild(air);
     el.appendChild(h('div.hint', null, t('air.hint', { max: life.area })));
+  }
+
+  // Gravity generator: whether its room has gravity.
+  const grav = gravFn(ctx, o.def);
+  if (grav) {
+    const gs = h('div.machine-status');
+    live.push(() => {
+      const s = String(o.state.status ?? 'no_power');
+      gs.textContent = t(`grav.status.${s}`, { n: Number(o.state.room ?? 0), max: grav.area, g: grav.strength });
+      gs.classList.toggle('bad', s !== 'working');
+    });
+    el.appendChild(gs);
+    el.appendChild(h('div.hint', null, t('grav.hint', { max: grav.area })));
   }
 
   if (f?.role === 'source') {

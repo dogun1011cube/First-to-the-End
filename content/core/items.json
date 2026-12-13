@@ -1011,6 +1011,97 @@
   }
  },
  {
+  "id": "gravity_generator",
+  "name": {
+   "en": "Gravity Generator",
+   "ko": "중력 발생기"
+  },
+  "desc": {
+   "en": "Gives the closed room it stands in gravity, so you can walk in a weightless station.",
+   "ko": "놓인 닫힌 방에 중력을 주어, 무중력 정거장에서도 걸을 수 있게 합니다."
+  },
+  "category": "placeable",
+  "material": "steel",
+  "stackSize": 5,
+  "weight": 50,
+  "volume": 12,
+  "value": 1400,
+  "color": "#7a5ad8",
+  "place": {
+   "object": "gravity_generator"
+  },
+  "art": {
+   "shape": "object"
+  }
+ },
+ {
+  "id": "docking_port",
+  "name": {
+   "en": "Docking Port",
+   "ko": "도킹 포트"
+  },
+  "desc": {
+   "en": "A launch pad for stations: rockets berth and leave from it even indoors.",
+   "ko": "정거장용 발사대입니다. 실내에서도 로켓이 정박하고 떠납니다."
+  },
+  "category": "placeable",
+  "material": "steel",
+  "stackSize": 5,
+  "weight": 55,
+  "volume": 26,
+  "value": 1700,
+  "color": "#4a8ab8",
+  "place": {
+   "object": "docking_port"
+  },
+  "art": {
+   "shape": "object"
+  }
+ },
+ {
+  "id": "cargo_pad",
+  "name": {
+   "en": "Cargo Pad",
+   "ko": "화물 패드"
+  },
+  "desc": {
+   "en": "Loads cargo rockets with goods and receives them from other worlds.",
+   "ko": "화물 로켓에 짐을 싣고, 다른 세계에서 보낸 짐을 받습니다."
+  },
+  "category": "placeable",
+  "material": "steel",
+  "stackSize": 5,
+  "weight": 45,
+  "volume": 20,
+  "value": 1200,
+  "color": "#c08a3a",
+  "place": {
+   "object": "cargo_pad"
+  },
+  "art": {
+   "shape": "object"
+  }
+ },
+ {
+  "id": "cargo_rocket",
+  "name": {
+   "en": "Cargo Rocket",
+   "ko": "화물 로켓"
+  },
+  "desc": {
+   "en": "A small unmanned rocket. Put it in a cargo pad with the goods and some fuel, and it flies them to a cargo pad on another world.",
+   "ko": "작은 무인 로켓입니다. 짐과 연료와 함께 화물 패드에 넣으면 다른 세계의 화물 패드로 짐을 실어 나릅니다."
+  },
+  "category": "component",
+  "material": "titanium",
+  "stackSize": 10,
+  "weight": 15,
+  "volume": 6,
+  "value": 700,
+  "color": "#e0a040",
+  "icon": "🚀"
+ },
+ {
   "id": "thruster_core",
   "name": {
    "en": "Thruster Core",

@@ -264,6 +264,13 @@ function crossValidate(db: ContentDB): string[] {
         if (b.solid === 'full') e.push(`object ${b.id}: a lifesupport object must not be fully solid (the air fills from its tiles)`);
         if (!(b.functions ?? []).some((g) => g.type === 'power' && g.role === 'sink')) e.push(`object ${b.id}: lifesupport needs power (sink)`);
       }
+      if (f.type === 'gravity') {
+        if (!(Number(f.area) >= 4 && Number(f.area) <= 2000)) e.push(`object ${b.id}: gravity area must be 4–2000 tiles`);
+        if (!(Number(f.strength) >= 0.1 && Number(f.strength) <= 2)) e.push(`object ${b.id}: gravity strength must be 0.1–2`);
+        if (b.solid === 'full') e.push(`object ${b.id}: a gravity object must not be fully solid (the field fills from its tiles)`);
+        if (!(b.functions ?? []).some((g) => g.type === 'power' && g.role === 'sink')) e.push(`object ${b.id}: gravity needs power (sink)`);
+      }
+      if (f.type === 'cargopad' && !(b.functions ?? []).some((g) => g.type === 'storage')) e.push(`object ${b.id}: a cargo pad needs storage (its hold)`);
       if (f.type === 'door' && f.auto !== undefined && !(Number(f.auto) > 0)) e.push(`object ${b.id}: door auto must be > 0 seconds`);
       if (f.type === 'watchtower' && (b.solid !== 'top' || b.ladder === undefined || b.size[1] < 4)) e.push(`object ${b.id}: a watchtower needs a solid top, a ladder and at least 4 rows`);
       if (f.type === 'gate' && !(b.functions ?? []).some((g) => g.type === 'conveyor' && !g.ramp)) e.push(`object ${b.id}: a gate must also be a flat conveyor`);

@@ -20,6 +20,10 @@ import type { DropState, ObjectState } from '../state';
 import { DAY } from '../state';
 import { capacityFor, countItem, getInventory, Transaction } from '../actor/inventory';
 import { GRAVITY, moveBody, type Body } from '../actor/physics';
+import { gravityOn, worldGravity, ZERO_G } from '../world/gravity';
+
+/** Least gravity settlers and creatures feel in a weightless world. */
+export const NPC_MIN_G = 0.3;
 import { damageCreature } from '../combat/combat';
 import { K_CROP } from '../content/tiles';
 import { CHUNK_SHIFT, META_VAR_MASK, WORLD_HEIGHT, wrapDx } from '../world/constants';
@@ -1049,13 +1053,16 @@ export function updateNpcs(ctx: SimContext, dt: number): void {
   const s = ctx.state.ext.settlement as ReturnType<typeof settlement> | undefined;
   if (!s) return;
   const w = ctx.world;
-  const G = GRAVITY * (ctx.state.world.planet.gravity ?? 1);
+  // Settlers have no thrusters: in a weightless world they keep a little pull (as if magnetic boots).
+  const weightless = worldGravity(ctx) < ZERO_G;
+  const Gw = GRAVITY * worldGravity(ctx);
   const tick = ctx.state.meta.tick;
   const all = motions(ctx);
   for (const id of all.keys()) if (!s.npcs[id]) all.delete(id);
   const budget = { left: ROUTES_PER_TICK };
   for (const n of Object.values(s.npcs)) {
     const m = motionOfNpc(ctx, n.id);
+    const G = weightless ? GRAVITY * Math.max(NPC_MIN_G, gravityOn(ctx, n.x, n.y, 2)) : Gw;
     const loaded = npcLoaded(ctx, n.x, n.y);
     if ((tick + hash(n.id)) % DECIDE_EVERY === 0) decide(ctx, n, m, loaded);
     if (!loaded) {

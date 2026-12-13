@@ -2558,6 +2558,142 @@
   }
  },
  {
+  "id": "gravity_generator",
+  "category": "space",
+  "inputs": [
+   {
+    "item": "hull_plate",
+    "count": 4
+   },
+   {
+    "item": "motor",
+    "count": 4
+   },
+   {
+    "item": "processor",
+    "count": 2
+   },
+   {
+    "item": "circuit",
+    "count": 4
+   }
+  ],
+  "outputs": [
+   {
+    "item": "gravity_generator",
+    "count": 1
+   }
+  ],
+  "time": 20,
+  "station": "assembler",
+  "xp": 20,
+  "energy": 1200,
+  "requires": {
+   "techs": [
+    "orbital_mechanics"
+   ]
+  }
+ },
+ {
+  "id": "docking_port",
+  "category": "space",
+  "inputs": [
+   {
+    "item": "hull_plate",
+    "count": 6
+   },
+   {
+    "item": "steel_frame",
+    "count": 4
+   },
+   {
+    "item": "circuit",
+    "count": 2
+   }
+  ],
+  "outputs": [
+   {
+    "item": "docking_port",
+    "count": 1
+   }
+  ],
+  "time": 20,
+  "station": "assembler",
+  "xp": 20,
+  "energy": 1200,
+  "requires": {
+   "techs": [
+    "orbital_mechanics"
+   ]
+  }
+ },
+ {
+  "id": "cargo_pad",
+  "category": "space",
+  "inputs": [
+   {
+    "item": "steel_frame",
+    "count": 4
+   },
+   {
+    "item": "concrete",
+    "count": 6
+   },
+   {
+    "item": "circuit",
+    "count": 2
+   }
+  ],
+  "outputs": [
+   {
+    "item": "cargo_pad",
+    "count": 1
+   }
+  ],
+  "time": 16,
+  "station": "assembler",
+  "xp": 16,
+  "energy": 900,
+  "requires": {
+   "techs": [
+    "interplanetary_logistics"
+   ]
+  }
+ },
+ {
+  "id": "cargo_rocket",
+  "category": "space",
+  "inputs": [
+   {
+    "item": "hull_plate",
+    "count": 2
+   },
+   {
+    "item": "rocket_fuel",
+    "count": 2
+   },
+   {
+    "item": "processor",
+    "count": 1
+   }
+  ],
+  "outputs": [
+   {
+    "item": "cargo_rocket",
+    "count": 1
+   }
+  ],
+  "time": 24,
+  "station": "assembler",
+  "xp": 24,
+  "industrial": true,
+  "requires": {
+   "techs": [
+    "interplanetary_logistics"
+   ]
+  }
+ },
+ {
   "id": "solar_wing",
   "category": "power",
   "inputs": [

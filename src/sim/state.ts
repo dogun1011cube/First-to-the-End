@@ -9,7 +9,7 @@ import type { PlanetParams } from './world/geography';
 import type { WorldSize } from './world/constants';
 
 /** v1 = 3D prototype (incompatible world model), v2 = 2D tile world. */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 /** Simulated seconds per in-game day. */
 export const DAY = 1200;
 export const SEASON_DAYS = 8;

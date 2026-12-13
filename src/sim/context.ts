@@ -33,7 +33,8 @@ export interface MotionState {
   vx: number;
   vy: number;
   grounded: boolean;
-  mode: 'walk' | 'run' | 'swim' | 'climb' | 'fall' | 'idle';
+  /** `float`: weightless (station without a gravity field), moved by suit thrusters. */
+  mode: 'walk' | 'run' | 'swim' | 'climb' | 'fall' | 'idle' | 'float';
   /** Previous position for render interpolation. */
   px: number;
   py: number;

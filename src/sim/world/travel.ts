@@ -22,6 +22,7 @@ import { META_PLACED } from './constants';
 import { placeObject } from './objects';
 import { geographyFor } from './runtime';
 import { findStandSpot } from './spawn';
+import { ZERO_G } from './gravity';
 import { homePlanetId, locationOf, planetDef, planetParamsFor } from './planets';
 
 /** Keys of `ext` that belong to a world rather than to the whole game. */
@@ -167,15 +168,19 @@ function buildDock(ctx: SimContext): void {
   for (let dx = -STATION_HALF; dx <= STATION_HALF; dx++) T.setFg(sx + dx, STATION_FLOOR, hull, META_PLACED);
 }
 
-/** The arriving rocket's pad: one of its owner's empty pads here, else a new one unfolded by the landing site. */
+/**
+ * The arriving rocket's pad: on a station a free docking port first (anybody's), then one of its
+ * owner's empty pads here, else a new one unfolded by the landing site.
+ */
 function landingPad(ctx: SimContext, a: Arrival) {
   const owner = a.rocket?.owner ?? a.players[0] ?? '';
-  for (const o of Object.values(ctx.state.objects)) {
-    const fn = ctx.content.fn(o.def, 'launchpad');
-    if (!fn || (o.owner !== owner && owner)) continue;
-    if (Number(o.state.rocket ?? 0) === 0) return o;
-  }
-  const def = [...ctx.content.maps.objects.values()].find((d) => d.functions?.some((f) => f.type === 'launchpad'));
+  const station = !!ctx.world.geo.params.void;
+  const empty = Object.values(ctx.state.objects).filter((o) => ctx.content.fn(o.def, 'launchpad') && Number(o.state.rocket ?? 0) === 0);
+  const dock = station ? empty.find((o) => ctx.content.fn(o.def, 'launchpad')!.dock) : undefined;
+  const own = dock ?? empty.find((o) => !owner || o.owner === owner);
+  if (own) return own;
+  const pads = [...ctx.content.maps.objects.values()].filter((d) => d.functions?.some((f) => f.type === 'launchpad'));
+  const def = pads.find((d) => !!d.functions!.some((f) => f.type === 'launchpad' && !!f.dock) === station) ?? pads[0];
   if (!def) return null;
   const spot = ctx.state.world.spawn;
   const stand = findStandSpot(ctx, spot.x, spot.y - 2);
@@ -218,6 +223,7 @@ export function updateArrival(ctx: SimContext): void {
   const first = !log.visited.includes(here);
   if (first) log.visited.push(here);
   notify(ctx, undefined, first ? 'msg.landedFirst' : 'msg.landed', { planet: here }, 'good');
+  if ((ctx.state.world.planet.gravity ?? 1) < ZERO_G) notify(ctx, undefined, 'msg.weightless', {}, 'info');
   if (first) ctx.events.emit('history.recorded', { kind: 'landing', text: 'hist.landing', data: { planet: here }, importance: 0.85 });
 }
 

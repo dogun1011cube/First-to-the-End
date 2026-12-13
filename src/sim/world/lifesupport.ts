@@ -51,8 +51,16 @@ export interface RoomFill {
   at?: { x: number; y: number };
 }
 
-/** Flood-fill the room around an object, as the air would. */
-export function fillRoom(ctx: SimContext, o: ObjectState, limit: number): RoomFill {
+export interface FillOptions {
+  /** Every open tile needs a back wall (air does; gravity does not). Default true. */
+  walls?: boolean;
+  /** Doors bound the room whether open or not (gravity). Default false: only closed airtight doors hold. */
+  doorsBound?: boolean;
+}
+
+/** Flood-fill the room around an object, as the air would (or as `opts` say). */
+export function fillRoom(ctx: SimContext, o: ObjectState, limit: number, opts: FillOptions = {}): RoomFill {
+  const needWalls = opts.walls ?? true;
   const w = ctx.world;
   const def = ctx.content.maps.objects.get(o.def);
   const [ow, oh] = def?.size ?? [1, 1];
@@ -69,7 +77,7 @@ export function fillRoom(ctx: SimContext, o: ObjectState, limit: number): RoomFi
     const [x, y] = queue.pop()!;
     tiles.push(w.key(x, y));
     if (tiles.length > limit) return { status: 'leak', tiles: [] };
-    if (!noWall && w.tiles.bg(x, y) === 0) noWall = { x, y };
+    if (needWalls && !noWall && w.tiles.bg(x, y) === 0) noWall = { x, y };
     for (const [nx0, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]] as const) {
       if (ny < 0 || ny >= WORLD_HEIGHT) return { status: 'leak', tiles: [] };
       const nx = w.wrap(nx0);
@@ -81,7 +89,7 @@ export function fillRoom(ctx: SimContext, o: ObjectState, limit: number): RoomFi
         const nd = ctx.content.maps.objects.get(n.def);
         const door = doorFn(nd);
         if (door) {
-          if (!n.state.open && door.airtight) continue;
+          if (opts.doorsBound || (!n.state.open && door.airtight)) continue;
           return { status: 'door_leak', tiles: [], at: { x: n.x, y: n.y } };
         }
         if (nd?.solid === 'full') continue;

@@ -2,7 +2,8 @@
  * SYSTEM: rockets. A launch pad holding enough rocket parts has a rocket standing on it; rocket
  * fuel in the pad pays for leaving this world (each planet's `launchFuel`). Launching to a planet
  * whose techs the player's faction knows burns the fuel, takes the rocket's parts aboard and asks
- * the host to travel (world/travel); the rocket lands with the travellers.
+ * the host to travel (world/travel); the rocket lands with the travellers. A docking port is a pad
+ * that needs no open sky on a station (it can stand in a sealed hangar).
  */
 import { S } from '../../core/schema';
 import { registerCommand } from '../commands';
@@ -62,7 +63,7 @@ export function launchCheck(ctx: SimContext, p: PlayerState, objectId: string, t
   else if (dest.requires?.some((t) => !playerHasTech(ctx, p, t))) out.error = `need_tech:${dest.requires.find((t) => !playerHasTech(ctx, p, t))}`;
   else if (out.parts < out.partsNeeded) out.error = 'no_rocket';
   else if (out.fuel < fuelNeeded) out.error = 'need_fuel';
-  else if (!skyClear(ctx, o)) out.error = 'no_sky';
+  else if (!(fn.dock && ctx.world.geo.params.void) && !skyClear(ctx, o)) out.error = 'no_sky';
   else if (ctx.transient.travel) out.error = 'busy';
   return out;
 }

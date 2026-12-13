@@ -30,6 +30,15 @@ migrations.add(2, (s) => {
   return st;
 });
 
+migrations.add(3, (s) => {
+  // v4: orbital stations are weightless (they had a light 0.45 g); gravity generators give it back.
+  const st = s as { world?: { location?: string; planet?: { gravity?: number; void?: boolean } }; away?: Record<string, { world?: { planet?: { gravity?: number; void?: boolean } } }> };
+  const fix = (pl?: { gravity?: number; void?: boolean }) => { if (pl?.void) pl.gravity = 0; };
+  fix(st.world?.planet);
+  for (const a of Object.values(st.away ?? {})) fix(a.world?.planet);
+  return st;
+});
+
 export interface SaveBundle {
   envelope: SaveEnvelope<GameState>;
   chunks: SavedChunks;

@@ -14,6 +14,7 @@ import { LIQ_LAVA, TILE_METERS, WORLD_HEIGHT } from '../world/constants';
 import type { WorldRuntime } from '../world/runtime';
 import { stat } from './stats';
 import { beltPush } from '../world/belts';
+import { gravityOn, worldGravity, ZERO_G } from '../world/gravity';
 
 export const PLAYER_W = 1.25;
 export const PLAYER_H = 2.75;
@@ -22,6 +23,10 @@ export const TERMINAL = 48;
 export const SAFE_FALL = 16; // tiles
 export const FALL_DAMAGE_PER_TILE = 3;
 const EPS = 1e-4;
+/** Weightless movement: thruster push (tiles/s²), top speed as a share of walking, drift stop (/s). */
+const FLOAT_THRUST = 22;
+const FLOAT_SPEED = 0.85;
+const FLOAT_DAMP = 1.6;
 
 export interface Body {
   x: number;
@@ -173,9 +178,11 @@ export interface PhysicsHooks {
 /** Frame-tier movement for every living, online player. */
 export function updatePlayerPhysics(ctx: SimContext, dt: number, hooks: PhysicsHooks): void {
   const w = ctx.world;
-  const G = GRAVITY * (ctx.state.world.planet.gravity ?? 1);
+  const weightlessWorld = worldGravity(ctx) < ZERO_G;
   for (const p of Object.values(ctx.state.players)) {
     if (!p.status.alive || p.online === false) continue;
+    const g = weightlessWorld ? gravityOn(ctx, p.location.x, p.location.y, PLAYER_H) : worldGravity(ctx);
+    const G = GRAVITY * g;
     const m = motionOf(ctx, p);
     const inp = inputOf(ctx, p.id);
     const loc = p.location;
@@ -209,7 +216,24 @@ export function updatePlayerPhysics(ctx: SimContext, dt: number, hooks: PhysicsH
     else if (body.vx > target) body.vx = Math.max(target, body.vx - accel * dt);
 
     let mode: MotionState['mode'] = dir !== 0 ? (running ? 'run' : 'walk') : 'idle';
-    if (onClimb && (inp.up || inp.down || m.mode === 'climb') && !inp.jump) {
+    if (g < ZERO_G && !m.inLiquid && !(onClimb && (inp.up || inp.down || m.mode === 'climb'))) {
+      // Weightless: the suit's thrusters push toward the held direction (up or jump: up), and
+      // stabilisers bring the drift to a stop when nothing is held.
+      mode = 'float';
+      const ay = (inp.down ? 1 : 0) - (inp.up || inp.jump ? 1 : 0);
+      const top = speed * (running ? 1.45 : 1) * (tired ? 0.7 : 1) * FLOAT_SPEED;
+      if (m.knockX === 0) body.vx = m.vx + dir * FLOAT_THRUST * dt;
+      body.vy = m.vy + ay * FLOAT_THRUST * dt;
+      const damp = 1 - Math.min(1, FLOAT_DAMP * dt);
+      if (dir === 0 && m.knockX === 0) body.vx *= damp;
+      if (ay === 0) body.vy *= damp;
+      const v2 = Math.hypot(body.vx, body.vy);
+      if (v2 > top) { body.vx *= top / v2; body.vy *= top / v2; }
+      if (Math.abs(body.vx) < 0.02) body.vx = 0;
+      if (Math.abs(body.vy) < 0.02) body.vy = 0;
+      m.fallStart = loc.y;
+      if (running && (dir !== 0 || ay !== 0) && !creative) v.stamina = Math.max(0, v.stamina - 4 * dt);
+    } else if (onClimb && (inp.up || inp.down || m.mode === 'climb') && !inp.jump) {
       mode = 'climb';
       const cs = 7 * stat(ctx, p, 'climb_speed');
       body.vy = inp.up ? -cs : inp.down ? cs : 0;
@@ -241,10 +265,10 @@ export function updatePlayerPhysics(ctx: SimContext, dt: number, hooks: PhysicsH
       }
     }
     m.jumpHeld = inp.jump;
-    if (running && !creative) v.stamina = Math.max(0, v.stamina - 7 * dt);
+    if (running && !creative && mode !== 'float') v.stamina = Math.max(0, v.stamina - 7 * dt);
     if (mode === 'swim' && (dir !== 0 || inp.up) && !creative) v.stamina = Math.max(0, v.stamina - 3 * dt);
 
-    const r = moveBody(w, body, dt, { dropThrough: inp.down && mode !== 'climb', canStep: true });
+    const r = moveBody(w, body, dt, { dropThrough: inp.down && mode !== 'climb' && mode !== 'float', canStep: mode !== 'float' });
     // Standing on a conveyor belt carries the player along (walls still stop them).
     const push = body.grounded && mode !== 'climb' ? beltPush(ctx, body.x, body.y) : 0;
     if (push !== 0) {
@@ -252,7 +276,7 @@ export function updatePlayerPhysics(ctx: SimContext, dt: number, hooks: PhysicsH
       moveBody(w, ride, dt);
       body.x = ride.x;
     }
-    if (body.grounded || mode === 'climb' || m.inLiquid) {
+    if (body.grounded || mode === 'climb' || mode === 'float' || m.inLiquid) {
       if (r.landed && !m.inLiquid && mode !== 'climb') {
         const dist = body.y - m.fallStart;
         if (dist > SAFE_FALL && !creative) hooks.fallDamage(p, (dist - SAFE_FALL) * FALL_DAMAGE_PER_TILE);

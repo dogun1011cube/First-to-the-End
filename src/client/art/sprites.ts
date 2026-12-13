@@ -633,22 +633,7 @@ const OBJ: Record<string, ObjPainter> = {
     b.vline(tx, 6, deck - 1, p[1]!); b.vline(tx + 4, 6, deck - 1, p[1]!);
     for (let y = 8; y < deck; y += 5) { b.hline(tx, tx + 4, y, p[1]!); b.set(tx + 2, y + 2, p[0]!); }
     b.set(tx + 2, 5, f === 2 ? hex('#6ad070') : p[3]!);
-    if (f === 0) return;
-    // The rocket: nose cone, body with a window and bands, fins, nozzle.
-    const cx = Math.floor(W / 2) - 2, rw = 9, top = 4, bot = deck - 1;
-    const x0 = cx - Math.floor(rw / 2);
-    for (let y = top; y < top + 8; y++) {
-      const half = Math.max(1, Math.round(((y - top + 1) / 8) * (rw / 2)));
-      b.hline(cx - half + 1, cx + half - 1, y, y < top + 3 ? p[3]! : p[2]!);
-    }
-    b.rect(x0, top + 8, rw, bot - top - 12, p[2]!);
-    b.vline(x0, top + 8, bot - 5, shade(p[2]!, 0.75)); b.vline(x0 + rw - 1, top + 8, bot - 5, shade(p[2]!, 0.7));
-    b.vline(x0 + 2, top + 9, bot - 6, mix(p[2]!, hex('#ffffff'), 0.35));
-    b.rect(cx - 1, top + 12, 3, 3, hex('#203048')); b.set(cx - 1, top + 12, hex('#9ac8f0'));
-    for (const y of [top + 20, bot - 12]) b.hline(x0, x0 + rw - 1, y, p[3]!);
-    b.rect(x0 - 3, bot - 8, 3, 6, p[3]!); b.rect(x0 + rw, bot - 8, 3, 6, p[3]!);
-    b.rect(cx - 2, bot - 4, 5, 4, p[0]!); b.hline(cx - 1, cx + 1, bot, shade(p[0]!, 0.6));
-    if (f === 2) { b.set(x0 + 1, top + 16, hex('#6ad070')); b.set(x0 + rw - 2, top + 16, hex('#6ad070')); }
+    if (f > 0) paintRocket(b, p, f, W, deck);
   },
   oxygen(b, p, f, W, H) {
     // Upright tank with a glass column; bubbles rise through it while the machine runs.
@@ -665,6 +650,70 @@ const OBJ: Record<string, ObjPainter> = {
     }
     b.set(W - 3, H - 4, f > 0 ? hex('#6ad070') : hex('#803030'));
   },
+  dockport(b, p, f, W, H) {
+    // A station berth: a hull deck with hazard stripes and docking clamps on both sides; frames 1–2
+    // berth a rocket (2: fuelled).
+    const deck = H - TS;
+    b.rect(0, deck, W, 3, p[1]!); b.hline(0, W - 1, deck, p[2]!); b.hline(0, W - 1, deck + 3, p[0]!);
+    for (let x = 0; x < W; x += 4) { b.set(x, deck + 1, hex('#e0b040')); b.set(x + 1, deck + 1, hex('#e0b040')); }
+    b.rect(0, deck + 4, W, TS - 4, shade(p[0]!, 0.9)); b.hline(0, W - 1, H - 1, p[0]!);
+    for (let x = 3; x < W - 3; x += 5) b.set(x, deck + 8, p[3]!);
+    // Clamps: posts with arms that close in around a berthed rocket.
+    for (const side of [0, 1]) {
+      const px = side ? W - 4 : 1;
+      b.rect(px, deck - 26, 3, 26, p[1]!); b.vline(side ? px + 2 : px, deck - 26, deck - 1, p[2]!);
+      b.set(px + 1, deck - 27, f === 2 ? hex('#6ad070') : f === 1 ? hex('#e0b040') : p[3]!);
+      const reach = f ? 9 : 4;
+      for (const y of [deck - 22, deck - 10]) b.hline(side ? px - reach : px + 3, side ? px - 1 : px + 2 + reach, y, p[2]!);
+    }
+    if (f > 0) paintRocket(b, palette(['#2a2e36', '#5a626e', '#c8ccd4', '#e05a3a'], 4), f, W, deck);
+  },
+  cargopad(b, p, f, W, H) {
+    // A small deck with stacked crates at one end; frame 1 stands a stubby cargo rocket on it.
+    const deck = H - TS;
+    b.rect(0, deck, W, 3, p[1]!); b.hline(0, W - 1, deck, p[2]!); b.hline(0, W - 1, deck + 3, p[0]!);
+    for (const x of [1, W - 3]) b.rect(x, deck + 4, 2, TS - 4, p[0]!);
+    for (let x = 4; x < W - 4; x += 3) b.set(x, deck + 5 + (x % 2), p[0]!);
+    // Crates on the left.
+    const crate = (x: number, y: number) => { b.rect(x, y, 6, 6, p[2]!); b.hline(x, x + 5, y, p[3]!); b.vline(x + 5, y, y + 5, shade(p[2]!, 0.7)); b.set(x + 2, y + 2, shade(p[2]!, 0.6)); b.set(x + 3, y + 3, shade(p[2]!, 0.6)); };
+    crate(2, deck - 6); crate(8, deck - 6); crate(5, deck - 12);
+    if (f === 0) return;
+    const cx = W - 15, rw = 7, top = deck - 34, bot = deck - 1, x0 = cx - 3;
+    for (let y = top; y < top + 6; y++) {
+      const half = Math.max(1, Math.round(((y - top + 1) / 6) * (rw / 2)));
+      b.hline(cx - half + 1, cx + half - 1, y, y < top + 2 ? p[3]! : hex('#d8dce4'));
+    }
+    b.rect(x0, top + 6, rw, bot - top - 9, hex('#d8dce4'));
+    b.vline(x0, top + 6, bot - 4, hex('#9aa0aa')); b.vline(x0 + rw - 1, top + 6, bot - 4, hex('#8a909a'));
+    for (const y of [top + 10, top + 18]) b.hline(x0, x0 + rw - 1, y, p[2]!);
+    b.rect(x0 + 2, top + 12, 3, 4, p[2]!);
+    b.rect(x0 - 2, bot - 6, 2, 4, p[2]!); b.rect(x0 + rw, bot - 6, 2, 4, p[2]!);
+    b.rect(cx - 1, bot - 3, 3, 3, p[0]!);
+  },
+  gravity(b, p, f, W, H) {
+    // A squat drum with a coil and a floating core; the rings pulse outwards while it works.
+    b.rect(1, H - 6, W - 2, 6, p[1]!); b.hline(1, W - 2, H - 6, p[2]!); b.hline(0, W - 1, H - 1, p[0]!);
+    for (let x = 3; x < W - 3; x += 3) b.set(x, H - 3, p[0]!);
+    b.rect(5, H - 9, W - 10, 3, p[0]!);
+    const cx = W / 2 - 0.5, cy = 11;
+    const core = f > 0 ? p[3]! : shade(p[2]!, 0.6);
+    for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) {
+      const d = Math.hypot(x, y);
+      if (d <= 3.6) b.set(Math.round(cx + x), cy + y, d < 1.8 ? core : f > 0 ? p[2]! : shade(p[2]!, 0.55));
+    }
+    // Coil arms holding the core.
+    b.vline(4, cy, H - 9, p[1]!); b.vline(W - 5, cy, H - 9, p[1]!);
+    b.hline(4, 7, cy, p[1]!); b.hline(W - 8, W - 5, cy, p[1]!);
+    if (f > 0) {
+      const r = 5 + ((f - 1) % 3) * 3, c = withAlpha(p[3]!, 170 - ((f - 1) % 3) * 50);
+      for (let a = 0; a < 40; a++) {
+        const t = (a / 40) * Math.PI * 2;
+        const x = Math.round(cx + Math.cos(t) * r), y = Math.round(cy + Math.sin(t) * r * 0.55);
+        if (y < H - 9 && y >= 0) b.set(x, y, c);
+      }
+    }
+    b.set(W - 3, H - 4, f > 0 ? hex('#6ad070') : hex('#803030'));
+  },
   terminal(b, p, f, W, H) {
     b.rect(2, 4, W - 4, H - 4, p[1]!);
     b.rect(0, H - 3, W, 3, p[0]!);
@@ -674,6 +723,25 @@ const OBJ: Record<string, ObjPainter> = {
     for (let y = 16; y < H - 4; y += 3) b.hline(4, W - 5, y, p[2]!);
   },
 };
+
+/** A crewed rocket standing on a pad's deck (row `deck`); f 2 lights it green (fuelled). */
+function paintRocket(b: PixelBuf, p: RGBA[], f: number, W: number, deck: number): void {
+  // Nose cone, body with a window and bands, fins, nozzle.
+  const cx = Math.floor(W / 2) - 2, rw = 9, top = 4, bot = deck - 1;
+  const x0 = cx - Math.floor(rw / 2);
+  for (let y = top; y < top + 8; y++) {
+    const half = Math.max(1, Math.round(((y - top + 1) / 8) * (rw / 2)));
+    b.hline(cx - half + 1, cx + half - 1, y, y < top + 3 ? p[3]! : p[2]!);
+  }
+  b.rect(x0, top + 8, rw, bot - top - 12, p[2]!);
+  b.vline(x0, top + 8, bot - 5, shade(p[2]!, 0.75)); b.vline(x0 + rw - 1, top + 8, bot - 5, shade(p[2]!, 0.7));
+  b.vline(x0 + 2, top + 9, bot - 6, mix(p[2]!, hex('#ffffff'), 0.35));
+  b.rect(cx - 1, top + 12, 3, 3, hex('#203048')); b.set(cx - 1, top + 12, hex('#9ac8f0'));
+  for (const y of [top + 20, bot - 12]) b.hline(x0, x0 + rw - 1, y, p[3]!);
+  b.rect(x0 - 3, bot - 8, 3, 6, p[3]!); b.rect(x0 + rw, bot - 8, 3, 6, p[3]!);
+  b.rect(cx - 2, bot - 4, 5, 4, p[0]!); b.hline(cx - 1, cx + 1, bot, shade(p[0]!, 0.6));
+  if (f === 2) { b.set(x0 + 1, top + 16, hex('#6ad070')); b.set(x0 + rw - 2, top + 16, hex('#6ad070')); }
+}
 
 const OBJ_FRAMES: Record<string, { n: number; fps: number }> = {
   campfire: { n: 3, fps: 0.12 }, torch: { n: 3, fps: 0.12 }, furnace: { n: 2, fps: 0.25 }, pot: { n: 3, fps: 0.18 },
@@ -685,8 +753,8 @@ const OBJ_FRAMES: Record<string, { n: number; fps: number }> = {
   ramp: { n: 4, fps: 0.1 }, sorter: { n: 4, fps: 0.1 }, merger: { n: 4, fps: 0.1 }, steamengine: { n: 4, fps: 0.18 }, lavagen: { n: 4, fps: 0.3 }, pumpjack: { n: 4, fps: 0.22 }, droneport: { n: 2, fps: 0.5 }, refinery: { n: 4, fps: 0.2 }, fusebox: { n: 2, fps: 0 }, arcsmelter: { n: 4, fps: 0.12 }, circuitfab: { n: 4, fps: 0.25 }, assembly: { n: 4, fps: 0.3 },
   pipe: { n: 16, fps: 0 }, pump: { n: 3, fps: 0.15 }, outlet: { n: 2, fps: 0 }, sprinkler: { n: 3, fps: 0.2 },
   // Launch pads: empty, rocket standing, rocket fuelled (chosen by the pad's state, not animated).
-  launchpad: { n: 3, fps: 0 },
-  oxygen: { n: 4, fps: 0.2 },
+  launchpad: { n: 3, fps: 0 }, dockport: { n: 3, fps: 0 }, cargopad: { n: 2, fps: 0 },
+  oxygen: { n: 4, fps: 0.2 }, gravity: { n: 4, fps: 0.18 },
   // Signal belts: four running frames (as a belt) and one held.
   gatebelt: { n: 5, fps: 0.1 },
 };

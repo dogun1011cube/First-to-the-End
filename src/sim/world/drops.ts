@@ -13,6 +13,7 @@ import { DAY } from '../state';
 import { capacityFor, getInventory, isUnique, makeStack, Transaction } from '../actor/inventory';
 import { moveBody, type Body } from '../actor/physics';
 import { WORLD_HEIGHT, wrapDx } from './constants';
+import { gravityAt, worldGravity, ZERO_G } from './gravity';
 
 const PICK_RANGE = 1.6;
 const MAGNET_RANGE = 4.5;
@@ -72,6 +73,7 @@ export function updateDrops(ctx: SimContext, dt: number): void {
   if (!drops.length) return;
   const players = Object.values(ctx.state.players).filter((p) => p.status.alive && p.online !== false);
   const held = heldSet(ctx);
+  const weightless = worldGravity(ctx) < ZERO_G;
   for (const d of drops) {
     if (!ctx.state.drops[d.id]) continue;
     if (held?.has(d.id)) {
@@ -112,9 +114,17 @@ export function updateDrops(ctx: SimContext, dt: number): void {
     if (pulled || !ctx.state.drops[d.id]) continue;
     // Settled drops are cheap: skip physics when resting on ground.
     if (d.vx === 0 && d.vy === 0 && w.solidAt(Math.floor(d.x), Math.floor(d.y + 0.05))) continue;
+    // Weightless: loose items hang where they are and slow to a stop (a gravity room pulls them down).
+    const floating = weightless && gravityAt(ctx, d.x, d.y - 0.3) < ZERO_G;
+    if (floating && d.vx === 0 && d.vy === 0) continue;
     const body: Body = { x: d.x, y: d.y, vx: d.vx, vy: d.vy, w: 0.6, h: 0.6, grounded: false };
     const inLiquid = w.tiles.liq(Math.floor(d.x), Math.floor(d.y - 0.3)) > 60;
-    body.vy = Math.min(inLiquid ? 3 : 40, body.vy + (inLiquid ? 10 : 60) * dt);
+    if (floating) {
+      const damp = 1 - Math.min(1, 1.5 * dt);
+      body.vx *= damp;
+      body.vy *= damp;
+      if (Math.hypot(body.vx, body.vy) < 0.05) { body.vx = 0; body.vy = 0; }
+    } else body.vy = Math.min(inLiquid ? 3 : 40, body.vy + (inLiquid ? 10 : 60) * dt);
     moveBody(w, body, dt);
     if (body.grounded) {
       body.vx *= 0.8;
@@ -123,7 +133,7 @@ export function updateDrops(ctx: SimContext, dt: number): void {
     d.x = w.wrap(body.x);
     d.y = body.y;
     d.vx = body.vx;
-    d.vy = body.grounded ? 0 : body.vy;
+    d.vy = body.grounded && !floating ? 0 : body.vy;
   }
   // Merge identical stackable drops lying close together (slow path, every ~0.5s).
   if (ctx.state.meta.tick % 30 === 0) mergeDrops(ctx);

@@ -234,6 +234,14 @@ function removeSlotFrom(inv: InventoryState, slot: number, count: number, out: I
   return null;
 }
 
+/**
+ * Add a stack straight into `inv` (no transaction, no event): for inventories outside the world in
+ * play, such as a frozen world's chest receiving cargo. Callers check capacity first.
+ */
+export function addStackTo(ctx: SimContext, inv: InventoryState, stack: ItemStack): string | null {
+  return addTo(ctx, inv, stack);
+}
+
 function addTo(ctx: SimContext, inv: InventoryState, stack: ItemStack): string | null {
   const def = ctx.content.maps.items.get(stack.item);
   if (!def) return 'unknown_item';

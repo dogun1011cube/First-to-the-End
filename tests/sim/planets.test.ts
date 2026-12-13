@@ -231,7 +231,7 @@ describe('travel between planets', () => {
     const hull = sim.world.reg.tid('hull_block');
     const sx = Math.floor(sim.state.world.spawn.x);
     for (let dx = -12; dx <= 12; dx++) expect(sim.world.tiles.fg(sx + dx, STATION_FLOOR)).toBe(hull);
-    const dock = Object.values(sim.state.objects).find((o) => o.def === 'launch_pad')!;
+    const dock = Object.values(sim.state.objects).find((o) => o.def === 'docking_port')!;
     expect(dock.y).toBe(STATION_FLOOR - 1);
     const me = sim.state.players[p.id]!;
     sim.advance(2);

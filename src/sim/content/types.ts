@@ -290,7 +290,12 @@ export type ObjectFunction =
   /** A lookout: archers stand on its top and shoot raiders from above (`archers`: how many fit). */
   | { type: 'watchtower'; archers: number }
   /** A rocket stands on it once it holds `parts` rocket parts; fuel in it flies the rocket (see world/rocket). */
-  | { type: 'launchpad'; parts: number }
+  /** `dock`: a station docking port — needs no open sky above it there, and rockets arriving at a station berth at one first. */
+  | { type: 'launchpad'; parts: number; dock?: boolean }
+  /** Gravity generator: with power, the closed room of up to `area` tiles around it has `strength` gravity (see world/gravity). */
+  | { type: 'gravity'; area: number; strength: number }
+  /** Cargo pad: a cargo rocket in its hold carries the rest of the hold to a cargo pad on another world (see world/cargo). */
+  | { type: 'cargopad' }
   | { type: 'droneport'; drones: number; range: number; /** tiles a second */ speed?: number; /** items a drone carries */ carry: number }
   /** Moves items from the storage behind it to the belt or storage in front, `rate` items/s (needs power). */
   | { type: 'inserter'; rate: number }
