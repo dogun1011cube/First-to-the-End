@@ -101,6 +101,20 @@ describe('circuit conditions', () => {
     expect(gate.state.dir ?? 1).toBe(1);
   });
 
+  it('a signal belt stops on the very item that fills its chest, even with items close together', () => {
+    const { sim, p, x, gy, put, has, near } = setup();
+    put('conveyor_belt', 0);
+    put('conveyor_belt', 1);
+    const gate = put('signal_belt', 2);
+    const chest = put('chest', 3);
+    near(gate);
+    expect(sim.command(p.id, { type: 'setCondition', objectId: gate.id, item: 'log', op: '<', count: 3 }).ok).toBe(true);
+    for (let i = 0; i < 6; i++) spawnDrop(sim.ctx, { item: 'log', count: 1 }, x + 0.2 + i * 0.35, gy, { vx: 0, vy: 0 });
+    p.location.x = x - 10;
+    sim.advance(8);
+    expect(has(chest, 'log')).toBe(3);
+  });
+
   it('a pump stops at a pipe fill level', () => {
     const { sim, p, x, gy, put, fill, near } = setup();
     const wd = sim.world;

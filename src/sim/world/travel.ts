@@ -26,7 +26,7 @@ import { ZERO_G } from './gravity';
 import { homePlanetId, locationOf, planetDef, planetParamsFor } from './planets';
 
 /** Keys of `ext` that belong to a world rather than to the whole game. */
-export const LOCAL_EXT = ['settlement', 'drones', 'trade', 'weather', 'climate'] as const;
+export const LOCAL_EXT = ['settlement', 'drones', 'trade', 'weather', 'climate', 'villages'] as const;
 
 /** Height (floor row) of a station's docking platform. */
 export const STATION_FLOOR = 300;

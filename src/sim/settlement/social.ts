@@ -22,6 +22,7 @@ import { wrapDx } from '../world/constants';
 import { BRAWL_AT, FRIEND_AT, RIVAL_AT, settlement, type NpcState, type SkillId } from './state';
 import { fallSick, isSick, NPC_H, practise, remember, settlers, traitsOf } from './npcs';
 import { learnMult, teachMult } from './body';
+import { maybeBreakUp, maybeCouple } from './family';
 
 /** Chance a chat turns sour before traits, mood and history. */
 const BASE_ARGUE = 0.12;
@@ -97,7 +98,11 @@ export function finishChat(ctx: SimContext, a: NpcState, b: NpcState): 'good' | 
     }
   }
   milestones(ctx, a, b, wereFriends, wereRivals);
-  if (!argued) teach(ctx, a, b);
+  if (argued) maybeBreakUp(ctx, a, b);
+  else {
+    teach(ctx, a, b);
+    maybeCouple(ctx, a, b);
+  }
   // A fever passes from one to the other now and then.
   const [ill, well] = isSick(ctx, a) ? [a, b] : [b, a];
   if (isSick(ctx, ill) && !isSick(ctx, well) && rng.chance(CONTAGION) && fallSick(ctx, well)) {
@@ -171,9 +176,9 @@ export function chatPartner(ctx: SimContext, n: NpcState, range: number): NpcSta
 
 /** A rival near a settler in a foul mood, spoiling for a fight (or null). */
 export function brawlFoe(ctx: SimContext, n: NpcState): NpcState | null {
-  if (n.role !== 'settler' || n.mood >= 35 || ctx.now - (n.lastBrawl ?? -1e9) < DAY / 2) return null;
+  if (n.role !== 'settler' || n.child || n.mood >= 35 || ctx.now - (n.lastBrawl ?? -1e9) < DAY / 2) return null;
   for (const o of settlers(ctx)) {
-    if (o.id === n.id || (n.opinion[o.id] ?? 0) > BRAWL_AT) continue;
+    if (o.id === n.id || o.child || (n.opinion[o.id] ?? 0) > BRAWL_AT) continue;
     if (o.task.kind === 'sleep' || o.task.kind === 'brawl' || o.task.kind === 'flee' || ctx.now - (o.lastBrawl ?? -1e9) < DAY / 2) continue;
     if (Math.abs(wrapDx(n.x, o.x, ctx.world.width)) < 8 && Math.abs(o.y - n.y) < 3) return o;
   }

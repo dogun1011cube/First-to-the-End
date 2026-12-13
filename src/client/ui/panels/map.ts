@@ -9,12 +9,13 @@
 import { Panel, type UiHost } from './base';
 import { h, clear } from '../dom';
 import { button } from '../widgets';
-import { t } from '../../i18n';
+import { getLang, t } from '../../i18n';
 import { CHUNK, CHUNK_ROWS, WORLD_HEIGHT, LIQ_LAVA, LIQ_OIL } from '../../../sim/world/constants';
 import { oilFields } from '../../../sim/world/oil';
 import { isExplored } from '../../../sim/world/explore';
 import type { Chunk } from '../../../sim/world/chunks';
 import { caravanAt, caravanGround, routeList } from '../../../sim/economy/routes';
+import { villageList } from '../../../sim/settlement/villages';
 
 interface CachedChunk {
   canvas: HTMLCanvasElement;
@@ -198,10 +199,12 @@ export class MapPanel extends Panel {
     const spawn = sim.state.world.spawn;
     mark(spawn.x, spawn.y - 1, '#ffd060', t('map.spawn'), 3.5);
     const p = this.player;
-    // Structures you have found, plus the trader camp everyone has heard of.
+    // Structures you have found, plus the trader camps and villages everyone has heard of.
+    const named = new Map(villageList(ctx).map((v) => [v.id, getLang() === 'ko' ? v.name.ko : v.name.en]));
     for (const st of sim.world.gen.structures) {
-      if (st.kind !== 'trader_camp' && !p?.knowledge.structures.includes(st.id)) continue;
-      mark(st.x + st.w / 2, st.y + st.h / 2, st.kind === 'trader_camp' ? '#7ae07a' : '#c0a0ff', t(`structure.${st.kind}`), 3);
+      const known = st.kind === 'trader_camp' || st.kind === 'village';
+      if (!known && !p?.knowledge.structures.includes(st.id)) continue;
+      mark(st.x + st.w / 2, st.y + st.h / 2, st.kind === 'trader_camp' ? '#7ae07a' : st.kind === 'village' ? '#f0c060' : '#c0a0ff', named.get(st.id) ?? t(`structure.${st.kind}`), 3);
     }
     // Caravans on the road, where you have seen that stretch of ground.
     for (const r of routeList(ctx)) {

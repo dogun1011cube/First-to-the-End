@@ -32,6 +32,7 @@ import { applyEffect } from './actor/effects';
 import { disturbHabitat, ecologyDay, updateCreatures, updateSpawning } from './ecology/creatures';
 import { marketsDay, registerMarketListeners } from './economy/market';
 import { updateRoutes } from './economy/routes';
+import { updateVillages } from './settlement/villages';
 import { registerPowerListeners, updatePower } from './industry/power';
 import { registerFluidListeners, updateFluids } from './industry/fluids';
 import { registerLogisticsListeners, updateBelts, updateInserters } from './industry/logistics';
@@ -43,7 +44,7 @@ import { registerRocketListeners } from './world/rocket';
 import { registerCargoListeners } from './world/cargo';
 import { updateLifeSupport } from './world/lifesupport';
 import { updateGravity } from './world/gravity';
-import { updateCircuits } from './industry/circuits';
+import { registerCircuitListeners, updateCircuits } from './industry/circuits';
 
 export const FRAME_DT = 1 / 60;
 const MAX_STEPS_PER_CALL = 12;
@@ -101,6 +102,7 @@ export class Simulation {
     registerPlayerListeners(ctx);
     registerRocketListeners(ctx);
     registerCargoListeners(ctx);
+    registerCircuitListeners(ctx);
     this.registerCore();
     for (const m of MODULES) m(this);
     this.scheduler.build();
@@ -153,6 +155,7 @@ export class Simulation {
     this.system({ id: 'gravity', tier: 'medium', dependsOn: ['power'], update: (c) => updateGravity(c) });
     this.system({ id: 'spoilage', tier: 'slow', update: (c, dt) => updateSpoilage(c, dt) });
     this.system({ id: 'doors.mend', tier: 'slow', update: (c) => { if (c.authority) mendDoors(c); } });
+    this.system({ id: 'villages', tier: 'slow', update: (c) => updateVillages(c) });
     this.system({ id: 'routes', tier: 'slow', update: (c) => updateRoutes(c) });
     this.system({ id: 'chunks.unload', tier: 'slow', update: () => this.unloadChunks() });
     ctx.events.on('day.started', () => {

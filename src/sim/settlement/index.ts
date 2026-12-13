@@ -1,7 +1,7 @@
 /**
  * Settlement system pack: settlers, houses, the walking merchant. Registered with the simulation
  * as a system module (frame: movement and work; medium: needs and mood; slow: houses, arrivals,
- * merchant visits, events, goals, the low-food warning) plus listeners for beds being placed or removed and for slept-through nights.
+ * families, merchant visits, events, goals, the low-food warning) plus listeners for beds being placed or removed and for slept-through nights.
  */
 import type { Simulation } from '../sim';
 import type { SimContext } from '../context';
@@ -13,6 +13,7 @@ import { updateMerchant } from './merchant';
 import { breathableWorld, houseGone, recheckHousesNear, updateVillage } from './village';
 import { raidKilled, updateDirector } from './director';
 import { updateGoals } from './goals';
+import { updateFamilies } from './family';
 import { checkFood } from './stores';
 import './commands';
 import './plancommands';
@@ -26,6 +27,7 @@ export function settlementModule(sim: Simulation): void {
     id: 'settlement', tier: 'slow', update: (c) => {
       if (!c.authority) return;
       updateVillage(c);
+      updateFamilies(c);
       if (breathableWorld(c)) {
         updateMerchant(c);
         updateDirector(c);

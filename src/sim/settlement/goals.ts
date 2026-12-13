@@ -76,6 +76,7 @@ export function chooseGoal(ctx: SimContext, n: NpcState): GoalDef | null {
 /** Slow tier: hand out goals and celebrate the ones reached. */
 export function updateGoals(ctx: SimContext): void {
   for (const n of settlers(ctx)) {
+    if (n.child) continue; // goals come with growing up
     if (!n.goal) {
       if (ctx.now >= (n.nextGoalAt ?? n.arrivedAt + FIRST_GOAL_AFTER)) chooseGoal(ctx, n);
       continue;

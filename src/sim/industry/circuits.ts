@@ -103,6 +103,17 @@ export function conditionHolds(ctx: SimContext, o: ObjectState): boolean {
   return circuitReading(ctx, o)?.ok ?? true;
 }
 
+/**
+ * A chest's contents changed: drop the cached readings, so a gate belt or inserter watching it sees
+ * the change at once (else an item or two could slip through before the next fast tick).
+ */
+export function registerCircuitListeners(ctx: SimContext): void {
+  ctx.events.on('inventory.changed', () => {
+    const map = readings(ctx);
+    if (map.size) map.clear();
+  }, { name: 'circuits.inventory' });
+}
+
 /** Fast tier: re-read every condition. */
 export function updateCircuits(ctx: SimContext): void {
   const map = readings(ctx);

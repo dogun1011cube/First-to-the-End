@@ -48,10 +48,11 @@ export interface DebugTools {
    */
   buildHouse(dx: number): { bed: string; door: string; chest: string } | null;
   /**
-   * Build a hull room `dx` tiles beside the player: an 8×6 shell (hull blocks), steel back walls, an
-   * airlock on the left, an oxygen generator and a power pole inside and a solar wing on the roof.
+   * Build a hull room `dx` tiles beside the player: a 14×6 shell (hull blocks), steel back walls, an
+   * airlock on the left, an oxygen generator, a gravity generator and a power pole inside and three
+   * solar wings on the roof.
    */
-  buildStationRoom(dx: number): { airlock: string; generator: string; wing: string } | null;
+  buildStationRoom(dx: number): { airlock: string; generator: string; gravity: string; wing: string } | null;
   /** Bring the next settler now (a valid empty house must exist). Returns their id. */
   settleNow(): string | null;
   /** Bring the walking merchant now (needs a settler). Returns their id. */
@@ -199,7 +200,7 @@ export function debugTools(scene: WorldScene): DebugTools {
       const c = ctx();
       const p = scene.session?.player;
       if (!c || !p) return null;
-      const L = Math.floor(p.location.x + dx), R = L + 7, F = Math.floor(p.location.y);
+      const L = Math.floor(p.location.x + dx), R = L + 13, F = Math.floor(p.location.y);
       for (let x = L; x <= R; x++) for (let y = F - 7; y < F; y++) if (c.world.objectAt(x, y)) return null;
       const T = c.world.tiles, hull = c.world.reg.tid('hull_block'), steel = c.world.reg.wid('steel_wall');
       for (let x = L; x <= R; x++) {
@@ -213,9 +214,12 @@ export function debugTools(scene: WorldScene): DebugTools {
       const put = (id: string, x: number, y: number) => placeObject(c, c.content.object(id), c.world.wrap(x), y, p.id);
       const airlock = put('airlock', L, F - 1);
       const generator = put('oxygen_generator', L + 1, F - 1);
-      put('power_pole', R - 1, F - 1);
+      put('power_pole', L + 8, F - 1);
+      const gravity = put('gravity_generator', L + 5, F - 1);
       const wing = put('solar_wing', L + 1, F - 6);
-      return { airlock: airlock.id, generator: generator.id, wing: wing.id };
+      put('solar_wing', L + 5, F - 6);
+      put('solar_wing', L + 9, F - 6);
+      return { airlock: airlock.id, generator: generator.id, gravity: gravity.id, wing: wing.id };
     },
     settleNow() {
       const c = ctx();

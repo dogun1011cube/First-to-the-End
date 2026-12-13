@@ -20,6 +20,7 @@ import { bindItemTip } from '../tooltip';
 import { audio } from '../../audio';
 import { DAY } from '../../../sim/state';
 import { JOBS, MAX_PRIORITY, npcName, relationOf, WORK_TYPES, workPriority, type NpcState, type SettlementState, type WorkType } from '../../../sim/settlement/state';
+import { villageList } from '../../../sim/settlement/villages';
 import { moodLabel, moodParts } from '../../../sim/settlement/npcs';
 import { goalProgress } from '../../../sim/settlement/goals';
 import type { GoalReward } from '../../../sim/content/types';
@@ -30,7 +31,8 @@ import { raidAlarm } from '../../../sim/settlement/director';
 import { merchantKind, merchantKinds } from '../../../sim/settlement/merchant';
 import { wrapDx } from '../../../sim/world/constants';
 import { paintPlayer, PLAYER_FW, type Appearance } from '../../art/sprites';
-import { ageGrey, ageOf, buildOf, stageOf } from '../../../sim/settlement/body';
+import { ADULT_AGE, ageGrey, ageOf, buildOf, stageOf } from '../../../sim/settlement/body';
+import { childrenOf, kin } from '../../../sim/settlement/family';
 import { bufToCanvas } from '../../render/art';
 
 /** A settler's face and shoulders (the idle frame's top 16 rows), as an image URL, kept per look. */
@@ -118,8 +120,9 @@ export class SettlerPanel extends Panel {
     const ctx = this.session.sim.ctx;
     const p = this.player;
     const lang = getLang();
-    const visitor = n.role === 'visitor';
-    this.titleEl.textContent = `${t(visitor ? 'panel.visitor' : 'panel.settler')} — ${npcName(n, lang)}`;
+    const visitor = n.role === 'visitor', villager = n.role === 'villager', outsider = visitor || villager;
+    const home = villager && n.village ? villageList(ctx).find((v) => v.id === n.village) : undefined;
+    this.titleEl.textContent = `${t(visitor ? 'panel.visitor' : villager ? 'panel.villager' : 'panel.settler')} — ${npcName(n, lang)}`;
     const label = moodLabel(n.mood);
     const sickHours = n.sickUntil !== undefined && n.sickUntil > ctx.now ? Math.max(1, Math.ceil((n.sickUntil - ctx.now) / (DAY / 24))) : 0;
     const inspiredHours = n.inspiredUntil !== undefined && n.inspiredUntil > ctx.now ? Math.max(1, Math.ceil((n.inspiredUntil - ctx.now) / (DAY / 24))) : 0;
@@ -143,12 +146,12 @@ export class SettlerPanel extends Panel {
     const head = h('div.char-head', null,
       h('div.char-title', null, h('img.portrait', { src: portraitUrl(look, stage === 'elder'), alt: '' }), h('div.char-name', null, npcName(n, lang))),
       bodyLine,
-      h('div.dim', null, `${visitor ? t('settler.visitor', { when: clockText(n.departAt ?? ctx.now) }) : t('settler.arrived', { d: day })} · ${t('settler.doing', { task: t(`task.${n.task.kind}`) })}`),
+      h('div.dim', null, `${visitor ? t('settler.visitor', { when: clockText(n.departAt ?? ctx.now) }) : villager ? t('settler.villagerOf', { village: home ? (lang === 'ko' ? home.name.ko : home.name.en) : '?' }) : t('settler.arrived', { d: day })} · ${t('settler.doing', { task: t(`task.${n.task.kind}`) })}`),
       h('div.section-title', null, t('settler.traits')), traits,
       moodBar.root, hpBar.root,
       sickHours ? h('div.warn-note', null, `🤒 ${t('settler.sick', { h: sickHours })}`) : null,
       inspiredHours ? h('div.good-note', null, `✦ ${t('settler.inspired', { h: inspiredHours })}`) : null,
-      !visitor && (n.leaving || n.unhappySince !== undefined) ? h('div.warn-note', null, t('settler.leaving')) : null,
+      !outsider && (n.leaving || n.unhappySince !== undefined) ? h('div.warn-note', null, t('settler.leaving')) : null,
     );
 
     // ── feelings ──
@@ -168,7 +171,8 @@ export class SettlerPanel extends Panel {
 
     // ── work ──
     const work = h('div.char-col', null, h('div.section-title', null, t('settler.job')));
-    if (visitor) work.appendChild(h('div.dim', null, t('settler.visitorNote')));
+    if (outsider) work.appendChild(h('div.dim', null, t(villager ? 'settler.villagerNote' : 'settler.visitorNote')));
+    else if (n.child) work.appendChild(h('div.dim', null, t('settler.childNote', { n: Math.max(0, ADULT_AGE - Math.floor(age)) })));
     else {
       work.appendChild(h('div.chips', null, ...JOBS.map((j) => {
         const el = h('button.chip', { class: `chip${n.job === j ? ' on' : ''}`, 'data-tip': t(`job.${j}.d`), onclick: () => this.setJob(j) }, t(`job.${j}`));
@@ -191,7 +195,7 @@ export class SettlerPanel extends Panel {
           h('span.v', { style: tool ? '' : 'color:var(--warn)' }, tool ? `${L(tool.def.name, tool.def.id)}${left}` : t('settler.noTool'))));
       }
     }
-    if (!visitor) {
+    if (!outsider && !n.child) {
       work.appendChild(h('div.section-title', null, t('settler.goal')));
       const gp = goalProgress(ctx, n);
       if (gp) {
@@ -224,7 +228,7 @@ export class SettlerPanel extends Panel {
     // ── home and you ──
     const sv = village(this.host);
     const house = n.home ? sv?.houses[n.home] : undefined;
-    const homeText = visitor ? t('settler.visiting') : !house ? t('settler.homeless') : house.ok ? t('settler.homeOk', { n: fmt(house.comfort, 1) }) : t('settler.homeBad', { reason: t(`house.reason.${house.reason ?? 'not_enclosed'}`) });
+    const homeText = visitor ? t('settler.visiting') : villager ? t('settler.villageHome') : !house ? t('settler.homeless') : house.ok ? t('settler.homeOk', { n: fmt(house.comfort, 1) }) : t('settler.homeBad', { reason: t(`house.reason.${house.reason ?? 'not_enclosed'}`) });
     const near = p ? Math.hypot(wrapDx(p.location.x, n.x, ctx.world.width), p.location.y - n.y) <= TALK_RANGE : false;
     const talk = button(t('settler.talk'), () => this.run('npcTalk'), 'primary');
     const gift = button(t('settler.gift'), () => this.run('npcGift'));
@@ -232,7 +236,7 @@ export class SettlerPanel extends Panel {
     talk.disabled = gift.disabled = !near || !!n.leaving;
     if (!near) talk.dataset.tip = errorText('too_far');
     // Relationships with the other settlers, warmest first.
-    const others = Object.values(sv?.npcs ?? {}).filter((o) => o.id !== n.id && o.role === 'settler' && !o.leaving)
+    const others = Object.values(sv?.npcs ?? {}).filter((o) => o.id !== n.id && !o.leaving && (villager ? o.role === 'villager' && o.village === n.village : o.role === 'settler'))
       .sort((a, b) => (n.opinion[b.id] ?? 0) - (n.opinion[a.id] ?? 0) || (a.id < b.id ? -1 : 1));
     const rel = h('div.rel-list', null, h('div.section-title', null, t('settler.relations')));
     if (!others.length) rel.appendChild(h('div.dim', null, t('settler.noRelations')));
@@ -240,14 +244,29 @@ export class SettlerPanel extends Panel {
     for (const o of others) {
       const r = relationOf(n, o.id);
       const v = Math.round(n.opinion[o.id] ?? 0);
+      // Family first: partner, parent, child or sibling says more than friend or rival.
+      const fam = n.partner === o.id ? 'partner' : n.parents?.includes(o.id) ? 'parent' : o.parents?.includes(n.id) ? 'child' : kin(n, o) ? 'sibling' : null;
       rel.appendChild(h('div.kv.clickable', { onclick: () => { this.npcId = o.id; this.invalidate(); } },
-        h('span', null, `${npcName(o, lang)} · ${t(`rel.${r}`)}`),
-        h('span.v', { style: `color:${REL_COLOR[r]}` }, `${v > 0 ? '+' : ''}${v}`)));
+        h('span', null, `${npcName(o, lang)} · ${fam ? t(`rel.${fam}`) : t(`rel.${r}`)}`),
+        h('span.v', { style: `color:${fam ? 'var(--good)' : REL_COLOR[r]}` }, `${v > 0 ? '+' : ''}${v}`)));
+    }
+    // Family: partner, parents (also those gone), children.
+    let family: HTMLElement | null = null;
+    if (!outsider) {
+      const all = sv?.npcs ?? {};
+      const nameOf = (id: string) => (all[id] ? npcName(all[id]!, lang) : t('settler.gone'));
+      const kids = childrenOf(ctx, n);
+      const lines: HTMLElement[] = [];
+      if (n.partner && all[n.partner]) lines.push(h('div.kv', null, h('span', null, t('settler.partner')), h('span.v', { style: 'color:var(--good)' }, `♥ ${nameOf(n.partner)}`)));
+      if (n.parents?.length) lines.push(h('div.kv', null, h('span', null, t('settler.parents')), h('span.v', null, n.parents.map(nameOf).join(' · '))));
+      if (kids.length) lines.push(h('div.kv', null, h('span', null, t('settler.children')), h('span.v', null, kids.map((k) => `${npcName(k, lang)} (${t('settler.age', { n: Math.floor(ageOf(ctx, k)) })})`).join(' · '))));
+      if (lines.length) family = h('div.rel-list', null, h('div.section-title', null, t('settler.family')), ...lines);
     }
     const you = h('div.settler-foot', null,
-      h('div.kv', null, h('span', null, t('settler.home')), h('span.v', { style: `color:${house?.ok || visitor ? 'var(--good)' : 'var(--bad)'}` }, homeText)),
+      h('div.kv', null, h('span', null, t('settler.home')), h('span.v', { style: `color:${house?.ok || outsider ? 'var(--good)' : 'var(--bad)'}` }, homeText)),
       p ? h('div.kv', null, h('span', null, t('settler.opinion', { n: Math.round(n.opinion[p.id] ?? 0) })), h('span.v', null, '')) : null,
       h('div.row', null, talk, gift),
+      family,
       rel,
     );
     this.body.append(head, h('div.char-layout', null, feel, work, h('div.char-col', null, you)));

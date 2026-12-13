@@ -26,7 +26,7 @@ src/sim/                 순수 게임 규칙(DOM·Phaser 의존 없음) — 브
   content/               모드 로더·스키마 검증·타일 레지스트리, 모드 파일 읽기·시험(modfile)
   world/                 생성(generator/terrain/structures/geography, 워커용 genhost), 청크(chunks), 액체(물·용암·원유), 유전(oil), 지형 변화, 날씨, 식물 성장, 탐험, 문·목책 내구도(doors),
                          행성(planets: 콘텐츠의 행성 정의와 생성 매개변수), 로켓(rocket: 발사 조건), 여행(travel: 세계 얼리기·녹이기),
-                         생명 유지(lifesupport: 산소 발생기의 방 채우기·기밀문)
+                         생명 유지(lifesupport: 산소 발생기의 방 채우기·기밀문), 중력(gravity: 무중력·중력 발생기), 화물 로켓(cargo)
   actor/                 플레이어: 물리, 사용(채굴·설치·괭이), 인벤토리, 제작, 장비, 생존, 효과, 능력치, 진행, 상호작용
   combat/                근접·원거리·투사체·피해 계산
   ecology/               생물 개체 수·스폰·AI·보스
@@ -39,7 +39,7 @@ src/sim/                 순수 게임 규칙(DOM·Phaser 의존 없음) — 브
   settlement/            정착지: 상태(state), 집 판정(housing), 이주민(npcs: 욕구·특성·기억·기분·열병), 행동(ai), 길 찾기(path),
                          관계(social), 이벤트 디렉터(director), 개인 목표(goals), 마을 창고·도구(stores), 건설 계획(construction,
                          plancommands), 활 경비·망루(archery), 외형 뽑기(looks), 체형·키·나이(body),
-                         도착·입주(village), 떠돌이 상인(merchant), 명령(commands),
+                         도착·입주(village), NPC 마을(villages), 가족·출생·노환(family), 떠돌이 상인(merchant), 명령(commands),
                          시스템 등록(index)
   commands.ts            모든 플레이어 행동의 단일 입구 processCommand
   sim.ts                 Simulation: 상태 + 컨텍스트 + 스케줄러 + 시스템 등록
@@ -192,6 +192,13 @@ scripts/                 smoke.mjs(브라우저 스모크), smoke-mp.mjs(두 브
   닫힌 기밀문에서 멈춤)로 방을 찾아 `lifesupport` 캐시(칸 → 온도)에 넣고, 생존 계산이 `airAt`으로 그 칸이 방 안인지 봅니다.
   채운 칸이 한계(기본 400)를 넘으면 `leak`(벽에 구멍), 경계에 열린 문이나 기밀문이 아닌 문이 있으면 `door_leak`, 닫힌 방이지만
   뒷벽이 빠진 칸이 있으면 `no_wall`이고, 뒤의 둘은 새는 자리(`leakX`·`leakY`)를 남겨 기계 창이 "왼쪽 2칸" 식으로 알려 줍니다.
+- 중력(`gravity.ts`, medium 계층, 전력 다음): 세계 중력이 `ZERO_G`(0.05) 밑이면 전력이 들어온 중력 발생기마다 같은 채우기
+  (`fillRoom`에 뒷벽 검사 없이, 문은 열려도 경계)로 방을 찾아 `gravity` 캐시(칸 → 세기)에 넣습니다. 물리는 `gravityOn`(발과 몸
+  가운데 중 큰 값)으로 몸마다 중력을 정하고, 플레이어는 그 값이 0.05 밑이면 `float` 모드(추진·감쇠)로 움직입니다. 이주민·생물은
+  최소 0.3 g, 떨어진 물건은 떠 있습니다.
+- 화물(`cargo.ts`): `cargoLaunch`가 화물 패드의 짐을 얼어 있는 다른 세계(`state.away`)의 화물 패드 인벤토리로 옮깁니다. 그쪽
+  인벤토리는 `state.inventories`에 없으므로 복사본에 `addStackTo`로 담아 보고, 이쪽 거래(로켓·연료·짐 꺼내기)가 성공한 뒤에만
+  복사본을 바꿔 끼웁니다.
 
 ### 정착지 (`src/sim/settlement`)
 
@@ -244,6 +251,17 @@ scripts/                 smoke.mjs(브라우저 스모크), smoke-mp.mjs(두 브
   `clearShot` 시야)이면 다가가지 않고 `shoot`으로 보통 투사체(`spawnProjectile`, 주인 = 이주민 id)를 쏩니다. 처치는 맞은 곳에서
   `entity.died`로 셉니다. 습격 중에는 `towerSpot`이 습격 쪽 망루 꼭대기 발판의 빈자리(망루마다 `archers`명)를 돌려주고, 길 찾기는
   목표가 망루 위면 정확한 줄(`rows = 0`)로 끝나야 하며, 사다리 꼭대기에서 발판으로 올라서는 간선을 씁니다.
+- **가족**(`family.ts`, slow 계층)은 연인(`partner`, 서로를 가리킴)·부모(`parents`)·아이(`child`)를 사람 상태에 둡니다. 연애와
+  헤어짐은 `finishChat` 끝에서, 출생과 노환은 slow 계층에서 일어납니다. `ctx.rng`는 틱마다 하나의 카운터를 늘리므로 출생·노환
+  확률은 그럴 사람이 있을 때만 뽑아 다른 시스템의 난수를 밀지 않습니다. 아이는 `workPriority`가 0이라 일·경비·창고 도구에서
+  저절로 빠지고, `isBrave`가 거짓이라 괴물에게서 달아납니다. 나이는 `body.ageAt`이 `parents`가 있으면 어린 시절을
+  `CHILDHOOD` 동안 16년으로 늘려 계산합니다. 노환 죽음은 `killNpc(…, 'old_age')`로 알림·기록만 다르고 같은 길을 갑니다.
+- **NPC 마을**(`villages.ts`, slow 계층, 권한 쪽만)은 세계 생성이 놓은 `village` 구조물(`planVillages`)마다 한 번씩 세워집니다.
+  구조물 칸이 생성되어 그 안에 주인 `world`인 침대·`village_stall`이 생기면 `foundVillage`가 `ext.villages.list[id]`를 만들고
+  침대 둘마다 한 집안을 `createNpc(role: 'villager', village, home = 침대, post = 광장)`으로 들입니다. 이름·문화는
+  `ctx.rng('village:<id>')`로 정해지므로 같은 씨앗이면 같습니다. 칸이 아직 없으면 다음 틱에 다시 봅니다. 마을 사람은 정착민
+  목록(`settlers`)에 들지 않아 일거리·이벤트 디렉터·이주민 상한과 섞이지 않고, `decide()`가 `decideVillager`로 보냅니다.
+  장터는 주인이 `world`인 시장 물체라 교역로의 `campMarkets`가 야영지처럼 이어 줍니다.
 - **교역로**(`economy/routes.ts`, slow 계층)는 지도 위 개체 없이 시간(`next`)으로 도착을 처리합니다. 도착하면 돌아온 자기 물건을
   선반에 되돌리고, 실어 온 물건을 받는 시장이 `quoteSell` 값으로 사들이며(돈은 받는 시장 금고 → 보내는 시장 금고), 받는 시장에
   남아돌고 맞은편이 10% 이상 더 쳐 주는 물건을 실어 되돌아갑니다. 장부 밖으로 돈·물건이 새지 않는 것을 테스트로 확인합니다.

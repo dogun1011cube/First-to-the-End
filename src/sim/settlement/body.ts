@@ -12,7 +12,9 @@
  * - young (under 25): quicker on their feet and quicker to learn from others, need a bit less sleep;
  * - adult: as they are;
  * - elder (55 and over): slower, need more rest, and teach better. Hair greys with age.
- * Nobody dies of old age yet.
+ * Children born in the settlement (they have `parents`) are children until ADULT_AGE, and their
+ * childhood passes quickly: all sixteen years take one world year (CHILDHOOD). After that a year
+ * is a year. Old age and families are in ./family.
  */
 import { Rng } from '../../core/rng';
 import type { SimContext } from '../context';
@@ -23,7 +25,10 @@ import type { NpcState } from './state';
 export const YEAR = YEAR_DAYS * DAY;
 export const BUILDS = ['average', 'broad', 'slim', 'stout'] as const;
 export type Build = (typeof BUILDS)[number];
-export type LifeStage = 'young' | 'adult' | 'elder';
+export type LifeStage = 'child' | 'young' | 'adult' | 'elder';
+export const ADULT_AGE = 16;
+/** How long a childhood born in the world lasts (sim seconds): one world year for sixteen years of age. */
+export const CHILDHOOD = YEAR_DAYS * DAY;
 export const YOUNG_UNTIL = 25;
 export const ELDER_FROM = 55;
 /** Ages a newcomer can arrive at. */
@@ -61,19 +66,33 @@ export function rollAge(rng: Rng): number {
   return Math.round(age * 10) / 10;
 }
 
+type Dated = Pick<NpcState, 'id' | 'born' | 'arrivedAt' | 'parents'>;
+
 /** When a settler was born (sim seconds; negative for anyone born before the world began). */
-export function bornOf(n: Pick<NpcState, 'id' | 'born' | 'arrivedAt'>): number {
+export function bornOf(n: Dated): number {
   if (n.born !== undefined) return n.born;
   return n.arrivedAt - rollAge(new Rng(`age:${n.id}`)) * YEAR;
 }
 
+/** Age in years at a sim time (fractional); childhoods in the world run fast (see CHILDHOOD). */
+export function ageAt(n: Dated, now: number): number {
+  const t = Math.max(0, now - bornOf(n));
+  if (!n.parents) return t / YEAR;
+  return t < CHILDHOOD ? (ADULT_AGE * t) / CHILDHOOD : ADULT_AGE + (t - CHILDHOOD) / YEAR;
+}
+
 /** Age in years (fractional). */
-export function ageOf(ctx: SimContext, n: Pick<NpcState, 'id' | 'born' | 'arrivedAt'>): number {
-  return Math.max(0, (ctx.now - bornOf(n)) / YEAR);
+export function ageOf(ctx: SimContext, n: Dated): number {
+  return ageAt(n, ctx.now);
 }
 
 export function stageOf(age: number): LifeStage {
-  return age < YOUNG_UNTIL ? 'young' : age >= ELDER_FROM ? 'elder' : 'adult';
+  return age < ADULT_AGE ? 'child' : age < YOUNG_UNTIL ? 'young' : age >= ELDER_FROM ? 'elder' : 'adult';
+}
+
+/** How big a child is drawn (0.6 at birth to 1 when grown). */
+export function childScale(age: number): number {
+  return age >= ADULT_AGE ? 1 : 0.6 + 0.4 * (age / ADULT_AGE);
 }
 
 /** How grey the hair is at an age (0..0.9), in tenths so a settler is repainted only now and then. */
@@ -86,19 +105,19 @@ export function ageGrey(age: number): number {
 export function walkMult(ctx: SimContext, n: NpcState): number {
   const b = buildOf(n.appearance);
   const stage = stageOf(ageOf(ctx, n));
-  return (b === 'slim' ? 1.08 : b === 'stout' ? 0.94 : 1) * (stage === 'young' ? 1.05 : stage === 'elder' ? 0.85 : 1);
+  return (b === 'slim' ? 1.08 : b === 'stout' ? 0.94 : 1) * (stage === 'young' ? 1.05 : stage === 'elder' ? 0.85 : stage === 'child' ? 0.9 : 1);
 }
 
 /** How fast the rest need runs down (elders tire sooner, the young later). */
 export function restMult(ctx: SimContext, n: NpcState): number {
   const stage = stageOf(ageOf(ctx, n));
-  return stage === 'elder' ? 1.2 : stage === 'young' ? 0.9 : 1;
+  return stage === 'elder' ? 1.2 : stage === 'young' || stage === 'child' ? 0.9 : 1;
 }
 
 /** How much a lesson from another settler sticks with this learner. */
 export function learnMult(ctx: SimContext, n: NpcState): number {
   const stage = stageOf(ageOf(ctx, n));
-  return stage === 'young' ? 1.3 : stage === 'elder' ? 0.8 : 1;
+  return stage === 'child' ? 1.6 : stage === 'young' ? 1.3 : stage === 'elder' ? 0.8 : 1;
 }
 
 /** How well this settler passes on what they know. */

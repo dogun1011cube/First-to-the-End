@@ -35,6 +35,8 @@ export interface PlanetParams {
   atmosphere: number;
   /** Empty space (an orbital station): no ground, no water, no caves. */
   void?: boolean;
+  /** NPC villages to place (worlds created before villages existed have none). */
+  villages?: number;
 }
 
 export function homePlanetParams(width: number): PlanetParams {

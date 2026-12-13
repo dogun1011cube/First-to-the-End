@@ -1,4 +1,4 @@
-# 세이브 포맷 (저장 형식 v3)
+# 세이브 포맷 (저장 형식 v4)
 
 저장소는 브라우저 IndexedDB 데이터베이스 `ftte-2d`입니다. 구현: `src/client/storage/saves.ts`(저장소),
 `src/sim/persistence.ts`(봉투·검증·마이그레이션), `src/core/serialize.ts`(체크섬·마이그레이션 레지스트리).
@@ -19,7 +19,7 @@
 ```jsonc
 {
   "format": "FTTE-SAVE",       // 다르면 거부
-  "version": 3,                // GameState 스키마 버전 (SAVE_VERSION)
+  "version": 4,                // GameState 스키마 버전 (SAVE_VERSION)
   "gameVersion": "0.1.0",
   "savedAt": "2026-12-10T00:00:00.000Z",
   "slot": "auto",
@@ -54,7 +54,7 @@
 
 | 필드 | 내용 |
 |---|---|
-| `npcs` | 사람 id → 이름(ko/en)·역할(settler/merchant/visitor)·문화·외형(아래 "외형")·특성·위치·속도·체력·욕구·기억·기분·호감(플레이어와 다른 사람 id 모두)·기술·일거리·일 우선순위(`work`, 없으면 일거리만 1순위)·집(침대 id)·인벤토리 id·현재 작업·통계(수확·운반·처치·식사, 그리고 나중에 더한 `festivals`·`gifts`는 없으면 0)·개인 목표(`goal`: 목표 id·정할 때의 횟수 `base`·정한 시각 `since`)·이룬 목표 id 목록(`goalsDone`, 최근 12개)·다음 목표를 정할 수 있는 시각(`nextGoalAt`)·떠나는 중 여부·마지막 대화/주먹다짐 시각·열병이 낫는 시각(`sickUntil`)과 면역 끝(`immuneUntil`). 상인과 나그네는 자리(`post`)·떠날 시각(`departAt`)도, 상인은 시장 id(`marketId`), 나그네는 눌러앉을 마음(`stayRoll`, 0~1) |
+| `npcs` | 사람 id → 이름(ko/en)·역할(settler/merchant/visitor/villager)·문화·외형(아래 "외형")·특성·위치·속도·체력·욕구·기억·기분·호감(플레이어와 다른 사람 id 모두)·기술·일거리·일 우선순위(`work`, 없으면 일거리만 1순위)·집(침대 id)·인벤토리 id·현재 작업·통계(수확·운반·처치·식사, 그리고 나중에 더한 `festivals`·`gifts`는 없으면 0)·개인 목표(`goal`: 목표 id·정할 때의 횟수 `base`·정한 시각 `since`)·이룬 목표 id 목록(`goalsDone`, 최근 12개)·다음 목표를 정할 수 있는 시각(`nextGoalAt`)·떠나는 중 여부·마지막 대화/주먹다짐 시각·열병이 낫는 시각(`sickUntil`)과 면역 끝(`immuneUntil`). 상인과 나그네는 자리(`post`)·떠날 시각(`departAt`)도, 상인은 시장 id(`marketId`), 나그네는 눌러앉을 마음(`stayRoll`, 0~1). NPC 마을 사람(`villager`)은 마을 id(`village`)와 집(마을 침대 id)·자리(`post`, 광장). 가족: 연인 id(`partner`), 마을에서 태어난 사람의 부모 id 두 개(`parents`, 부모가 죽거나 떠나도 남음. 있으면 어린 시절이 빠르게 지나감), 아직 아이인지(`child`), 연인이 마지막으로 아기를 낳은 시각(`babyAt`). 모두 없으면 가족 없음 |
 | `houses` | 침대 물체 id → 판정 결과(ok·이유·실패 칸·넓이·안락함)·주인 id·확인 시각·집 가장자리의 문 id 목록(`doors`, 정렬됨. 습격 때 경비가 지킬 문을 고르는 데 씀. 없는 예전 저장은 다음 판정 때 채워짐) |
 | `nextArrival`, `incoming`, `arrived` | 다음 이주민이 올 수 있는 시각, 오는 중인 도착 시각, 지금까지 온 수 |
 | `merchant` | 다음 방문 시각, 방문 횟수, 직전 상인의 종류(`lastKind`, 없으면 아직 종류 있는 상인이 온 적 없음) |
@@ -100,6 +100,14 @@
 시장은 `markup`(자기 물건 값 배율)·`wants`(`[{ match, mult }]`, `match`는 아이템 id·`cat:<분류>`·`tag:<태그>`, 처음 맞는 것)·
 `others`(그 밖의 물건 매입가 배율, 0이면 안 삼)를 가질 수 있습니다. 떠돌이 상인의 노점이 열릴 때 상인 종류에서 복사합니다.
 없으면 예전처럼 시장 값으로 팔고 무엇이든 삽니다.
+
+### NPC 마을 (`ext.villages`, `world.planet.villages`)
+
+`world.planet.villages`는 세계 생성이 놓을 NPC 마을 수입니다. 이 필드가 없는 예전 세계는 마을 없이 그대로 생성되므로(같은 씨앗 →
+같은 지형), 저장 형식 버전을 올리지 않았습니다. 새 세계는 너비/4096(최소 1)입니다.
+`ext.villages`는 `{ list }`, 구조물 id(`village_0`…) → 이름(ko/en)·문화·자리(`x`·`y`, 구조물 왼쪽 위)·세운 시각(`founded`)·
+장터 물체 id(`stall`, 없으면 장터가 사라진 것). 마을 사람은 `ext.settlement.npcs`에 역할 `villager`로 있습니다. 키가 없으면
+세워진 마을이 없는 것이고, 구조물이 있는 칸이 생성되면 그때 세웁니다. 세계마다 따로라 떠나 있는 세계의 것은 `away`의 `ext`에 있습니다.
 
 ### 교역로 (`ext.trade`)
 
@@ -159,7 +167,7 @@
 
 `world.location`은 지금 돌고 있는 세계의 행성 id입니다(없으면 고향). `world.planet`에는 그 행성의 생성 매개변수(중력·공기 등)가
 들어 있습니다. 상태 맨 위의 `away`는 행성 id → 떠나 있는 세계(`AwayWorld`): 그 세계의 `world`·`objects`·`creatures`·`drops`·
-`markets`·그 물체·이주민·드론의 `inventories`·자기 몫의 `ext`(`settlement`·`drones`·`trade`·`weather`·`climate`)·바뀐 청크
+`markets`·그 물체·이주민·드론의 `inventories`·자기 몫의 `ext`(`settlement`·`villages`·`drones`·`trade`·`weather`·`climate`)·바뀐 청크
 (저장할 때와 같은 팔레트·문자열 형식)·플레이어가 정한 부활 지점·떠난 시각 `left`. 떠날 때 통째로 옮기고, 돌아오면 그대로 되돌립니다.
 `ext.travel`은 `{ visited, trips }`(가 본 행성과 여행 횟수), `ext.arrival`은 막 도착해서 아직 내려앉지 않은 여행(`from`·
 `players`·`rocket`)으로, 도착 처리 뒤 지웁니다. 모두 선택 필드라 예전 저장은 고향에 있는 것으로 읽습니다.
@@ -186,7 +194,7 @@
 
 `content/core/ores.json`은 광석 줄기 규칙(`tile`·`minY`·`maxY`·`scale`·`threshold`·`planets`), `planets.json`은 행성(`width`·
 `params`·`orbit` 그림·`launchFuel`·`requires` 기술)입니다. 생물군계와 광석 규칙의 `planets`가 없으면 고향에만 나옵니다. 물체 기능에
-`launchpad`(`parts`)·`lifesupport`(`area` 4~2000·`warm`, 전력 소비 기능이 함께 있어야 함)·`gate`(평평한 컨베이어에만)가 더해졌고,
+`launchpad`(`parts`, 정거장에서 하늘 검사를 건너뛰는 `dock`)·`lifesupport`(`area` 4~2000·`warm`, 전력 소비 기능이 함께 있어야 함)·`gravity`(`area` 4~2000·`strength` 0.1~2, 전력 소비 기능 필요)·`cargopad`(저장 기능 필요)·`gate`(평평한 컨베이어에만)가 더해졌고,
 문 기능은 `airtight`·`auto`(초)를 가질 수 있습니다. 산소 발생기의 `state`에는 `status`·`room`(칸 수)·`leakX`·`leakY`가,
 자동 문에는 `openSince`가 들어갑니다.
 
@@ -223,6 +231,7 @@
 | 1 | three.js 3D 시제품 형식 — 2D 게임과 호환되지 않아 `incompatible_3d_save` 로 거부 |
 | 2 | 2D 타일 세계 형식 |
 | 3 | 외형 필드(`hairStyle`·`beard`·`hat`·`hatColor`·`trim`·`grey`). 2 → 3에서 이주민 외형을 id로 채움. 청크 차이 저장과 탐험 압축은 버전과 상관없이 두 형식을 모두 읽음. 그 뒤로 더한 필드(행성·`away`·드론 `e`·`cond`·야영지 교역로·`height`·`born`·`years`)는 모두 선택 필드라 버전을 올리지 않음 |
+| 4 | 궤도 정거장이 무중력. 3 → 4에서 `void` 행성(지금 세계와 `away`의 세계 모두)의 `planet.gravity`를 0으로. 중력 발생기 `state`(`status`·`room`)와 화물 패드 `state.rocket`은 선택 필드 |
 
 ### 모드와 저장
 

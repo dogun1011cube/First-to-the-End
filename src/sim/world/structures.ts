@@ -6,7 +6,8 @@
  * Types: abandoned cabins, ancient surface ruins (with hidden basements), underground dungeons,
  * mineshafts, crystal geodes, ancient vaults (hidden civilization, guarded), floating sky islands,
  * meteor craters (rare anomaly with exotic crystal), and one trader camp a short walk from spawn
- * (a caravan market, so the first coins have somewhere to go).
+ * (a caravan market, so the first coins have somewhere to go). Worlds made since villages exist
+ * also have NPC villages: three houses and a market square on a terrace (see settlement/villages).
  */
 import { Rng, deriveSeed, hash2 } from '../../core/rng';
 import type { TileRegistry } from '../content/tiles';
@@ -15,7 +16,7 @@ import { NO_WATER } from './geography';
 import { ABYSS_TOP, CAVERN_TOP, LIQ_WATER } from './constants';
 import type { WorldgenObject } from './chunks';
 
-export type StructureKind = 'cabin' | 'ruin' | 'dungeon' | 'mineshaft' | 'geode' | 'vault' | 'sky_island' | 'meteor' | 'trader_camp';
+export type StructureKind = 'cabin' | 'ruin' | 'dungeon' | 'mineshaft' | 'geode' | 'vault' | 'sky_island' | 'meteor' | 'trader_camp' | 'village';
 
 export interface StructurePlacement {
   id: string;
@@ -40,21 +41,21 @@ export interface StructureLayout {
 const CELL = 320;
 export const CAMP_W = 22;
 
-/** A dry, non-ocean stretch for a camp near x (searching ±range in steps), the flattest first. */
-function campSite(g: Geography, x0: number, from: number, to: number, dirs: number[], penalty: (d: number, dir: number) => number): { x: number; lo: number; hi: number } | null {
+/** A dry, non-ocean stretch for a camp (or `width` wide) near x (searching ±range in steps), the flattest first. */
+function campSite(g: Geography, x0: number, from: number, to: number, dirs: number[], penalty: (d: number, dir: number) => number, width = CAMP_W, accept?: (x: number, lo: number, hi: number) => boolean): { x: number; lo: number; hi: number } | null {
   const W = g.width;
   let best: { x: number; lo: number; hi: number; score: number } | null = null;
   for (const dir of dirs) {
     for (let d = from; d <= to; d += 3) {
       const x = ((Math.round(x0 + dir * d) % W) + W) % W;
       let lo = Infinity, hi = -Infinity, ok = true;
-      for (let i = -2; i < CAMP_W + 2 && ok; i++) {
+      for (let i = -2; i < width + 2 && ok; i++) {
         const xi = (x + i + W) % W;
         if (g.water[xi] !== NO_WATER || g.biomes[g.biome[xi]!]!.special === 'ocean') ok = false;
         lo = Math.min(lo, g.surface[xi]!);
         hi = Math.max(hi, g.surface[xi]!);
       }
-      if (!ok) continue;
+      if (!ok || (accept && !accept(x, lo, hi))) continue;
       const score = (hi - lo) + penalty(d, dir);
       if (!best || score < best.score) best = { x, lo, hi, score };
     }
@@ -100,13 +101,47 @@ export function planFarCamps(seed: string, g: Geography, home: StructurePlacemen
   return out;
 }
 
+export const VILLAGE_W = 52;
+
+/**
+ * NPC villages (`params.villages` of them): the first 350–700 tiles from spawn on the side away
+ * from the home camp (or up to 1600 if that is all water), the rest spread evenly round the world, each on dry, flat-ish ground at least
+ * 260 tiles from spawn and from every camp and other village.
+ */
+export function planVillages(seed: string, g: Geography, camps: StructurePlacement[]): StructurePlacement[] {
+  const n = g.params.villages ?? 0;
+  if (!n || g.params.void) return [];
+  const W = g.width;
+  const out: StructurePlacement[] = [];
+  const taken = [g.spawnX, ...camps.map((c) => c.x + c.w / 2)];
+  const far = (x: number) => taken.every((t) => { const d = Math.abs(x + VILLAGE_W / 2 - t) % W; return Math.min(d, W - d) >= 260; });
+  const home = camps.find((c) => c.id === 'trader_camp');
+  const away = home ? -Math.sign(((home.x - g.spawnX + W * 1.5) % W) - W / 2 || 1) : 1;
+  for (let k = 0; k < n; k++) {
+    const r = new Rng(deriveSeed(seed, `village:${k}`));
+    // The first: a fair walk from spawn, else (spawn on an island, say) the nearest dry land further out.
+    const fits = (x: number, lo: number, hi: number) => hi - lo <= 18 && far(x);
+    const best = k === 0
+      ? campSite(g, g.spawnX, 350, 700, [away, -away], (d, dir) => d * 0.02 + (dir === away ? 0 : 3), VILLAGE_W, fits)
+        ?? campSite(g, g.spawnX, 700, 1600, [away, -away], (d) => d * 0.02, VILLAGE_W, fits)
+      : campSite(g, g.spawnX + (k * W) / n + W / (2 * n), 0, 600, [1, -1], (d) => d * 0.02, VILLAGE_W, fits);
+    if (!best) continue;
+    taken.push(best.x + VILLAGE_W / 2);
+    out.push({ id: `village_${k}`, kind: 'village', x: best.x, y: best.lo - 13, w: VILLAGE_W, h: 13 + (best.hi - best.lo) + 4, seed: r.nextU32() });
+  }
+  return out;
+}
+
 export function planStructures(seed: string, g: Geography): StructurePlacement[] {
   const W = g.width;
   const out: StructurePlacement[] = [];
   const camp = planTraderCamp(seed, g);
   if (camp) out.push(camp);
-  const camps = [...(camp ? [camp] : []), ...planFarCamps(seed, g, camp)];
-  for (const c of camps) if (c !== camp) out.push(c);
+  const traders = [...(camp ? [camp] : []), ...planFarCamps(seed, g, camp)];
+  for (const c of traders) if (c !== camp) out.push(c);
+  const villages = planVillages(seed, g, traders);
+  out.push(...villages);
+  const camps = [...traders, ...villages];
   // Other surface structures keep clear of the camps.
   const clearOfCamp = (x: number, w: number) => camps.every((c) => {
     let dx = Math.abs(x + w / 2 - (c.x + c.w / 2)) % W;
@@ -397,6 +432,48 @@ export function buildStructure(p: StructurePlacement, g: Geography, reg: TileReg
       b.obj('torch', L + 1, top + 2);
       b.obj('torch', R - 1, top + 2);
       b.obj('campfire', 17, floor - 1);
+      break;
+    }
+    case 'village': {
+      // Terrace like a camp's, with three timber houses (two beds each) round a market square.
+      let sum = 0;
+      for (let x = 0; x < p.w; x++) sum += surfAt(x);
+      const floor = Math.max(12, Math.round(sum / p.w));
+      for (let x = 0; x < p.w; x++) {
+        const s0 = surfAt(x);
+        const k = x < 3 ? (x + 1) / 4 : x >= p.w - 3 ? (p.w - x) / 4 : 1;
+        const fx = Math.round(s0 + (floor - s0) * k);
+        for (let y = 0; y < fx; y++) b.set(x, y, 0);
+        for (let y = fx; y < Math.min(p.h, Math.max(s0, fx) + 2); y++) b.set(x, y, t.dirt!);
+        b.set(x, fx, t.grass!);
+      }
+      const house = (x0: number, doorRight: boolean) => {
+        const w = 12, top = floor - 6, x1 = x0 + w - 1;
+        for (let x = x0; x <= x1; x++) {
+          b.set(x, floor, t.plank_block!);
+          b.set(x, top, t.plank_block!);
+          for (let y = top + 1; y < floor; y++) b.set(x, y, x === x0 || x === x1 ? t.plank_block! : 0, x === x0 || x === x1 ? undefined : wl.plank_wall);
+        }
+        // Pitched roof.
+        for (let i = 1; i < w / 2; i++) for (let x = x0 + i; x <= x1 - i; x++) b.set(x, top - i, x === x0 + i || x === x1 - i ? t.plank_block! : 0, x === x0 + i || x === x1 - i ? undefined : wl.plank_wall);
+        const dx = doorRight ? x1 : x0;
+        for (let y = floor - 3; y < floor; y++) b.set(dx, y, 0, wl.plank_wall);
+        b.obj('wood_door', dx, floor - 1);
+        const inner = doorRight ? x0 + 1 : x0 + 3;
+        b.obj('bed', inner, floor - 1);
+        b.obj('bed', inner + 3, floor - 1);
+        b.obj('chest', inner + 6, floor - 1);
+        b.obj('torch', x0 + 6, floor - 4);
+        b.obj('chair', doorRight ? x1 - 2 : x0 + 1, floor - 1);
+      };
+      house(1, true);
+      house(14, true);
+      house(39, false);
+      // The square: the market stall, a campfire and a table.
+      b.obj('village_stall', 28, floor - 1);
+      b.obj('campfire', 32, floor - 1);
+      b.obj('table', 34, floor - 1);
+      void r;
       break;
     }
     case 'meteor': {

@@ -50,7 +50,7 @@ export function makeSettings(preset: string, overrides: Partial<WorldSettings> =
 export function createGameState(content: ContentDB, opts: CreateWorldOptions): GameState {
   const size: WorldSize = opts.size ?? 'medium';
   const width = SIZE_PRESETS[size];
-  const planet: PlanetParams = { ...homePlanetParams(width), ...(opts.planet ?? {}), width };
+  const planet: PlanetParams = { ...homePlanetParams(width), villages: Math.max(1, Math.round(width / 4096)), ...(opts.planet ?? {}), width };
   const seed = opts.seed.trim() || String(Date.now());
   const geo = geographyFor(content, { seed, planet });
   const sx = geo.spawnX;

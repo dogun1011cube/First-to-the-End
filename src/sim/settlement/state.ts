@@ -6,7 +6,7 @@
 import { ext, type SimContext } from '../context';
 import type { Appearance } from '../state';
 
-export type NpcRole = 'settler' | 'merchant' | 'visitor';
+export type NpcRole = 'settler' | 'merchant' | 'visitor' | 'villager';
 export type NpcJob = 'idle' | 'farmer' | 'hauler' | 'builder' | 'guard';
 export const JOBS: readonly NpcJob[] = ['idle', 'farmer', 'hauler', 'builder', 'guard'];
 /** Kinds of work a settler can be given, each with a priority (1 = first, 3 = last, 0 = never). */
@@ -85,6 +85,8 @@ export interface NpcState {
   departAt?: number;
   /** A merchant's trade (a culture's merchant kind id); absent for merchants from before trades. */
   trade?: string;
+  /** Villagers: the NPC village (structure id) they belong to. */
+  village?: string;
   /** Last player talk per player id (time). */
   talkedAt: Record<string, number>;
   lastChat?: number;
@@ -104,6 +106,14 @@ export interface NpcState {
   nextGoalAt?: number;
   /** Works 20 % faster until this time (a goal reward). */
   inspiredUntil?: number;
+  /** Their partner (npc id), once two settlers have fallen for each other. */
+  partner?: string;
+  /** Born in the settlement: the two parents' ids (kept after they are gone). */
+  parents?: string[];
+  /** Still a child (no work, no fights); cleared when they come of age. */
+  child?: boolean;
+  /** When this couple last had a baby. */
+  babyAt?: number;
 }
 
 export interface HouseState {
@@ -229,6 +239,7 @@ export function npcAt(ctx: SimContext, x: number, y: number): NpcState | undefin
 
 /** A settler's priority for a kind of work (0 = never). Without explicit priorities, their job's work is 1. */
 export function workPriority(n: NpcState, w: WorkType): number {
+  if (n.child) return 0;
   if (n.work) return n.work[w] ?? 0;
   return JOB_WORK[n.job] === w ? 1 : 0;
 }

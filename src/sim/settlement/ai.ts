@@ -119,8 +119,10 @@ export function npcLoaded(ctx: SimContext, x: number, y: number): boolean {
 
 function bedSpot(ctx: SimContext, n: NpcState): { x: number; y: number } | null {
   if (!n.home) return null;
-  const h = settlement(ctx).houses[n.home];
   const bed = ctx.state.objects[n.home];
+  // Villagers sleep in their village's own beds (the world's houses, not checked as players' are).
+  if (n.role === 'villager') return bed ? { x: bed.x + 1.5, y: bed.y + 1 } : null;
+  const h = settlement(ctx).houses[n.home];
   if (!h?.ok || !bed) return null;
   return { x: bed.x + 1.5, y: bed.y + 1 };
 }
@@ -305,13 +307,14 @@ export function decide(ctx: SimContext, n: NpcState, m: NpcMotion, loaded: boole
   if (!loaded) return abstractLife(ctx, n);
   if (n.role === 'merchant') return decideMerchant(ctx, n);
   if (n.role === 'visitor') return decideVisitor(ctx, n, m);
+  if (n.role === 'villager') return decideVillager(ctx, n, m);
   const night = isNight(ctx.now);
   // ── threat ──
   const guard = does(n, 'guard');
   const threat = hostileNear(ctx, n.x, n.y - 1.3, t.kind === 'sleep' ? 6 : guard ? GUARD_R : THREAT_R);
   if (threat) {
     // Caught (bitten just now, the monster at arm's length): running is hopeless, fight back.
-    const cornered = threat.d < 2.4 && ctx.now - (n.hurtAt ?? -1e9) < 4;
+    const cornered = !n.child && threat.d < 2.4 && ctx.now - (n.hurtAt ?? -1e9) < 4;
     if (guard || isBrave(ctx, n) || cornered) {
       if (t.kind !== 'guard' || t.target !== threat.id) setTask(ctx, n, { kind: 'guard', x: n.x, y: n.y, target: threat.id });
     } else {
@@ -694,6 +697,53 @@ function decideVisitor(ctx: SimContext, n: NpcState, m: NpcMotion): void {
     }
   }
   wander(ctx, n, 6, m);
+}
+
+/**
+ * A villager of an NPC village: about the market square by day (chatting with neighbours), in
+ * their own bed at night; they run home from monsters unless brave or cornered. They have no jobs:
+ * the village feeds them (settlement/villages).
+ */
+function decideVillager(ctx: SimContext, n: NpcState, m: NpcMotion): void {
+  const t = n.task;
+  const night = isNight(ctx.now);
+  const threat = hostileNear(ctx, n.x, n.y - 1.3, t.kind === 'sleep' ? 6 : THREAT_R);
+  if (threat) {
+    const cornered = !n.child && threat.d < 2.4 && ctx.now - (n.hurtAt ?? -1e9) < 4;
+    if (cornered || isBrave(ctx, n)) {
+      if (t.kind !== 'guard' || t.target !== threat.id) setTask(ctx, n, { kind: 'guard', x: n.x, y: n.y, target: threat.id });
+    } else {
+      if (t.kind !== 'flee') remember(ctx, n, 'saw_monster', undefined, traitsFear(ctx, n));
+      const bed = bedSpot(ctx, n);
+      const away = bed && Math.sign(wrapDx(n.x, bed.x, ctx.world.width)) !== Math.sign(threat.dx) ? bed.x : n.x - Math.sign(threat.dx || 1) * 14;
+      setTask(ctx, n, { kind: 'flee', x: ctx.world.wrap(away), y: n.y, target: threat.id, until: ctx.now + 4 });
+    }
+    return;
+  }
+  if (t.kind === 'flee' && (t.until ?? 0) > ctx.now) return;
+  if (t.kind === 'guard' && t.target) setTask(ctx, n, { kind: 'wander', x: n.x, y: n.y, until: ctx.now + 2 });
+  if (t.kind === 'sleep') {
+    if (!night && n.needs.rest > 60) wake(ctx, n);
+    else return;
+  }
+  if (night || n.needs.rest < 12) {
+    const bed = bedSpot(ctx, n);
+    if (bed && !routeFailed(ctx, n, m, bed.x, bed.y)) {
+      if (Math.abs(wrapDx(n.x, bed.x, ctx.world.width)) < 0.9 && Math.abs(bed.y - n.y) < 1.5) setTask(ctx, n, { kind: 'sleep', x: bed.x, y: bed.y, target: n.home });
+      else if (t.kind !== 'go_home') setTask(ctx, n, { kind: 'go_home', x: bed.x, y: bed.y, target: n.home });
+    } else setTask(ctx, n, { kind: 'sleep', x: n.x, y: n.y });
+    return;
+  }
+  if ((t.kind === 'chat' || t.kind === 'go_home') && stillValid(ctx, n, m)) return;
+  if (n.needs.social < 50 && ctx.now - (n.lastChat ?? -1e9) > 120) {
+    const o = chatPartner(ctx, n, 14);
+    if (o) {
+      setTask(ctx, n, { kind: 'chat', x: o.x, y: o.y, target: o.id, progress: 0 });
+      setTask(ctx, o, { kind: 'chat', x: n.x, y: n.y, target: n.id, progress: 0 });
+      return;
+    }
+  }
+  wander(ctx, n, 16, m);
 }
 
 function decideMerchant(ctx: SimContext, n: NpcState): void {

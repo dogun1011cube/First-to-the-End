@@ -10,7 +10,7 @@
  */
 import { Rng } from '../../core/rng';
 import { rollLooks } from './looks';
-import { YEAR, YOUNG_UNTIL, ageGrey, buildOf, hardiness, restMult, rollAge, rollBody, stageOf, yearsOf } from './body';
+import { ADULT_AGE, YEAR, YOUNG_UNTIL, ageGrey, ageOf, buildOf, hardiness, restMult, rollAge, rollBody, stageOf, yearsOf } from './body';
 import { cache, fx, newId, notify, type SimContext } from '../context';
 import type { CultureDef, ItemDef, TraitDef } from '../content/types';
 import type { CreatureState, ItemStack } from '../state';
@@ -69,7 +69,19 @@ export const THOUGHTS: Record<string, ThoughtDef> = {
   cured: { mood: 6, days: 1 },
   goal_done: { mood: 10, days: 2 },
   birthday: { mood: 6, days: 1 },
+  fell_in_love: { mood: 12, days: 3 },
+  broke_up: { mood: -10, days: 2 },
+  new_baby: { mood: 14, days: 3 },
+  village_baby: { mood: 3, days: 1 },
+  grew_up: { mood: 10, days: 2 },
+  partner_died: { mood: -22, days: 4 },
+  parent_died: { mood: -16, days: 3 },
+  child_died: { mood: -24, days: 4 },
+  partner_left: { mood: -12, days: 2 },
 };
+
+/** A child's health, as a share of what they will have grown up. */
+export const CHILD_HP = 0.6;
 const MAX_MEMORIES = 14;
 
 export function traitsOf(ctx: SimContext, n: NpcState): TraitDef[] {
@@ -88,7 +100,7 @@ function traitProduct(ctx: SimContext, n: NpcState, key: 'work' | 'hunger' | 're
 }
 
 export function isBrave(ctx: SimContext, n: NpcState): boolean {
-  return traitsOf(ctx, n).some((t) => t.brave);
+  return !n.child && traitsOf(ctx, n).some((t) => t.brave);
 }
 
 /** Work speed: traits times skill (each skill level +5 %), +20 % while inspired, halved while sick. */
@@ -154,7 +166,7 @@ function rollTraits(ctx: SimContext, stream: string): string[] {
 }
 
 export interface NpcSpawn {
-  role: 'settler' | 'merchant' | 'visitor';
+  role: 'settler' | 'merchant' | 'visitor' | 'villager';
   culture?: string;
   x: number;
   y: number;
@@ -269,15 +281,19 @@ export interface MoodPart {
 }
 
 /** Mood broken into its parts (what the settler panel lists). */
+/** Memories that name the other person while they are still here (`thought.<id>.anon` once gone). */
+const NAMED_THOUGHTS = new Set(['learned_from', 'taught', 'fell_in_love', 'broke_up']);
+
 export function moodParts(ctx: SimContext, n: NpcState): MoodPart[] {
   const parts: MoodPart[] = [];
   for (const t of traitsOf(ctx, n)) if (t.mood) parts.push({ key: 'mood.trait', value: t.mood, params: { trait: t.id } });
   for (const m of n.memories) {
     if (m.until <= ctx.now) continue;
-    const who = (m.id === 'learned_from' || m.id === 'taught') && m.about ? settlement(ctx).npcs[m.about] : undefined;
+    const named = NAMED_THOUGHTS.has(m.id);
+    const who = named && m.about ? settlement(ctx).npcs[m.about] : undefined;
     const params: Record<string, string> | undefined = m.id === 'goal_done' && m.about ? { goal: m.about } : who ? { nameKo: who.name.ko, nameEn: who.name.en } : undefined;
     // Someone who has since left is no longer named.
-    const anon = (m.id === 'learned_from' || m.id === 'taught') && !who;
+    const anon = named && !who;
     parts.push({ key: `thought.${m.id}${anon ? '.anon' : ''}`, value: m.mood, ...(params ? { params } : {}) });
   }
   if (isSick(ctx, n)) parts.push({ key: 'mood.sick', value: -8 });
@@ -321,7 +337,23 @@ function birthday(ctx: SimContext, n: NpcState): void {
   if (y <= n.years) return;
   n.years = y;
   remember(ctx, n, 'birthday');
+  // A child's years go by quickly: the village only hears when they come of age.
+  if (n.child) {
+    if (y >= ADULT_AGE) comeOfAge(ctx, n);
+    return;
+  }
   notify(ctx, undefined, 'msg.birthday', { nameKo: n.name.ko, nameEn: n.name.en, age: y }, 'good');
+}
+
+/** A child born here is grown: full health, a job of their own, and a party of a memory. */
+export function comeOfAge(ctx: SimContext, n: NpcState): void {
+  delete n.child;
+  n.maxHp = Math.round(n.maxHp / CHILD_HP);
+  n.hp = Math.min(n.maxHp, Math.round(n.hp / CHILD_HP));
+  n.job = bestJob(n);
+  remember(ctx, n, 'grew_up');
+  notify(ctx, undefined, 'msg.grewUp', { nameKo: n.name.ko, nameEn: n.name.en, age: yearsOf(ctx, n) }, 'good');
+  ctx.events.emit('history.recorded', { kind: 'settler', text: 'hist.grewUp', data: { nameKo: n.name.ko, nameEn: n.name.en }, importance: 0.5 });
 }
 
 /** Medium tier (1 s): needs decay, memories expire, mood is recomputed, unhappy settlers decide to leave. */
@@ -346,7 +378,7 @@ export function updateNeeds(ctx: SimContext, dt: number): void {
     n.mood = computeMood(ctx, n);
     if (n.role !== 'settler' || n.leaving) continue;
     birthday(ctx, n);
-    if (n.mood < LEAVE_MOOD) {
+    if (n.mood < LEAVE_MOOD && !n.child) {
       n.unhappySince ??= ctx.now;
       if (ctx.now - n.unhappySince >= LEAVE_AFTER) startLeaving(ctx, n, 'unhappy');
     } else delete n.unhappySince;
@@ -384,8 +416,12 @@ export function startLeaving(ctx: SimContext, n: NpcState, why: 'unhappy' | 'mer
     releaseHome(ctx, n);
     notify(ctx, undefined, 'msg.settlerLeft', { nameKo: n.name.ko, nameEn: n.name.en }, 'bad');
     ctx.events.emit('history.recorded', { kind: 'settler', text: 'hist.settlerLeft', data: { nameKo: n.name.ko, nameEn: n.name.en }, importance: 0.6 });
-    // Only friends miss them.
-    for (const o of Object.values(settlement(ctx).npcs)) if (o.id !== n.id && o.role === 'settler' && !o.leaving && relationOf(o, n.id) === 'friend') remember(ctx, o, 'friend_left', n.id);
+    // Only friends miss them, and a partner most of all.
+    for (const o of Object.values(settlement(ctx).npcs)) {
+      if (o.id === n.id || o.role !== 'settler' || o.leaving) continue;
+      if (o.partner === n.id) remember(ctx, o, 'partner_left', n.id);
+      else if (relationOf(o, n.id) === 'friend') remember(ctx, o, 'friend_left', n.id);
+    }
   }
   const dir = n.facing;
   n.task = { kind: 'leave', x: ctx.world.wrap(n.x + dir * 90), y: n.y, since: ctx.now };
@@ -395,6 +431,8 @@ export function startLeaving(ctx: SimContext, n: NpcState, why: 'unhappy' | 'mer
 export function removeNpc(ctx: SimContext, n: NpcState): void {
   const s = settlement(ctx);
   releaseHome(ctx, n);
+  const partner = n.partner ? s.npcs[n.partner] : undefined;
+  if (partner?.partner === n.id) delete partner.partner;
   delete s.npcs[n.id];
   const inv = ctx.state.inventories[n.inventoryId];
   if (inv && inv.slots.every((x) => !x)) delete ctx.state.inventories[n.inventoryId];
@@ -423,20 +461,26 @@ export function damageNpc(ctx: SimContext, n: NpcState, amount: number, attacker
   }
 }
 
-export function killNpc(ctx: SimContext, n: NpcState, killer?: string): void {
+/** Someone dies: killed, or (`cause` 'old_age') peacefully in their old age. */
+export function killNpc(ctx: SimContext, n: NpcState, killer?: string, cause: 'killed' | 'old_age' = 'killed'): void {
   const s = settlement(ctx);
   spillInventory(ctx, n);
-  fx(ctx, 'death', n.x, n.y - NPC_H / 2, 0, 'npc');
+  if (cause === 'killed') fx(ctx, 'death', n.x, n.y - NPC_H / 2, 0, 'npc');
   ctx.events.emit('entity.died', { entityId: n.id, kind: 'npc', killer, x: n.x, y: n.y });
   if (n.role === 'settler') {
-    notify(ctx, undefined, 'msg.settlerDied', { nameKo: n.name.ko, nameEn: n.name.en }, 'bad');
-    ctx.events.emit('history.recorded', { kind: 'settler', text: 'hist.settlerDied', data: { nameKo: n.name.ko, nameEn: n.name.en }, importance: 0.8 });
-    // Grief follows fondness: a friend is hit hard (harder the closer they were), others a little,
-    // a rival not at all.
+    const data = { nameKo: n.name.ko, nameEn: n.name.en, age: Math.floor(ageOf(ctx, n)) };
+    const old = cause === 'old_age';
+    notify(ctx, undefined, old ? 'msg.diedOld' : 'msg.settlerDied', data, 'bad');
+    ctx.events.emit('history.recorded', { kind: 'settler', text: old ? 'hist.diedOld' : 'hist.settlerDied', data, importance: 0.8 });
+    // Grief follows fondness: family hardest, a friend hard (harder the closer they were), others
+    // a little, a rival not at all.
     for (const o of Object.values(s.npcs)) {
       if (o.id === n.id || o.role !== 'settler') continue;
       const op = o.opinion[n.id] ?? 0;
-      if (op >= FRIEND_AT) remember(ctx, o, 'friend_died', n.id, Math.min(1.5, op / 60));
+      if (o.partner === n.id) remember(ctx, o, 'partner_died', n.id);
+      else if (n.parents?.includes(o.id)) remember(ctx, o, 'child_died', n.id);
+      else if (o.parents?.includes(n.id)) remember(ctx, o, 'parent_died', n.id);
+      else if (op >= FRIEND_AT) remember(ctx, o, 'friend_died', n.id, Math.min(1.5, op / 60));
       else if (relationOf(o, n.id) !== 'rival') remember(ctx, o, 'settler_died', n.id);
     }
   }

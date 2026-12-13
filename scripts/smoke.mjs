@@ -11,7 +11,8 @@
  * continue, check the world came back, and look at the night. Also: a signal belt that holds logs
  * by a circuit condition set in its panel, the drone port's battery line, a settler's age in their
  * panel, a caravan walking between two far trader camps, and a rocket from the orbit map to Ember,
- * a breathable room on the station and the trip home. Also checks that terrain chunks come
+ * a breathable room with gravity on the station, floating outside it, the trip home and a cargo
+ * rocket back to the station. Also checks that terrain chunks come
  * from the worldgen Web Worker. Fails on any step error or uncaught
  * console error. Screenshots go to SMOKE_OUT (default smoke-output/); SMOKE_DPR sets their scale.
  */
@@ -212,7 +213,9 @@ try {
     if (!id) throw new Error('could not spawn a creature');
     const hp = () => page.evaluate((id) => window.__ftte.scene.session.sim.state.creatures[id]?.hp ?? 0, id);
     const hp0 = await hp();
-    for (let k = 0; k < 10 && (await hp()) > 0; k++) {
+    // A hopping blob knocks the player back, so keep closing in (up to 24 tries) until a swing lands.
+    let swings = 0;
+    for (let k = 0; k < 24 && swings < 6 && (await hp()) > 0; k++) {
       const c = await page.evaluate((id) => { const s = window.__ftte.scene.session; const c = s.sim.state.creatures[id]; return c && { x: c.x, y: c.y, dx: c.x - s.player.location.x }; }, id);
       if (!c) break;
       // Step towards it when it is out of knife reach.
@@ -220,12 +223,14 @@ try {
       const pos = await tileScreen(c.x - 0.5, c.y - 1);
       await page.mouse.move(pos.x, pos.y);
       await page.mouse.down(); await page.waitForTimeout(120); await page.mouse.up();
+      swings++;
       await page.waitForTimeout(500);
-      if (k < 4) await shot('08-combat');
+      if (swings < 4) await shot('08-combat');
+      if ((await hp()) < hp0) break;
     }
     const hp1 = await hp();
-    console.log(`   creature hp ${hp0.toFixed(1)} → ${hp1.toFixed(1)}`);
-    if (!(hp1 < hp0)) throw new Error('attacks did not damage the creature');
+    console.log(`   creature hp ${hp0.toFixed(1)} → ${hp1.toFixed(1)} (${swings} swings)`);
+    if (!(hp1 < hp0)) throw new Error(`attacks did not damage the creature (${swings} swings)`);
   });
 
   await step('trade at the trader camp', async () => {
@@ -1019,6 +1024,57 @@ try {
     await page.evaluate(() => { delete window.__ftte.scene.session.sim.state.ext.settlement.director.pending; });
   });
 
+  await step('an NPC village: its people, a talk, and its market', async () => {
+    const id = await page.evaluate(() => window.__ftte.debug.gotoStructure('village'));
+    if (!id) throw new Error('no village in this world');
+    await page.evaluate(() => window.__ftte.debug.clearCreatures(80));
+    // The slow tier founds it within ten seconds of its ground appearing.
+    await page.waitForFunction((id) => window.__ftte.scene.session.sim.state.ext.villages?.list?.[id], id, { timeout: 15000 });
+    const v = await page.evaluate((id) => {
+      const st = window.__ftte.scene.session.sim.state;
+      const v = st.ext.villages.list[id];
+      const folk = Object.values(st.ext.settlement.npcs).filter((n) => n.role === 'villager' && n.village === id);
+      const stall = st.objects[v.stall];
+      return { name: v.name, folk: folk.map((n) => n.id), stall: stall && { x: stall.x, y: stall.y } };
+    }, id);
+    console.log(`   ${v.name.ko} / ${v.name.en}: ${v.folk.length} people`);
+    if (v.folk.length < 3 || !v.stall) throw new Error('the village has too few people or no stall');
+    // Stand by the stall on the square (not on a roof), one of them still by the campfire; right-click them.
+    const n = await page.evaluate(({ nid, stall }) => {
+      const st = window.__ftte.scene.session.sim.state;
+      const n = st.ext.settlement.npcs[nid];
+      n.x = stall.x + 5.5; n.y = stall.y + 1; n.vx = 0;
+      n.task = { kind: 'wander', x: n.x, y: n.y, until: st.meta.time + 60, since: st.meta.time };
+      window.__ftte.debug.teleport(stall.x + 1, stall.y + 1);
+      return { x: n.x, y: n.y };
+    }, { nid: v.folk[0], stall: v.stall });
+    await page.waitForTimeout(700);
+    await shot('08v-village');
+    const pos = await tileScreen(Math.floor(n.x), Math.floor(n.y - 1.5));
+    await page.mouse.click(pos.x, pos.y, { button: 'right' });
+    await page.waitForSelector('.panel-settler.open', { timeout: 3000 });
+    const title = await page.textContent('.panel-settler .panel-title, .panel-settler h2, .panel-settler header');
+    const body = await page.textContent('.panel-settler');
+    if (!/마을 사람|Villager/.test(title ?? body) || !(body.includes(v.name.ko) || body.includes(v.name.en))) throw new Error(`the panel does not read as a villager of ${v.name.en}: "${(title ?? '').slice(0, 60)}"`);
+    if (/일 맡기기|Assign/.test(body) && !/일을 맡길 수는 없지만|take no jobs/.test(body)) throw new Error('a villager offers jobs');
+    await page.locator('.panel-settler').getByRole('button', { name: /대화하기|Talk/ }).click();
+    await page.waitForTimeout(300);
+    const talked = await page.evaluate((nid) => Object.keys(window.__ftte.scene.session.sim.state.ext.settlement.npcs[nid].talkedAt).length, v.folk[0]);
+    if (!talked) throw new Error('talking to a villager did nothing');
+    await shot('08w-villager-panel');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+    // Their market stall sells farm food and goods.
+    const sp = await tileScreen(v.stall.x + 1, v.stall.y - 1);
+    await page.mouse.click(sp.x, sp.y, { button: 'right' });
+    await page.waitForSelector('.panel-market.open', { timeout: 3000 });
+    const wares = await page.textContent('.panel-market');
+    if (!/빵|Bread/.test(wares)) throw new Error('the village stall does not sell bread');
+    await shot('08x-village-market');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+  });
+
   await step('save, quit to title, continue', async () => {
     const before = await player();
     const inv = await items();
@@ -1165,6 +1221,29 @@ try {
     await page.waitForTimeout(300);
     await shot('11d-station-room');
     await page.keyboard.press('Escape');
+    // The gravity generator holds the player on the floor in the room; outside they float.
+    const motion = () => page.evaluate((id) => {
+      const s = window.__ftte.scene.session, p = s.player, o = s.sim.state.objects[id];
+      return { status: o.state.status, room: o.state.room ?? 0, mode: s.sim.ctx.transient.motion[p.id]?.mode, y: +p.location.y.toFixed(2) };
+    }, room.gravity);
+    const t1 = Date.now();
+    while ((await motion()).status !== 'working' && Date.now() - t1 < 6000) await page.waitForTimeout(300);
+    await page.evaluate((g) => { const p = window.__ftte.scene.session.player; p.location.x = g.x + 7.5; p.location.y = g.y - 1; }, gen);
+    await page.waitForTimeout(1200);
+    const inRoom = await motion();
+    console.log(`   gravity room: ${JSON.stringify(inRoom)}`);
+    if (inRoom.status !== 'working' || inRoom.mode === 'float' || Math.abs(inRoom.y - (gen.y + 1)) > 0.2) throw new Error(`no gravity in the room: ${JSON.stringify(inRoom)}`);
+    await page.evaluate((g) => { const p = window.__ftte.scene.session.player; p.location.x = g.x - 6.5; p.location.y = g.y - 7; }, gen);
+    await page.waitForTimeout(1200);
+    const outside = await motion();
+    console.log(`   outside: ${JSON.stringify(outside)}`);
+    if (outside.mode !== 'float' || Math.abs(outside.y - (gen.y - 7)) > 0.5) throw new Error(`not floating outside: ${JSON.stringify(outside)}`);
+    await shot('11e-weightless');
+    // A cargo pad by the dock, to receive goods from home.
+    await page.evaluate(() => { window.__ftte.debug.teleport(Math.floor(window.__ftte.scene.session.sim.state.world.spawn.x)); });
+    await page.waitForTimeout(500);
+    const farPad = await page.evaluate(() => window.__ftte.debug.place('cargo_pad', -7));
+    if (!farPad) throw new Error('could not place a cargo pad on the station');
     // Home again: the pad we left from is still there, and both other worlds wait in the save.
     await page.evaluate(() => window.__ftte.debug.travel('home'));
     await page.waitForFunction(() => window.__ftte.debug.where()?.here === 'home', null, { timeout: 30000 });
@@ -1173,6 +1252,36 @@ try {
     const home = await page.evaluate((id) => ({ pad: !!window.__ftte.scene.session.sim.state.objects[id], where: window.__ftte.debug.where() }), pad.id);
     console.log(`   home: ${JSON.stringify(home)}`);
     if (!home.pad || !home.where.away.includes('ember') || !home.where.away.includes('station')) throw new Error(`back home: ${JSON.stringify(home)}`);
+    // A cargo rocket from home to the station's cargo pad, from the pad's window.
+    const cpad = await page.evaluate(() => {
+      const d = window.__ftte.debug;
+      d.tech('interplanetary_logistics');
+      let id = null;
+      for (const dx of [3, -6, 8, -11, 14]) if ((id = d.place('cargo_pad', dx))) break;
+      if (!id) return null;
+      d.fill(id, 'cargo_rocket', 1); d.fill(id, 'rocket_fuel', 10); d.fill(id, 'stone', 25);
+      const s = window.__ftte.scene.session, o = s.sim.state.objects[id], T = s.sim.world.tiles;
+      // Open sky over it (trees or an overhang would stop the launch).
+      for (let i = 0; i < 3; i++) for (let y = o.y - 1; y > o.y - 26; y--) { T.setFg(o.x + i, y, 0, 0); T.setLiquid(o.x + i, y, 0, 0); }
+      return { id, x: o.x, y: o.y };
+    });
+    if (!cpad) throw new Error('could not place a cargo pad at home');
+    await page.waitForTimeout(300);
+    const cpos = await tileScreen(cpad.x + 1, cpad.y);
+    await page.mouse.click(cpos.x, cpos.y, { button: 'right' });
+    const toStation = page.locator('.panel.open .cargo-dest').filter({ hasText: /정거장|[Ss]tation/ }).locator('.cargo-send');
+    await toStation.and(page.locator(':not([disabled])')).waitFor({ timeout: 3000 });
+    await shot('11f-cargo-pad');
+    await toStation.click();
+    await page.waitForTimeout(500);
+    const cargo = await page.evaluate((far) => {
+      const st = window.__ftte.scene.session.sim.state, away = st.away.station;
+      const inv = away.inventories[away.objects[far].inventoryId];
+      return { arrived: inv.slots.filter(Boolean).map((s) => `${s.item}:${s.count}`) };
+    }, farPad);
+    console.log(`   cargo: ${JSON.stringify(cargo.arrived)}`);
+    if (!cargo.arrived.includes('stone:25')) throw new Error(`cargo did not arrive: ${JSON.stringify(cargo)}`);
+    await page.keyboard.press('Escape');
   });
 
   await step('mods: install the example, reload, and the worldgen worker builds the modded world', async () => {

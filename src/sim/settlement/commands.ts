@@ -13,6 +13,8 @@ import { capacityFor, getInventory, Transaction } from '../actor/inventory';
 import { wrapDx } from '../world/constants';
 import { jobOfWork, MAX_PRIORITY, settlement, WORK_TYPES, workPriority, type NpcState, type WorkType } from './state';
 import { feed, foodValue, isJob, isMedicine, isSick, moodLabel, recover, remember } from './npcs';
+import { isNight } from './ai';
+import { villagesState } from './villages';
 
 export const TALK_RANGE = 6;
 export const TALK_COOLDOWN = DAY / 4;
@@ -27,7 +29,7 @@ function near(ctx: SimContext, p: PlayerState, n: NpcState, r: number): boolean 
 function settlerFor(ctx: SimContext, id: string, visitorsToo = false): NpcState | string {
   const n = settlement(ctx).npcs[id];
   if (!n || n.hp <= 0) return 'no_npc';
-  if (n.role !== 'settler' && !(visitorsToo && n.role === 'visitor')) return 'not_settler';
+  if (n.role !== 'settler' && !(visitorsToo && (n.role === 'visitor' || n.role === 'villager'))) return 'not_settler';
   if (n.leaving) return 'npc_leaving';
   return n;
 }
@@ -38,12 +40,23 @@ export function talkLine(ctx: SimContext, n: NpcState): string {
   if (n.hurtAt !== undefined && ctx.now - n.hurtAt < 60) return 'talk.hurt';
   if (isSick(ctx, n)) return 'talk.sick';
   if (n.role === 'visitor') return 'talk.visitor';
+  if (n.role === 'villager') {
+    if (isNight(ctx.now)) return 'talk.villager.night';
+    const lines = ['talk.villager.hello', 'talk.villager.market', 'talk.villager.life', n.mood >= 60 ? 'talk.villager.happy' : 'talk.villager.content'];
+    return lines[ctx.rng(`talk:${n.id}`).int(0, lines.length - 1)]!;
+  }
   if (n.needs.hunger < 30) return 'talk.hungry';
+  if (n.child) {
+    const lines = ['talk.child.play', 'talk.child.grow', 'talk.child.parents'];
+    return lines[ctx.rng(`talk:${n.id}`).int(0, lines.length - 1)]!;
+  }
   if (!homeOk) return 'talk.homeless';
   if (n.needs.rest < 25) return 'talk.tired';
   const label = moodLabel(n.mood);
   if (label === 'miserable' || label === 'unhappy') return 'talk.unhappy';
-  if (n.job !== 'idle' && ctx.rng(`talk:${n.id}`).chance(0.5)) return `talk.job.${n.job}`;
+  const r = ctx.rng(`talk:${n.id}`);
+  if (n.partner && settlement(ctx).npcs[n.partner] && r.chance(0.35)) return 'talk.partner';
+  if (n.job !== 'idle' && r.chance(0.5)) return `talk.job.${n.job}`;
   return label === 'happy' ? 'talk.happy' : 'talk.content';
 }
 
@@ -59,7 +72,9 @@ export function talkTo(ctx: SimContext, p: PlayerState, npcId: string): string |
     n.opinion[p.id] = Math.min(100, (n.opinion[p.id] ?? 0) + 4);
     remember(ctx, n, 'talked', p.id);
   }
-  notify(ctx, p.id, line, { nameKo: n.name.ko, nameEn: n.name.en }, 'info');
+  const v = n.village ? villagesState(ctx).list[n.village] : undefined;
+  const mate = n.partner ? settlement(ctx).npcs[n.partner] : undefined;
+  notify(ctx, p.id, line, { nameKo: n.name.ko, nameEn: n.name.en, ...(v ? { villageKo: v.name.ko, villageEn: v.name.en } : {}), ...(mate ? { partnerKo: mate.name.ko, partnerEn: mate.name.en } : {}) }, 'info');
   return { data: { line } };
 }
 
@@ -102,6 +117,7 @@ export function giftTo(ctx: SimContext, p: PlayerState, npcId: string, slot: num
 export function setJob(ctx: SimContext, npcId: string, job: string): string | null {
   const n = settlerFor(ctx, npcId);
   if (typeof n === 'string') return n;
+  if (n.child) return 'too_young';
   if (!isJob(job)) return 'bad_job';
   n.job = job;
   // Picking a job is the simple mode: it replaces any custom priorities.
@@ -114,6 +130,7 @@ export function setJob(ctx: SimContext, npcId: string, job: string): string | nu
 export function setWork(ctx: SimContext, npcId: string, work: string, level: number): string | null {
   const n = settlerFor(ctx, npcId);
   if (typeof n === 'string') return n;
+  if (n.child) return 'too_young';
   if (!(WORK_TYPES as readonly string[]).includes(work)) return 'bad_work';
   if (!Number.isInteger(level) || level < 0 || level > MAX_PRIORITY) return 'bad_priority';
   const w: Partial<Record<WorkType, number>> = {};

@@ -25,7 +25,7 @@ import { powerLinks } from '../../sim/industry/power';
 import { fluidFn, fluidNetworkOf } from '../../sim/industry/fluids';
 import { droneList } from '../../sim/industry/drones';
 import { conditionHolds } from '../../sim/industry/circuits';
-import { ageGrey, ageOf, stageOf } from '../../sim/settlement/body';
+import { ageGrey, ageOf, childScale, stageOf } from '../../sim/settlement/body';
 import { caravanAt, caravanGround, routeList } from '../../sim/economy/routes';
 import { LIQ_LAVA, LIQ_OIL } from '../../sim/world/constants';
 import { beltAt } from '../../sim/world/belts';
@@ -422,8 +422,8 @@ export class EntityRenderer {
     const age = ageOf(ctx, n);
     const key = this.art.playerTexture({ ...n.appearance, grey: Math.max(n.appearance.grey ?? 0, ageGrey(age)) }, { elder: stageOf(age) === 'elder' });
     let v = this.npcs.get(n.id);
-    const label = (getLang() === 'ko' ? n.name.ko : n.name.en) + (n.role === 'merchant' ? ' ⚖' : n.role === 'visitor' ? ' ✧' : '');
-    const labelColor = n.role === 'merchant' ? '#ffd36a' : n.role === 'visitor' ? '#a8f0b8' : '#e8f0ff';
+    const label = (getLang() === 'ko' ? n.name.ko : n.name.en) + (n.role === 'merchant' ? ' ⚖' : n.role === 'visitor' ? ' ✧' : n.role === 'villager' ? ' ⌂' : n.partner ? ' ♥' : '');
+    const labelColor = n.role === 'merchant' ? '#ffd36a' : n.role === 'visitor' ? '#a8f0b8' : n.role === 'villager' ? '#f0c890' : '#e8f0ff';
     if (!v || v.texKey !== key) {
       if (v) this.destroyNpc(v);
       const body = this.scene.add.sprite(0, 0, key, 0).setOrigin(0.5, 1);
@@ -455,8 +455,10 @@ export class EntityRenderer {
       frame = PF.walk0 + (Math.floor(v.walkPhase) % 6);
     }
     const y = n.y;
+    // Children are drawn smaller, growing towards full size as they come of age.
+    const scale = n.child ? childScale(age) : 1;
     // Lying in bed: the sprite rests lower so the body sits on the mattress.
-    v.body.setFrame(frame).setPosition(x * TS, y * TS + 1 + (sleeping ? 3 : 0)).setFlipX(n.facing < 0);
+    v.body.setFrame(frame).setPosition(x * TS, y * TS + 1 + (sleeping ? 3 : 0)).setFlipX(n.facing < 0).setScale(scale);
     const hurt = n.hurtAt !== undefined && ctx.now - n.hurtAt < 0.15;
     const tint = lightTint(light.sample(x, y - 1.4), 0.24);
     v.body.setTint(hurt ? 0xff5050 : tint);
@@ -468,7 +470,7 @@ export class EntityRenderer {
     const tool = toolSlot !== undefined ? inv?.slots[toolSlot]?.item : undefined;
     const toolTask = t.kind === 'guard' || t.kind === 'harvest' || t.kind === 'build';
     const carried = toolTask && tool ? tool : inv?.slots.find((s) => s)?.item;
-    const item = sleeping ? undefined : carried;
+    const item = sleeping || n.child ? undefined : carried;
     if (item && ctx.content.maps.items.has(item)) {
       v.held.setTexture(this.art.iconTexture(item)).setVisible(true);
       const [hx, hy] = handOffset(frame);
@@ -479,7 +481,7 @@ export class EntityRenderer {
       v.held.setPosition(x * TS + (hx - 8) * dir, y * TS - PLAYER_FH + hy + 1 - (n.appearance.height ?? 0)).setScale(asTool ? 0.7 : 0.5).setFlipX(dir < 0).setRotation(rot).setOrigin(dir > 0 ? 0.25 : 0.75, 0.75).setTint(tint);
     } else v.held.setVisible(false);
     // Name, mood/emote and health.
-    const top = y * TS - PLAYER_FH - 2 + (sleeping ? 10 : 0);
+    const top = y * TS - PLAYER_FH * scale - 2 + (sleeping ? 10 * scale : 0);
     v.name.setPosition(x * TS, top);
     let emote = '';
     if (sleeping) emote = Math.floor(this.time * 1.5) % 2 ? 'z Z' : 'Z z';
